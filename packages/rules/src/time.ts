@@ -1,0 +1,69 @@
+import type { Day, Min, Ms, Now, World } from './types.ts'
+
+const DAY_MS = 86_400_000
+const formats = new Map<string, Intl.DateTimeFormat>()
+
+function format(zone: string): Intl.DateTimeFormat {
+  let f = formats.get(zone)
+  if (!f) {
+    const make = (timeZone: string) => new Intl.DateTimeFormat('en-US', {
+      timeZone, hourCycle: 'h23',
+      year: 'numeric', month: 'numeric', day: 'numeric',
+      hour: 'numeric', minute: 'numeric', second: 'numeric',
+    })
+    try { f = make(zone) } catch { f = make('UTC') } // невідомий пояс не має ламати день
+    formats.set(zone, f)
+  }
+  return f
+}
+
+/** Скільки місцевий час випереджає UTC у цю мить, мс. */
+function offset(at: Ms, zone: string): Ms {
+  const p: Record<string, number> = {}
+  for (const { type, value } of format(zone).formatToParts(at)) p[type] = Number(value)
+  const local = Date.UTC(p.year!, p.month! - 1, p.day!, p.hour!, p.minute!, p.second!)
+  return local - Math.floor(at / 1000) * 1000
+}
+
+const num = (day: Day): number => {
+  const [y, m, d] = day.split('-').map(Number)
+  return Date.UTC(y!, m! - 1, d!) / DAY_MS
+}
+const str = (n: number): Day => new Date(n * DAY_MS).toISOString().slice(0, 10)
+
+export const addDays = (day: Day, n: number): Day => str(num(day) + n)
+/** Скільки днів від a до b. Рахується за календарем, тому доба на 23 чи 25 годин не заважає. */
+export const daysBetween = (a: Day, b: Day): number => num(b) - num(a)
+/** 0 понеділок … 6 неділя. */
+export const weekday = (day: Day): number => (((num(day) + 3) % 7) + 7) % 7
+export const weekOf = (day: Day): Day => addDays(day, -weekday(day))
+
+/** Логічний день для миті: усе до dayStartMin належить учорашньому дню. */
+export function dayAt(at: Ms, zone: string, dayStartMin: Min): Day {
+  return str(Math.floor((at + offset(at, zone) - dayStartMin * 60_000) / DAY_MS))
+}
+
+/** Мить, коли в логічному дні настає місцевий час min. Час до dayStartMin належить уже наступній добі. */
+export function instantOf(day: Day, min: Min, zone: string, dayStartMin: Min): Ms {
+  const local = num(day) * DAY_MS + (min < dayStartMin ? min + 1440 : min) * 60_000
+  let at = local - offset(local, zone)
+  at = local - offset(at, zone) // друга спроба потрібна біля переведення годинника
+  return at
+}
+
+/**
+ * Сьогодні. Якщо людина перелетіла на захід і календар відступив на день,
+ * лишаємо вже початий день: прожити його двічі не можна.
+ */
+export function today(world: World, now: Now): Day {
+  const day = dayAt(now.at, now.zone, world.me.dayStartMin)
+  const next = addDays(day, 1)
+  const rec = world.days[next]
+  return rec?.seen ? next : day
+}
+
+/** Місцевий час дня в хвилинах від опівночі. */
+export function minuteOfDay(now: Now): Min {
+  const local = now.at + offset(now.at, now.zone)
+  return Math.floor((((local % DAY_MS) + DAY_MS) % DAY_MS) / 60_000)
+}

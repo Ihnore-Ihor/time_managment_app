@@ -1,0 +1,104 @@
+import type { World } from './types.ts'
+
+/**
+ * Усі числа правил в одному місці. Це обережні старти, а не доведені норми.
+ * Звідки взято й що змінили випробування: research/stress/README.md.
+ */
+export interface Limits {
+  // Прогноз
+  kStart: number
+  kMin: number
+  kMax: number
+  /** Скільки «уявних карток» важить попереднє знання. */
+  kPrior: number
+  historyCards: number
+  historyDays: number
+  /** Відповідь «близько / менше / більше» важить менше за таймер. */
+  wSaid: number
+  wAbout: number
+  wFixed: number
+  /** Розкид (логарифм), поки історії немає. */
+  spreadStart: number
+  /** Картка без оцінки. */
+  blindMin: number
+
+  // День
+  freeWork: number
+  share: number
+  /** Стеля дня як частка межі. */
+  ceil: number
+  pushesPer7: number
+  /** Завтрашня межа не падає нижче цієї частки. */
+  carryFloor: number
+  /** Скільки можна у вихідний без жодних питань. */
+  restMin: number
+  lowShare: number
+  nearAt: number
+  heavyFree: number
+  heavyFactor: number
+  cutFrom: number
+  proposeFill: number
+  proposeCards: number
+
+  // Позичений день
+  /** Не частіше ніж раз на стільки днів. 0: позичати не можна. */
+  borrowPer: number
+  borrowMax: number
+  borrowPayWithin: number
+
+  // Старіння й повернення
+  fadeDays: number
+  staleDays: number
+  /** Перерва будь-якої довжини додає до віку не більше цього. */
+  gapCounts: number
+  returnsToAsk: number
+  awayDays: number
+
+  // Тиждень
+  reviewCards: number
+  focus: number
+  activeGoals: number
+  wip: number
+  quietAfterWeeks: number
+  tuneEveryDays: number
+  tuneUp: number
+
+  // Таймер
+  softBreak: number
+  hardBreak: number
+  forgotFactor: number
+  forgotMin: number
+  forgotMax: number
+
+  // Опонент
+  saysPerDay: number
+  themeDays: number
+  refusalsToMute: number
+  muteDays: number
+  knowsAfter: number
+}
+
+export const LIMITS: Limits = {
+  kStart: 1.4, kMin: 0.5, kMax: 4, kPrior: 4, historyCards: 20, historyDays: 180,
+  wSaid: 0.5, wAbout: 0.25, wFixed: 0.5, spreadStart: 0.5, blindMin: 45,
+
+  freeWork: 345, share: 0.7, ceil: 1.25, pushesPer7: 2, carryFloor: 0.5,
+  restMin: 120, lowShare: 0.5, nearAt: 0.85, heavyFree: 2, heavyFactor: 1.5, cutFrom: 240,
+  proposeFill: 0.85, proposeCards: 5,
+
+  borrowPer: 7, borrowMax: 480, borrowPayWithin: 7,
+
+  fadeDays: 14, staleDays: 30, gapCounts: 3, returnsToAsk: 3, awayDays: 4,
+
+  reviewCards: 7, focus: 3, activeGoals: 3, wip: 3, quietAfterWeeks: 6, tuneEveryDays: 14, tuneUp: 30,
+
+  softBreak: 50, hardBreak: 90, forgotFactor: 3, forgotMin: 60, forgotMax: 300,
+
+  saysPerDay: 2, themeDays: 7, refusalsToMute: 3, muteDays: 30, knowsAfter: 6,
+}
+
+export function limitsOf(world: World): Limits {
+  const t = world.me.tune
+  for (const _ in t) return { ...LIMITS, ...t }
+  return LIMITS
+}

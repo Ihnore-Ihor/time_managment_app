@@ -1,0 +1,411 @@
+import { roundMin } from './forecast.ts'
+import {
+  capacityOf, dayState, kindOf, levelOf, loadOf, usualFree, type DayState, type Level,
+} from './capacity.ts'
+import { addDays, daysBetween, weekday, weekOf } from './time.ts'
+import { dayRec, energyOf, goalOf, isLive, weekRec } from './world.ts'
+import {
+  dueMatters, forecastOf, leftOf, liveCards, returnsOf, running, spentOn, stageOf, workedOn, type View,
+} from './view.ts'
+import type { Card, Change, Day, Id, Min, OffWhy, Placement } from './types.ts'
+
+/** Вихід, який можна натиснути одразу. Відмови без жодного виходу не буває. */
+export type Option =
+  /** Зняти ці картки, тоді влізе. */
+  | { kind: 'swap'; cardIds: Id[]; freesMin: Min }
+  /** Узяти сьогодні лише шматок. */
+  | { kind: 'bite'; portionMin: Min }
+  | { kind: 'cut' }
+  /** Все одно взяти; завтра межа менша на стільки. */
+  | { kind: 'push'; tomorrowLessMin: Min }
+  /** Покласти на найближчий день, де є місце. */
+  | { kind: 'later'; day: Day }
+  /** Позичити день у відпочинку й віддати його в один із цих днів. */
+  | { kind: 'borrow'; payDays: Day[] }
+
+export type Refusal = 'over' | 'shut' | 'rest' | 'gone'
+export type Outcome =
+  | { ok: true; changes: Change[]; level: Level; loadMin: Min; capMin: Min }
+  | { ok: false; why: Refusal; options: Option[] }
+
+const TOLERANCE = 5
+
+const touch = (view: View, id: Id, set: Partial<Card> = {}): Change =>
+  ({ table: 'cards', id, set: { touchedAt: view.now.at, touchedDay: view.day, ...set } })
+
+export const placementId = (cardId: Id, day: Day): Id => `${cardId}@${day}`
+
+export function activeOn(view: View, day: Day): Placement[] {
+  return (view.byDay.get(day) ?? []).filter(p => p.offAt === null)
+}
+
+function put(view: View, card: Card, day: Day, portionMin: Min | null, over: boolean): Change[] {
+  const id = placementId(card.id, day)
+  return [
+    {
+      table: 'placements', id, set: {
+        id, cardId: card.id, day, at: view.now.at, forecastMin: forecastOf(view, card).min,
+        portionMin, over, offAt: null, offWhy: null,
+      },
+    },
+    touch(view, card.id, card.state === 'open' ? {} : { state: 'open', until: null }),
+  ]
+}
+
+export function takeOff(view: View, cardId: Id, why: OffWhy, day: Day = view.day): Change[] {
+  const p = view.world.placements[placementId(cardId, day)]
+  if (!p || p.offAt !== null) return []
+  return [{ table: 'placements', id: p.id, set: { offAt: view.now.at, offWhy: why } }]
+}
+
+export interface PlaceAsk {
+  day?: Day
+  portionMin?: Min | null
+  /** Людина вже бачила вибір і відповіла «все одно взяти». */
+  push?: boolean
+}
+
+/** Покласти картку на день. */
+export function place(view: View, cardId: Id, ask: PlaceAsk = {}): Outcome {
+  const day = ask.day ?? view.day
+  const card = view.world.cards[cardId]
+  if (!card || day < view.day || !(isLive(card, day) || card.state === 'waiting' || card.state === 'sleeping')) {
+    return { ok: false, why: 'gone', options: [] }
+  }
+  const portionMin = ask.portionMin ?? null
+  const cap = capacityOf(view, day)
+  const load = loadOf(view, day, { card, portionMin })
+  const yes = (over: boolean): Outcome => ({
+    ok: true, changes: put(view, card, day, portionMin, over),
+    level: levelOf(load, cap, view.limits.nearAt), loadMin: load.loadMin, capMin: cap.min,
+  })
+  // Перекласти вже покладене (наприклад, зменшити шматок) можна завжди, якщо день від цього не важчає.
+  const now = loadOf(view, day)
+  if (load.loadMin <= now.loadMin && now.cards.some(c => c.cardId === cardId)) return yes(false)
+  if (load.loadMin <= cap.min + TOLERANCE) return yes(false)
+  if (ask.push && load.loadMin <= cap.ceil + TOLERANCE && cap.ceil > cap.min) return yes(true)
+  return {
+    ok: false, why: cap.kind === 'work' ? 'over' : 'rest',
+    options: optionsFor(view, card, day, portionMin),
+  }
+}
+
+/** Що запропонувати, коли не влазить. Перший варіант є найлегшим. */
+export function optionsFor(view: View, card: Card, day: Day, portionMin: Min | null): Option[] {
+  const cap = capacityOf(view, day)
+  const load = loadOf(view, day, { card, portionMin })
+  const need = load.loadMin - cap.min
+  const out: Option[] = []
+  const urgent = dueMatters(view, card) && card.due! <= day
+  const swap = swapFor(view, card, day, portionMin)
+  if (swap) out.push(swap)
+  const room = cap.min - loadOf(view, day).loadMin
+  if (room >= 15 && leftOf(view, card) > room) out.push({ kind: 'bite', portionMin: Math.floor(room / 5) * 5 })
+  const later = laterDay(view, card, day)
+  if (later) out.push({ kind: 'later', day: later })
+  if (cap.ceil > cap.min && load.loadMin <= cap.ceil + TOLERANCE) {
+    out.push({ kind: 'push', tomorrowLessMin: Math.max(5, need) })
+  }
+  const pay = borrowDays(view, day)
+  if (pay.length) out.push({ kind: 'borrow', payDays: pay })
+  if (leftOf(view, card) > view.limits.cutFrom || !out.length) out.push({ kind: 'cut' })
+  // Строк сьогодні: «потім» не є виходом, тож іде останнім.
+  if (urgent) out.sort((a, b) => Number(a.kind === 'later') - Number(b.kind === 'later'))
+  return out
+}
+
+function swapFor(view: View, card: Card, day: Day, portionMin: Min | null): Option | null {
+  const cap = capacityOf(view, day)
+  const live = running(view.world)
+  const can = loadOf(view, day).cards.filter(c => {
+    const k = view.world.cards[c.cardId]!
+    return !c.done && c.workedMin === 0 && c.cardId !== card.id && c.cardId !== live?.cardId
+      && !(k.due !== null && k.due <= day && dueMatters(view, k))
+      && view.world.placements[placementId(c.cardId, day)]?.offAt === null
+  })
+  const fits = (ids: Id[]) =>
+    loadOf(view, day, { card, portionMin }, new Set(ids)).loadMin <= cap.min + TOLERANCE
+  const cost = (id: Id) => can.find(c => c.cardId === id)!.costMin
+  // Спершу те, що відштовхує, далі найменше, якого вистачає.
+  const rank = (id: Id) => view.world.cards[id]!.pull * 1000 + cost(id) + scoreOf(view, view.world.cards[id]!, day).score * 10
+  const singles = can.map(c => c.cardId).filter(id => fits([id])).sort((a, b) => rank(a) - rank(b))
+  if (singles[0]) return { kind: 'swap', cardIds: [singles[0]], freesMin: cost(singles[0]) }
+  let best: Id[] | null = null
+  for (let i = 0; i < can.length; i++) {
+    for (let j = i + 1; j < can.length; j++) {
+      const pair = [can[i]!.cardId, can[j]!.cardId]
+      if (fits(pair) && (!best || rank(pair[0]!) + rank(pair[1]!) < rank(best[0]!) + rank(best[1]!))) best = pair
+    }
+  }
+  return best ? { kind: 'swap', cardIds: best, freesMin: cost(best[0]!) + cost(best[1]!) } : null
+}
+
+/** Обміняти: зняти одні, покласти іншу. */
+export function swap(view: View, cardId: Id, offIds: Id[], day: Day = view.day): Change[] {
+  const card = view.world.cards[cardId]!
+  return [...offIds.flatMap(id => takeOff(view, id, 'swap', day)), ...put(view, card, day, null, false)]
+}
+
+/** Найближчий день, де картка (або година її) вміститься, не пізніше строку. */
+export function laterDay(view: View, card: Card, from: Day): Day | null {
+  const left = leftOf(view, card)
+  for (let i = 1; i <= 14; i++) {
+    const day = addDays(from, i)
+    if (card.due && card.due >= from && day > card.due) return null
+    if (kindOf(view, day) !== 'work') continue
+    const room = capacityOf(view, day).min - loadOf(view, day).loadMin
+    if (room >= Math.min(left, 60)) return day
+  }
+  return null
+}
+
+/** Дні, якими можна віддати позичений. Порожньо: зараз позичати не можна. */
+export function borrowDays(view: View, day: Day = view.day): Day[] {
+  const L = view.limits
+  if (L.borrowPer <= 0 || dayRec(view.world, day).borrowed || kindOf(view, day) === 'off') return []
+  for (const id in view.world.days) {
+    const r = view.world.days[id]!
+    if (!r.borrowed) continue
+    if (Math.abs(daysBetween(r.id, day)) < L.borrowPer) return []
+    if (r.paidOn && r.paidOn >= day) return [] // спершу віддати попередній
+  }
+  const out: Day[] = []
+  for (let i = 1; i <= L.borrowPayWithin; i++) {
+    const d = addDays(day, i)
+    if (kindOf(view, d) === 'work') out.push(d)
+  }
+  const busy = (d: Day) => Number(Object.values(view.world.cards).some(c => c.due === d && isLive(c, d)))
+  return out.sort((a, b) => busy(a) - busy(b) || (a < b ? -1 : 1))
+}
+
+/**
+ * Позичити день у відпочинку: сьогодні можна більше (до всього вільного часу, але не понад 8 годин),
+ * натомість інший день цього тижня стає вихідним.
+ */
+export function borrow(view: View, freeMin: Min | null, payDay: Day, day: Day = view.day): Change[] {
+  if (!borrowDays(view, day).includes(payDay)) return []
+  const free = Math.min(freeMin ?? (usualFree(view, day) || view.limits.freeWork), view.limits.borrowMax)
+  return [
+    { table: 'days', id: day, set: { kind: 'work', free, borrowed: true, paidOn: payDay, seen: day === view.day || dayRec(view.world, day).seen } },
+    { table: 'days', id: payDay, set: { kind: 'rest' } },
+    ...activeOn(view, payDay).flatMap(p => takeOff(view, p.cardId, 'later', payDay)),
+  ]
+}
+
+export type Reason = 'due' | 'leftover' | 'started' | 'focus' | 'goal' | 'pull' | 'old' | 'any'
+
+/** Наскільки справа проситься на цей день і головна причина словами. */
+export function scoreOf(view: View, card: Card, day: Day = view.day): { score: number; why: Reason } {
+  let score = 0
+  let why: Reason = 'any'
+  let top = 0
+  const plus = (n: number, r: Reason) => { score += n; if (n > top) { top = n; why = r } }
+  if (dueMatters(view, card)) {
+    const d = daysBetween(day, card.due!)
+    // Велика справа зі строком має проситись раніше за дрібну.
+    const days = Math.ceil(leftOf(view, card) / Math.max(60, capacityOf(view, day).min * 0.6))
+    plus(d <= 0 ? 100 : d <= days ? 90 : d <= days + 2 ? 60 : d <= 7 ? 25 : 5, 'due')
+  }
+  const last = lastDay(view)
+  if (last) {
+    const p = view.world.placements[placementId(card.id, last)]
+    if (p && p.offAt !== null && p.offWhy !== 'swap' && p.offWhy !== 'back') plus(40, 'leftover')
+  }
+  if ((view.spent.get(card.id) ?? 0) > 0) plus(20, 'started')
+  const week = weekRec(view.world, weekOf(day))
+  if (card.directionId && week.focusIds.includes(card.directionId)) plus(35, 'focus')
+  else if (goalOf(view.world, card)) plus(10, 'goal')
+  if (card.pull) plus(card.pull * 8, 'pull')
+  if (stageOf(view, card) === 'faded') plus(4, 'old')
+  return { score, why }
+}
+
+/** Попередній день, коли людина була тут. */
+export function lastDay(view: View): Day | null {
+  for (let i = view.seen.length - 1; i >= 0; i--) if (view.seen[i]! < view.day) return view.seen[i]!
+  return null
+}
+
+export interface Pick { cardId: Id; portionMin: Min | null; costMin: Min; why: Reason }
+
+/**
+ * Готовий день на вибір. Людина прибирає зайве й каже «годиться».
+ * У вихідний, у хворобу й після «досить» програма не пропонує нічого.
+ */
+export function proposeDay(view: View, max = view.limits.proposeCards): Pick[] {
+  const L = view.limits
+  const cap = capacityOf(view)
+  if (cap.kind !== 'work' || dayRec(view.world, view.day).closedAt !== null) return []
+  const onDay = new Set(activeOn(view, view.day).map(p => p.cardId))
+  const low = dayRec(view.world, view.day).low
+  let room = cap.min * L.proposeFill - loadOf(view).loadMin
+  const list = liveCards(view)
+    .filter(c => !onDay.has(c.id) && stageOf(view, c) !== 'stale')
+    .map(card => ({ card, ...scoreOf(view, card) }))
+    .filter(x => x.score >= 90 || returnsOf(view, x.card) < L.returnsToAsk)
+    .sort((a, b) => b.score - a.score || b.card.touchedAt - a.card.touchedAt || (a.card.id < b.card.id ? -1 : 1))
+  const out: Pick[] = []
+  let heavy = loadOf(view).cards.filter(c => energyOf(view.world.cards[c.cardId]!) === 'heavy').length
+  const strong = list.some(x => x.score >= 20)
+  for (const x of list) {
+    if (out.length >= max || room < 10) break
+    if (strong && x.score < 5 && out.length >= 3) break // порожнє місце є нормою
+    const left = leftOf(view, x.card)
+    if (low && !isEasy(view, x.card)) continue
+    const isHeavy = energyOf(x.card) === 'heavy'
+    if (isHeavy && heavy >= L.heavyFree) continue
+    const portion = left <= room + TOLERANCE ? null : biteOf(room, left, x.score >= 60)
+    if (portion === 0) continue
+    out.push({ cardId: x.card.id, portionMin: portion, costMin: portion ?? left, why: x.why })
+    room -= portion ?? left
+    if (isHeavy) heavy++
+  }
+  return out
+}
+
+/** Шматок великої справи: для строку все вільне місце, інакше година. 0: не варто. */
+function biteOf(room: Min, left: Min, pressing: boolean): Min {
+  const size = Math.floor(Math.min(room, pressing ? left : 60) / 5) * 5
+  return size >= 30 || (pressing && size >= 15) ? size : 0
+}
+
+/** Під силу втомленому: легка або невідома й коротка. */
+export function isEasy(view: View, card: Card): boolean {
+  const e = energyOf(card)
+  const left = leftOf(view, card)
+  return e === 'light' ? left <= 60 : e === null ? left <= 45 : false
+}
+
+/** Прийняти запропоноване (або його частину) одним дотиком. */
+export function accept(view: View, picks: readonly Pick[]): Change[] {
+  return picks.flatMap(p => put(view, view.world.cards[p.cardId]!, view.day, p.portionMin, false))
+}
+
+/** «Дай мені одну»: до трьох справ, що влізуть у решту дня й під силу. Порожньо означає «досить». */
+export function pickOne(view: View): Pick[] {
+  const st = dayState(view)
+  if (st.closed || st.level === 'shut' || st.capacity.kind !== 'work') return []
+  const low = dayRec(view.world, view.day).low
+  const placed = st.cards.filter(c => !c.done && c.cardId !== running(view.world)?.cardId)
+    .map(c => ({ c: view.world.cards[c.cardId]!, cost: c.costMin, portion: c.portionMin }))
+    .filter(x => !low || isEasy(view, x.c) || x.portion !== null && x.portion <= 15)
+    .map(x => ({ cardId: x.c.id, portionMin: x.portion, costMin: x.cost, ...scoreOf(view, x.c) }))
+    .sort((a, b) => b.score - a.score)
+    .map(({ score: _, ...p }) => p)
+  return [...placed, ...proposeDay(view, 3)].slice(0, 3)
+}
+
+/**
+ * «Мало сил». На столі лишається щонайбільше три легкі, решта тихо йде назад і не рахується поверненням.
+ * Якщо легкого немає, найпекучіше пропонується шматком на 10 хвилин. «Досить» завжди поруч.
+ */
+export function lowPower(view: View): { changes: Change[]; picks: Pick[]; bite: Pick | null } {
+  const changes: Change[] = [{ table: 'days', id: view.day, set: { low: true, seen: true } }]
+  const open = loadOf(view).cards.filter(c => !c.done)
+    .map(c => view.world.cards[c.cardId]!)
+  const easy = open.filter(c => isEasy(view, c))
+    .sort((a, b) => scoreOf(view, b).score + b.pull * 20 - scoreOf(view, a).score - a.pull * 20)
+  const keep = easy.slice(0, 3)
+  for (const c of open) if (!keep.includes(c)) changes.push(...takeOff(view, c.id, 'low'))
+  const asPick = (c: Card): Pick => ({ cardId: c.id, portionMin: null, costMin: leftOf(view, c), why: scoreOf(view, c).why })
+  const picks = keep.map(asPick)
+  if (!picks.length) {
+    const more = liveCards(view).filter(c => isEasy(view, c) && stageOf(view, c) !== 'stale')
+      .sort((a, b) => scoreOf(view, b).score + b.pull * 20 - scoreOf(view, a).score - a.pull * 20 || leftOf(view, a) - leftOf(view, b))
+    picks.push(...more.slice(0, 3).map(asPick))
+  }
+  const pressing = liveCards(view).filter(c => !isEasy(view, c))
+    .map(c => ({ c, ...scoreOf(view, c) })).filter(x => x.score >= 60).sort((a, b) => b.score - a.score)[0]
+  const bite = pressing ? { cardId: pressing.c.id, portionMin: 10, costMin: 10, why: pressing.why } : null
+  return { changes, picks, bite }
+}
+
+/** Сили повернулись: зняте через втому знову можна взяти. */
+export function powerBack(view: View): Change[] {
+  const changes: Change[] = [{ table: 'days', id: view.day, set: { low: false } }]
+  for (const p of view.byDay.get(view.day) ?? []) {
+    if (p.offWhy === 'low') changes.push({ table: 'placements', id: p.id, set: { offAt: null, offWhy: null } })
+  }
+  return changes
+}
+
+/**
+ * «День пішов не так». Лишається те, що справді влізе в решту дня: спершу строк, далі найважливіше.
+ * Решта йде назад і не рахується поверненням: справи не винні.
+ */
+export function dayBroke(view: View): { changes: Change[]; keep: Id[]; back: Id[]; stillDue: Id[] } {
+  const cap = capacityOf(view)
+  let room = cap.min - workedOn(view, view.day)
+  const live = running(view.world)
+  const open = loadOf(view).cards.filter(c => !c.done && view.world.placements[placementId(c.cardId, view.day)]?.offAt === null)
+    .map(c => ({ ...c, s: c.cardId === live?.cardId ? 1000 : scoreOf(view, view.world.cards[c.cardId]!).score }))
+    .sort((a, b) => b.s - a.s || a.costMin - b.costMin)
+  const keep: Id[] = []
+  const back: Id[] = []
+  for (const c of open) {
+    const need = Math.max(0, c.costMin - c.workedMin)
+    if ((need <= room + TOLERANCE || c.s >= 1000) && keep.length < 2) { keep.push(c.cardId); room -= need } else back.push(c.cardId)
+  }
+  const stillDue = back.filter(id => { const c = view.world.cards[id]!; return dueMatters(view, c) && c.due! <= view.day })
+  return { changes: back.flatMap(id => takeOff(view, id, 'broke')), keep, back, stillDue }
+}
+
+export interface DayEnd {
+  day: Day
+  doneIds: Id[]
+  /** Повертаються на свої місця; зранку перші серед пропозицій. */
+  leftIds: Id[]
+  workedMin: Min
+  overMin: Min
+  /** Спокійний день: у межах дозволеного. */
+  calm: boolean
+}
+
+/** Закрити день. Жодна картка не стає «простроченою». */
+export function closeDay(view: View): { changes: Change[]; end: DayEnd } {
+  const st = dayState(view)
+  const left = st.cards.filter(c => !c.done).map(c => c.cardId)
+  const changes: Change[] = [{ table: 'days', id: view.day, set: { closedAt: view.now.at, seen: true } }]
+  for (const id of left) changes.push(...takeOff(view, id, whyNight(view, view.day)))
+  const live = running(view.world)
+  if (live) changes.push({ table: 'sessions', id: live.id, set: { end: view.now.at } })
+  return { changes, end: endOf(view, view.day, left) }
+}
+
+export function endOf(view: View, day: Day, leftIds: Id[] = []): DayEnd {
+  const st = dayState(view, day)
+  const over = Math.max(0, st.workedMin - st.capacity.min)
+  return {
+    day, doneIds: st.cards.filter(c => c.done).map(c => c.cardId), leftIds,
+    workedMin: st.workedMin, overMin: over, calm: over <= 10,
+  }
+}
+
+/** Якщо того дня не зроблено нічого або людина мала мало сил, винен день, а не картка. */
+function whyNight(view: View, day: Day): OffWhy {
+  const rec = dayRec(view.world, day)
+  if (rec.low) return 'low'
+  if (rec.kind === 'off' || workedOn(view, day) === 0) return 'broke'
+  return 'night'
+}
+
+/**
+ * Прибрати після минулих днів. Викликати щоразу, коли програму відкрили; повторний виклик нічого не міняє.
+ * Незакриті картки тихо повертаються на свої місця.
+ */
+export function openDay(view: View): Change[] {
+  const changes: Change[] = []
+  if (!dayRec(view.world, view.day).seen) changes.push({ table: 'days', id: view.day, set: { seen: true } })
+  for (const [day, list] of view.byDay) {
+    if (day >= view.day) continue
+    for (const p of list) {
+      if (p.offAt !== null) continue
+      const c = view.world.cards[p.cardId]
+      if (!c || c.state === 'done') continue
+      changes.push({ table: 'placements', id: p.id, set: { offAt: view.now.at, offWhy: spentOn(view, c.id, day) > 0 ? 'later' : whyNight(view, day) } })
+    }
+  }
+  return changes
+}
+
+export { dayState, capacityOf, roundMin, weekday }

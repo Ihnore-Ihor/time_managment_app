@@ -1,0 +1,208 @@
+/** Записи, з яких складається світ людини. Плоскі поля: синхронізація зливає кожне поле окремо. */
+
+export type Id = string
+/** Мить: мілісекунди від 1970 року, як Date.now(). */
+export type Ms = number
+export type Min = number
+/** Логічний день «РРРР-ММ-ДД». Починається не опівночі, а о me.dayStartMin (типово 04:00). */
+export type Day = string
+
+/** Єдине джерело часу. Модуль ніколи не читає годинник сам. */
+export interface Now {
+  at: Ms
+  /** Назва поясу IANA, наприклад «Europe/Kyiv». */
+  zone: string
+}
+
+/** Рутина, Збирання, Розвідка, Лагодження, Творення, Розмова. */
+export type WorkType = 'routine' | 'assembly' | 'scout' | 'repair' | 'craft' | 'talk'
+export type Energy = 'light' | 'heavy'
+
+export interface Me {
+  id: 'me'
+  /** Справді вільні хвилини на Пн…Нд. null: ще не питали, діють типові. 0 означає вихідний. */
+  free: number[] | null
+  /** Коли починається новий день, хвилин від опівночі. */
+  dayStartMin: Min
+  /** Звична година завершення, хвилин від опівночі. null: не відомо. */
+  endsAt: Min | null
+  /** Опонента вимкнено. */
+  mute: boolean
+  /** Особисті поправки до чисел правил, по одній на тиждень. */
+  tune: Partial<import('./limits.ts').Limits>
+}
+
+export interface Goal {
+  id: Id
+  title: string
+  why: string
+  doneWhen: string
+  /** goal має кінець; base (здоров'я, побут, гроші) не має. */
+  kind: 'goal' | 'base'
+  state: 'active' | 'asleep' | 'done' | 'released'
+  due: Day | null
+  /** Скільки годин людина готова віддати цій цілі. */
+  appetiteMin: Min | null
+  createdAt: Ms
+  order: string
+}
+
+/** Напрямок усередині цілі: одна з кількох речей, які мають бути на місці. */
+export interface Direction {
+  id: Id
+  goalId: Id
+  title: string
+  state: 'active' | 'paused' | 'done'
+  /** Картка, з якої напрямок виріс після розрізу. */
+  fromCardId: Id | null
+  createdAt: Ms
+  order: string
+}
+
+export interface Check { id: Id; title: string; done: boolean }
+
+export type ActualFrom = 'timer' | 'number' | 'said' | 'fixed'
+
+export interface Repeat {
+  everyDays: number
+  /** done: від дня виконання; calendar: від дати, на яку чекали. */
+  from: 'done' | 'calendar'
+}
+
+export interface Card {
+  id: Id
+  title: string
+  /** Напрямок цілі. null: вільна справа. */
+  directionId: Id | null
+  /** Картка, з якої цю відрізано (скріплена стопка). */
+  parentId: Id | null
+  type: WorkType | null
+  /** null: випливає з типу. */
+  energy: Energy | null
+  /** 1 тягне, 0 рівно, -1 відштовхує. */
+  pull: -1 | 0 | 1
+  /** Перша оцінка людини. null: людина не оцінювала. */
+  estimateMin: Min | null
+  /** true: число є межею часу («готовий витратити»), а не оцінкою. */
+  timebox: boolean
+  /** true: оцінку дала програма (поділила батьківську), а не людина. */
+  estimateGuessed: boolean
+  firstStep: string
+  doneWhen: string
+  checks: Check[]
+  /** split: розрізана, справою більше не є. */
+  state: 'open' | 'waiting' | 'sleeping' | 'done' | 'released' | 'split'
+  /** Коли повернути картку, що чекає або спить. */
+  until: Day | null
+  due: Day | null
+  repeat: Repeat | null
+  createdAt: Ms
+  /** Останній справжній дотик: зміна, планування, явне «лишити». */
+  touchedAt: Ms
+  touchedDay: Day
+  doneAt: Ms | null
+  doneDay: Day | null
+  actualMin: Min | null
+  actualFrom: ActualFrom | null
+  /** Прогноз, який людина бачила, коли закривала. */
+  shownMin: Min | null
+  /** «Не рахувати» у статистиці. */
+  excluded: boolean
+  /** Остання названа причина, чому буксувала, і день, коли про це питали. */
+  stuckWhy: StuckWhy | null
+  stuckDay: Day | null
+  order: string
+}
+
+/** Чому справа буксує. Кожна причина веде до свого ходу. */
+export type StuckWhy = 'big' | 'unclear' | 'waiting' | 'unwanted' | 'needless'
+
+export type OffWhy = 'swap' | 'back' | 'later' | 'broke' | 'low' | 'night'
+
+/** Картка на дні. id завжди `${cardId}@${day}`, тож два пристрої не створять двох. */
+export interface Placement {
+  id: Id
+  cardId: Id
+  day: Day
+  at: Ms
+  forecastMin: Min
+  /** Лише шматок справи на цей день. null: ціла картка. */
+  portionMin: Min | null
+  /** Покладено понад межу. */
+  over: boolean
+  offAt: Ms | null
+  offWhy: OffWhy | null
+}
+
+/** Відрізок роботи. Зберігається мить початку, а не лічильник. */
+export interface Session {
+  id: Id
+  cardId: Id
+  start: Ms
+  end: Ms | null
+  day: Day
+  /** Виправлена людиною тривалість, якщо таймер забули. */
+  fixedMin: Min | null
+}
+
+export interface DayRec {
+  id: Day
+  /** Людина відкривала програму цього дня. */
+  seen: boolean
+  /** Вільні хвилини саме цього дня. */
+  free: Min | null
+  /** off: хвороба, відпустка. null: як завжди для цього дня тижня. */
+  kind: 'work' | 'rest' | 'off' | null
+  low: boolean
+  endsAt: Min | null
+  /** Вихідний або зайві години взято в борг у відпочинку. */
+  borrowed: boolean
+  /** Який день став відпочинком замість цього. */
+  paidOn: Day | null
+  closedAt: Ms | null
+}
+
+export interface Week {
+  /** Понеділок тижня. */
+  id: Day
+  focusIds: Id[]
+  quiet: boolean
+  reviewed: boolean
+}
+
+export type MoveKind =
+  | 'deadline' | 'monster' | 'full' | 'again' | 'bare' | 'fog' | 'low' | 'admit' | 'enough'
+
+/** Сказане опонентом: потрібне, щоб не повторюватись. */
+export interface Say {
+  id: Id
+  day: Day
+  at: Ms
+  move: MoveKind
+  subject: Id | null
+  /** null: людина ще не відповіла або проминула. */
+  answer: 'yes' | 'no' | null
+}
+
+export interface World {
+  me: Me
+  goals: Record<Id, Goal>
+  directions: Record<Id, Direction>
+  cards: Record<Id, Card>
+  placements: Record<Id, Placement>
+  sessions: Record<Id, Session>
+  days: Record<Day, DayRec>
+  weeks: Record<Day, Week>
+  says: Record<Id, Say>
+}
+
+export type TableName = Exclude<keyof World, 'me'>
+export type RowOf<T extends TableName> = World[T][string]
+
+/** Зміна одного запису. Поля, яких немає в set, лишаються як були. Нічого не стирається. */
+export type Change =
+  | { [T in TableName]: { table: T; id: Id; set: Partial<RowOf<T>> } }[TableName]
+  | { table: 'me'; id: 'me'; set: Partial<Me> }
+
+/** Дає нові унікальні імена записам. Модуль сам нічого випадкового не вигадує. */
+export type NewId = () => Id
