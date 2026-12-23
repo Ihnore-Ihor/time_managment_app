@@ -66,7 +66,7 @@
 
 **Питання.** Де справді потрібне розуміння мови.
 
-**Докази.** Розбір по одному в 5.11–5.18. Безкоштовний хмарний рівень може використовувати тексти для поліпшення продуктів ([dev.to][gdev] ●); модель у браузері займає від 300 МБ ([gemma4-ai][g4] ●).
+**Докази.** Розбір по одному в 5.11–5.18. Умови безкоштовного хмарного рівня дозволяють рецензентам читати тексти й забороняють надсилати особисте ([Google][gterms] ●); модель у браузері займає від 300 МБ ([gemma4-ai][g4] ●).
 
 **Критика.** Відмова має ціну: довгий сплутаний текст без розділових знаків правила не наріжуть.
 
@@ -181,7 +181,7 @@
 [hue]: https://gamedeveloper.com/programming/indie-ai-programming-from-behaviour-trees-to-utility-ai
 [tap]: https://gamedeveloper.com/design/personality-parameters-flexibly-and-extensibly-providing-a-variety-of-ai-opponents-behaviors
 [slate]: https://slate.com/technology/2026/09/finch-app-self-care-wellness-review.html
-[gdev]: https://dev.to/yangkai/gemini-api-free-tier-the-real-limits-and-the-data-catch-ji1
+[gterms]: https://ai.google.dev/gemini-api/terms-archive/terms_10_17_25?authuser=1
 [g4]: https://gemma4-ai.com/blog/webgpu-browser-guide
 [oger]: https://jboger.substack.com/p/stacklands
 [buy]: https://spin.atomicobject.com/buy-a-feature/
