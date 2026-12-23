@@ -155,9 +155,9 @@ export function similar(world: World, card: Card, limit = 3): Card[] {
   return scored.sort((a, b) => b.s - a.s || b.c.doneAt! - a.c.doneAt!).slice(0, limit).map(x => x.c)
 }
 
-/** Перші п'ять літер слів від чотирьох літер: досить, щоб відмінки не заважали. */
+/** Початок слова без останньої літери, 4–5 літер: досить, щоб відмінки не заважали. */
 function stems(title: string): Set<string> {
-  return new Set((title.toLowerCase().match(/[\p{L}\d]{4,}/gu) ?? []).map(w => w.slice(0, 5)))
+  return new Set((title.toLowerCase().match(/[\p{L}\d]{4,}/gu) ?? []).map(w => w.slice(0, Math.min(5, Math.max(4, w.length - 1)))))
 }
 
 /**

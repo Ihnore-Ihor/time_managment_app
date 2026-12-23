@@ -46,9 +46,10 @@ export function dayAt(at: Ms, zone: string, dayStartMin: Min): Day {
 /** Мить, коли в логічному дні настає місцевий час min. Час до dayStartMin належить уже наступній добі. */
 export function instantOf(day: Day, min: Min, zone: string, dayStartMin: Min): Ms {
   const local = num(day) * DAY_MS + (min < dayStartMin ? min + 1440 : min) * 60_000
-  let at = local - offset(local, zone)
-  at = local - offset(at, zone) // друга спроба потрібна біля переведення годинника
-  return at
+  const a = local - offset(local, zone)
+  const b = local - offset(a, zone) // друга спроба потрібна біля переведення годинника
+  // Часу, який навесні перестрибнули, не існує: беремо мить перед стрибком, щоб не потрапити в наступний день.
+  return b + offset(b, zone) === local ? b : Math.min(a, b)
 }
 
 /**
