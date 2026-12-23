@@ -130,7 +130,6 @@
 [ishi]: https://en.wikipedia.org/wiki/Ishikawa_diagram
 [pex]: https://www.processexcellencenetwork.com/lean-six-sigma-business-performance/articles/the-fishbone-diagram-and-the-reverse-fishbone-diag
 [isssp]: https://isssp.org/the-reverse-fishbone-diagram/
-[isix]: https://isixsigma.com/ask-tools-techniques/mistakes-when-using-fishbone-ishikawa-diagrams
 [hier]: https://pmc.ncbi.nlm.nih.gov/articles/PMC6176065
 [kung]: https://pmc.ncbi.nlm.nih.gov/articles/PMC6232898
 [penc]: https://docs.iza.org/dp8129.pdf

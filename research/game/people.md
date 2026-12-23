@@ -138,7 +138,7 @@
 
 **Як працює.** Темна тема з приглушеною палітрою є ризиком для читання.
 
-**Докази.** Контрасти палітри пораховано в dredge.md: кістяний текст на глибокому тлі 13:1, а іржа лише 3,3:1 і для тексту не годиться. Історія Card Aging показує, що вицвітання карток мало проблеми з доступністю ([Atlassian][trello] ●).
+**Докази.** Контрасти палітри пораховано в dredge.md: кістяний текст на глибокому тлі 13:1, а іржа лише 3,3:1 і для тексту не годиться. Поради з доступності ігор називають серед найчастіших скарг розмір тексту й дальтонізм і радять високий контраст та жодної важливої відомості лише кольором ([Game Accessibility Guidelines][gag] ●). Історія Card Aging показує, що вицвітання карток мало проблеми з доступністю ([Atlassian][trello] ●).
 
 **Критика.** «Атмосферно» й «нічого не видно» розділяє один тон.
 
@@ -174,7 +174,7 @@
 
 **Як працює.** Звук робить рух справжнім, але програмою користуються в аудиторії, в офісі, вночі.
 
-**Докази.** Звук паперу й предметів названо частиною відчутного інтерфейсу Strange Horticulture ([розбір][shd] ●). Досліджень про звук у планувальниках не знайдено.
+**Докази.** Звук паперу й предметів названо частиною відчутного інтерфейсу Strange Horticulture ([розбір][shd] ●). Поради з доступності ігор радять окремі повзунки гучності ([Game Accessibility Guidelines][gag] ●). Досліджень про звук у планувальниках не знайдено.
 
 **Критика.** Програма, що неочікувано клацнула на парі, більше не відкриється.
 
@@ -198,6 +198,7 @@
 [selfc]: https://doi.org/10.2147/PRBM.S431922
 [motion]: https://web.dev/learn/accessibility/motion
 [wcag233]: https://w3c.github.io/wcag/understanding/animation-from-interactions.html
+[gag]: https://gameaccessibilityguidelines.com/basic/
 [drag]: https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements
 [target]: https://w3c.github.io/wcag/understanding/target-size-minimum.html
 [trello]: https://community.atlassian.com/t5/Trello-articles/A-new-way-to-filter-Trello-cards-saying-goodbye-to-the-Card/ba-p/2374997
