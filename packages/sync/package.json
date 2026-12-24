@@ -1,8 +1,19 @@
 {
   "name": "@app/sync",
-  "private": true,
   "version": "0.1.0",
+  "private": true,
+  "description": "Дані на пристрої, злиття, синхронізація, вхід за запрошенням і копія у файл",
   "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./world": "./src/world.ts"
+  },
+  "types": "./src/index.ts",
+  "sideEffects": false,
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
   "devDependencies": {
     "esbuild": "^0.28.2",
     "fake-indexeddb": "^6.2.9",

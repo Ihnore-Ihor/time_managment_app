@@ -510,7 +510,10 @@ export class Store<S extends Schema> {
       const records = keys.flatMap((key) => this.byKey(key) ?? []);
       try {
         const rev = await this.options.storage.commit({ [replace ? "replace" : "merge"]: records, meta });
-        this.storageProblem = null;
+        if (this.storageProblem) {
+          this.storageProblem = null;
+          this.notify({ collections: NOTHING, local: false });
+        }
         this.channel?.postMessage({ rev, keys: replace ? "all" : keys } satisfies Message);
         // Між нашими записами писала інша вкладка, а її повідомлення ще в дорозі.
         const missed = rev !== this.rev + 1;
