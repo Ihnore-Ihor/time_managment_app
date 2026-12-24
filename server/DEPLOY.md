@@ -37,11 +37,13 @@ cd ~/Documents/myprojects/time_managment_app
 
 ### 3. Збери програму
 
-Встав ці рядки по одному. Перші два завантажують потрібне й можуть тривати кілька хвилин.
+Встав ці рядки по одному. Перше `npm ci` завантажує потрібне й може тривати кілька хвилин.
 
 ```
-cd app && npm ci && npm run build && cd ..
-cd server && npm ci
+npm ci
+npm run build
+cd server
+npm ci
 ```
 
 ### 4. Вибери назву адреси
@@ -85,7 +87,7 @@ npm run deploy
 
 ```
 cd ~/Documents/myprojects/time_managment_app
-cd app && npm ci && npm run build && cd ../server && npm ci && npm run deploy
+npm ci && npm run build && cd server && npm ci && npm run deploy
 ```
 
 Дані не зачіпаються. Пристрої візьмуть нову версію, коли програму відкриють наступного разу.

@@ -95,6 +95,7 @@ function parseBackup(text: string): Rec[] {
  *
  * - `merge`: для кожного поля перемагає новіше, хай де воно лежить. Нічого не
  *   губиться. Це звичайний шлях: новий пристрій, перенесення між людьми.
+ *   Якщо час у файлі неможливий (мітка з майбутнього), лишається те, що є тут.
  * - `restore`: усе, що є у файлі, стає таким, як у файлі, навіть якщо згодом
  *   його змінили чи видалили. Записи, яких у файлі немає, лишаються.
  *   Для випадку «я щось наплутав, поверни, як було».
@@ -122,8 +123,11 @@ export async function importBackup<S extends Schema>(
       const have = current?.f[name];
       if (have?.v === field.v && (mode === "restore" || have.s >= field.s)) continue;
       if (mode === "restore" && current) fields[name] = { v: field.v, s: stamp };
-      // Файл із пристрою, чий годинник поспішав, не має права на майбутнє.
-      else if (stampMs(field.s) > now) fields[name] = { v: field.v, s: packStamp(now, 0, stampNode(field.s)) };
+      // Мітка з майбутнього: годинник того пристрою поспішав, і справжнього часу вже не дізнатися.
+      // Тому таке поле лише заповнює порожнє місце, а наявного не перекриває.
+      else if (stampMs(field.s) > now) {
+        if (!have) fields[name] = { v: field.v, s: packStamp(now, 0, stampNode(field.s)) };
+      }
       else if (!have || field.s > have.s) fields[name] = field;
     }
     if (mode === "restore" && current) {

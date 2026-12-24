@@ -88,6 +88,11 @@ export class Store<S extends Schema> {
   private pendingRecords = new Set<string>();
   private pendingReplace = false;
   private pendingMeta = new Map<string, unknown>();
+  /** Те, що саме зараз записується: у сховищі його ще може не бути. */
+  private writing: { keys: string[]; meta: Map<string, unknown>; replace: boolean } | null = null;
+  /** У сховищі є чуже, чого в пам'яті ще немає. */
+  private behind = false;
+  private reloading: Promise<void> | null = null;
   private flushing: Promise<void> | null = null;
   private retry: ReturnType<typeof setTimeout> | null = null;
   private closed = false;
@@ -121,7 +126,8 @@ export class Store<S extends Schema> {
       store.channel.onmessage = (event: MessageEvent<Message>) => void store.onMessage(event.data);
     }
     if (isNew) store.setMeta({ device });
-    await store.flush();
+    // Поки читали, інша вкладка могла записати своє, а повідомлення ми ще не слухали.
+    await store.refresh();
     return store;
   }
 
@@ -508,6 +514,7 @@ export class Store<S extends Schema> {
       this.pendingMeta = new Map();
       this.pendingReplace = false;
       const records = keys.flatMap((key) => this.byKey(key) ?? []);
+      this.writing = { keys, meta, replace };
       try {
         const rev = await this.options.storage.commit({ [replace ? "replace" : "merge"]: records, meta });
         if (this.storageProblem) {
@@ -516,13 +523,15 @@ export class Store<S extends Schema> {
         }
         this.channel?.postMessage({ rev, keys: replace ? "all" : keys } satisfies Message);
         // Між нашими записами писала інша вкладка, а її повідомлення ще в дорозі.
-        const missed = rev !== this.rev + 1;
-        this.rev = rev;
-        if (missed) await this.reload();
+        if (rev !== this.rev + 1) this.behind = true;
+        this.rev = Math.max(this.rev, rev);
+        this.writing = null;
+        if (this.behind) await this.reload();
       } catch (error) {
         for (const key of keys) this.pendingRecords.add(key);
         for (const [key, value] of meta) if (!this.pendingMeta.has(key)) this.pendingMeta.set(key, value);
         this.pendingReplace ||= replace;
+        this.writing = null;
         this.storageProblem = error as Error;
         this.retryLater();
         this.notify({ collections: NOTHING, local: false });
@@ -542,33 +551,56 @@ export class Store<S extends Schema> {
   /** Перечитати сховище, якщо інша вкладка щось записала, поки ця спала. */
   async refresh(): Promise<void> {
     await this.flush();
-    if ((await this.options.storage.rev()) !== this.rev) await this.reload();
+    if (this.behind || (await this.options.storage.rev()) !== this.rev) await this.reload();
   }
 
-  private async reload(): Promise<void> {
-    const snapshot = await this.options.storage.load();
-    this.adopt(snapshot.records, snapshot.meta, snapshot.rev);
-    this.notify({ collections: new Set(this.colls.keys()), local: false });
+  private reload(): Promise<void> {
+    this.behind = true;
+    this.reloading ??= this.runReload().finally(() => (this.reloading = null));
+    return this.reloading;
+  }
+
+  private async runReload(): Promise<void> {
+    while (this.behind && !this.closed) {
+      this.behind = false;
+      const snapshot = await this.options.storage.load().catch((error: unknown) => {
+        this.behind = true;
+        throw error;
+      });
+      // Поки читали, хтось записав новіше: старий знімок відкотив би вже видиму зміну.
+      if (snapshot.rev < this.rev) {
+        this.behind = true;
+        continue;
+      }
+      this.adopt(snapshot.records, snapshot.meta, snapshot.rev);
+      this.notify({ collections: new Set(this.colls.keys()), local: false });
+    }
   }
 
   /** Замінити пам'ять знімком, зберігши зміни, які ще не лягли у сховище. */
   private adopt(records: Rec[], meta: Map<string, unknown>, rev: number): void {
-    const pending = [...this.pendingRecords].flatMap((key) => this.byKey(key) ?? []);
+    const keys = new Set([...(this.writing?.keys ?? []), ...this.pendingRecords]);
+    const replace = this.pendingReplace || this.writing?.replace === true;
+    const pending = [...keys].flatMap((key) => this.byKey(key) ?? []);
     this.colls.clear();
     this.dirty.clear();
     this.entities.clear();
     this.lists.clear();
     for (const record of records) this.put(record);
     for (const record of pending) {
-      const stored = this.pendingReplace ? undefined : this.colls.get(record.c)?.get(record.i);
+      const stored = replace ? undefined : this.colls.get(record.c)?.get(record.i);
       this.put(mergeRecord(stored, record));
     }
     for (const record of this.allRecords()) {
       for (const field of Object.values(record.f)) this.clock.observe(field.s);
     }
-    this.meta = new Map([...meta, ...this.pendingMeta]);
+    this.meta = this.withUnsaved(meta);
     this.clock.offset = this.getMeta<number>("offset") ?? this.clock.offset;
     this.rev = rev;
+  }
+
+  private withUnsaved(meta: Map<string, unknown>): Map<string, unknown> {
+    return new Map([...meta, ...(this.writing?.meta ?? []), ...this.pendingMeta]);
   }
 
   private async onMessage(message: Message): Promise<void> {
@@ -582,7 +614,7 @@ export class Store<S extends Schema> {
       this.put(mergeRecord(this.colls.get(record.c)?.get(record.i), record));
       touched.add(record.c);
     }
-    this.meta = new Map([...meta, ...this.pendingMeta]);
+    this.meta = this.withUnsaved(meta);
     this.clock.offset = this.getMeta<number>("offset") ?? this.clock.offset;
     this.rev = rev;
     this.notify({ collections: touched, local: false });

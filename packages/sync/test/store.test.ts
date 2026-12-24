@@ -1,5 +1,5 @@
 import "fake-indexeddb/auto";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   BackupError, IndexedDbStorage, MemoryStorage, Store, StoreError, exportBackup, importBackup, type Storage,
 } from "../src/index.ts";
@@ -19,7 +19,8 @@ async function make(storage: Storage = new MemoryStorage(), extra: { channel?: s
 afterEach(() => {
   for (const store of open.splice(0)) store.close();
 });
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Чекає, доки перевірка справдиться: на зайнятому комп'ютері вкладки обмінюються повільніше. */
+const soon = (check: () => void) => vi.waitFor(check, 3000);
 
 describe("сховище на пристрої", () => {
   test("зміну видно одразу, а після перезапуску вона на місці", async () => {
@@ -112,28 +113,27 @@ describe("дві вкладки", () => {
   test("зміна з однієї з'являється в іншій", async () => {
     const [one, two] = await tabs();
     await one.mutate((tx) => tx.create("cards", { title: "З першої" }, "a"));
-    await pause(30);
-    expect(two.get("cards", "a")?.title).toBe("З першої");
+    await soon(() => expect(two.get("cards", "a")?.title).toBe("З першої"));
     await two.mutate((tx) => tx.set("cards", "a", { minutes: 3 }));
-    await pause(30);
-    expect(one.get("cards", "a")).toMatchObject({ title: "З першої", minutes: 3 });
+    await soon(() => expect(one.get("cards", "a")).toMatchObject({ title: "З першої", minutes: 3 }));
   });
 
   test("одночасний запис нічого не затирає", async () => {
     const [one, two] = await tabs();
     await one.mutate((tx) => tx.create("cards", { title: "Спільна" }, "a"));
-    await pause(30);
+    await soon(() => expect(two.get("cards", "a")).toBeDefined());
     await Promise.all([
       ...Array.from({ length: 20 }, (_, n) => one.mutate((tx) => tx.create("cards", { title: `1-${n}` }))),
       ...Array.from({ length: 20 }, (_, n) => two.mutate((tx) => tx.create("cards", { title: `2-${n}` }))),
       one.mutate((tx) => tx.set("cards", "a", { title: "Нова назва" })),
       two.mutate((tx) => tx.set("cards", "a", { minutes: 9 })),
     ]);
-    await pause(60);
-    for (const store of [one, two]) {
-      expect(store.list("cards")).toHaveLength(41);
-      expect(store.get("cards", "a")).toMatchObject({ title: "Нова назва", minutes: 9 });
-    }
+    await soon(() => {
+      for (const store of [one, two]) {
+        expect(store.list("cards")).toHaveLength(41);
+        expect(store.get("cards", "a")).toMatchObject({ title: "Нова назва", minutes: 9 });
+      }
+    });
   });
 
   test("вкладка, що проспала повідомлення, наздоганяє сама", async () => {
@@ -149,10 +149,9 @@ describe("дві вкладки", () => {
   test("очищення в одній вкладці очищує й іншу", async () => {
     const [one, two] = await tabs();
     await one.mutate((tx) => tx.create("cards", { title: "Щезне" }));
-    await pause(30);
+    await soon(() => expect(two.list("cards")).toHaveLength(1));
     await one.wipe();
-    await pause(30);
-    expect(two.list("cards")).toEqual([]);
+    await soon(() => expect(two.list("cards")).toEqual([]));
     expect(two.unsent).toBe(0);
   });
 });
@@ -229,10 +228,16 @@ describe("копія у файл", () => {
   test("файл із пристрою, чий годинник поспішав, не перемагає назавжди", async () => {
     const fast = await make(new MemoryStorage(), { wall: () => Date.now() + 1e11 });
     await fast.mutate((tx) => tx.create("cards", { title: "З майбутнього" }, "a"));
-    const store = await make();
+    let now = Date.now();
+    const store = await make(new MemoryStorage(), { wall: () => now });
     await importBackup(store, exportBackup(fast));
+    expect(store.get("cards", "a")?.title).toBe("З майбутнього");
+    now += 1000;
     await store.mutate((tx) => tx.set("cards", "a", { title: "Теперішнє" }));
+    now += 60_000;
     await importBackup(store, exportBackup(fast));
     expect(store.get("cards", "a")?.title).toBe("Теперішнє");
+    await importBackup(store, exportBackup(fast), "restore");
+    expect(store.get("cards", "a")?.title).toBe("З майбутнього");
   });
 });
