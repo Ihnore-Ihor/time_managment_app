@@ -2,7 +2,7 @@ import { h, $, wait, clamp, anim, flip, EASE, SPRING, calm, draggable, say, soun
 import { createStore, seed, fmt, CAUSES } from '../../../shared/core.js'
 import { createScene } from './scene.js'
 import { createSea, MASKS } from './pixel.js'
-import { bone } from './bone.js'
+import { bone } from '../../../shared/bone.js'
 
 document.head.append(h('style', { html: MOCK_CSS }))
 const store = createStore(), S = store, root = $('#app')

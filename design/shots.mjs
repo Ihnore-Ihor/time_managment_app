@@ -14,6 +14,6 @@ async function shoot(s, id) {
   const p = await b.newPage({ viewport: { width: SIZE[s][0], height: SIZE[s][1] }, deviceScaleFactor: scale, hasTouch: s !== 'desk' })
   p.on('pageerror', (e) => console.log(`ПОМИЛКА ${s}/${id}:`, e.message)); p.on('console', (m) => m.type() === 'error' && console.log(`консоль ${s}/${id}:`, m.text()))
   await p.goto(new URL(`./concepts/${name}/index.html?clean${q}#${id}`, import.meta.url).href); await p.waitForTimeout(id === 'launch' ? 5200 : id === 'evening' ? 2600 : 1100)
-  await p.screenshot({ path: `${dir}/${s}-${id}${q.includes('day') ? '-day' : ''}.png` }); await p.close()
+  await p.evaluate(() => document.activeElement?.blur()); await p.screenshot({ path: `${dir}/${s}-${id}${q.includes('day') ? '-day' : ''}.png` }); await p.close()
 }
 await b.close()
