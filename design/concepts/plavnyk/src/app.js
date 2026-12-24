@@ -1,6 +1,5 @@
 import { h, $, wait, clamp, anim, flip, EASE, SPRING, calm, draggable, say, sound, mockPanel, MOCK_CSS, rng } from '../../../shared/ui.js'
 import { createStore, seed, fmt, CAUSES } from '../../../shared/core.js'
-import { SIGN_SMALL } from '../../../shared/sign.js'
 import { createScene } from './scene.js'
 import { createSea, MASKS } from './pixel.js'
 import { bone } from './bone.js'
@@ -19,7 +18,9 @@ const WOOD = texture(420, 180, (g, r) => {
 })
 const FIBRE = texture(260, 260, (g, r) => { for (let i = 0; i < 420; i++) { g.strokeStyle = `rgba(${r() > 0.5 ? '60,48,30' : '255,255,255'},${0.03 + r() * 0.05})`; g.beginPath(); const x = r() * 260, y = r() * 260; g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 26, y + (r() - 0.5) * 12); g.stroke() } })
 const BLOT = texture(520, 520, (g, r) => { for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(${r() > 0.45 ? '255,255,255' : '0,0,0'},${0.018 + r() * 0.03})`; const x = r() * 520, y = r() * 520; g.beginPath(); for (let k = 0; k < 7; k++) { const a = (k / 7) * 6.28, q = 40 + r() * 100; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q * 0.7) } g.fill() } })
-for (const [k, v] of [['--wood', WOOD], ['--fibre', FIBRE], ['--blot', BLOT]]) document.documentElement.style.setProperty(k, v)
+// маска, за якою папір розсипається: що нижче риски, то менше його лишається
+const MELT = texture(480, 240, (g, r) => { for (let y = 0; y < 30; y++) for (let x = 0; x < 60; x++) if (r() < 0.12 + (y / 30) ** 0.7 * 0.8) g.fillRect(x * 8, y * 8, 8, 8) })
+for (const [k, v] of [['--melt', MELT], ['--wood', WOOD], ['--fibre', FIBRE], ['--blot', BLOT]]) document.documentElement.style.setProperty(k, v)
 
 // ---------- дрібні малюнки ----------
 const HULL = (n = 5) => { const f = (t) => (t < 0.55 ? Math.sin((t / 0.55) * Math.PI / 2) ** 0.72 : 1 - 0.32 * ((t - 0.55) / 0.45) ** 2); return f }
@@ -138,7 +139,7 @@ function seaItems() {
     const z = t.age >= 30 ? 'Дно' : t.age >= 14 ? 'Глибше' : 'Під поверхнею'
     if (z !== zone) { rows.push({ zone: z, y }); y += 40; zone = z }
     const f = S.forecast(t), ww = Math.round(clamp(0.42 + f / 330, 0.5, 1) * w), lines = t.title.length * 10.3 > ww - 34 ? 2 : 1, hh = lines === 2 ? 63 : 48
-    rows.push({ t, y, h: hh, w: ww, x: 14 + Math.round(rng(t.id)() * (w - ww)) }); y += hh + (ageWord(t) || S.goal(t.goal) ? 34 : 18)
+    rows.push({ t, y, h: hh, w: ww, x: 14 + Math.round(((parseInt(t.id.slice(1)) * 0.618) % 1) * (w - ww)) }); y += hh + (ageWord(t) || S.goal(t.goal) ? 34 : 18)
   }
   return { rows, total: y + 90 }
 }
@@ -171,7 +172,7 @@ function renderYard() {
   const st = S.state, box = $('.yard-ui', yard), active = ui.place === 'yard' || ui.mode === 'desk', g = S.goal(ui.boat), real = g && ui.boat !== 'baza'
   if (ui.evening || ui.launched) { box.replaceChildren(); lines.innerHTML = ''; return }
   if (!active) { box.replaceChildren(h('button.strip', { type: 'button', onclick: () => go('yard') }, h('span', {}, 'Верф'), h('small', {}, S.goal(ui.boat)?.name ?? ''))); lines.innerHTML = ''; return }
-  const tabs = h('nav.tabs', { 'aria-label': 'Човни' }, [...st.goals, st.base].map((b) => h('button', { type: 'button', 'aria-current': ui.boat === b.id ? 'true' : null, onclick: () => { ui.boat = b.id; ui.sec = -1; refreshYard() } }, b.id === 'baza' ? h('span.pier', { 'aria-hidden': 'true' }) : hullGlyph(b.parts.length, -1, doneFill(b), 24, 40), h('span', {}, b.name))), h('button', { type: 'button', 'aria-current': ui.boat === 'harbour' ? 'true' : null, onclick: () => { ui.boat = 'harbour'; ui.sec = -1; refreshYard() } }, h('span.sailmark', { 'aria-hidden': 'true', html: `<svg viewBox="0 0 24 24" width="30" height="30"><path fill="currentColor" fill-rule="evenodd" d="${SIGN_SMALL}"/></svg>` }), h('span', {}, 'Гавань')))
+  const tabs = h('nav.tabs', { 'aria-label': 'Човни' }, [...st.goals, st.base].map((b) => h('button', { type: 'button', 'aria-current': ui.boat === b.id ? 'true' : null, onclick: () => { ui.boat = b.id; ui.sec = -1; refreshYard() } }, b.id === 'baza' ? h('span.pier', { 'aria-hidden': 'true' }) : hullGlyph(b.parts.length, -1, doneFill(b), 24, 40), h('span', {}, b.name))), h('button', { type: 'button', 'aria-current': ui.boat === 'harbour' ? 'true' : null, onclick: () => { ui.boat = 'harbour'; ui.sec = -1; refreshYard() } }, h('span.sailmark', { 'aria-hidden': 'true', html: '<svg viewBox="0 0 34 40" width="34" height="40"><path fill="currentColor" d="M6 5 28 3 30 23 5 25Z"/><path fill="#6b5340" d="M16 1h2.500v28H16zM3 29h28l-4 8H7z"/></svg>' }), h('span', {}, 'Гавань')))
   const head = ui.boat === 'harbour' ? h('header.boat-head', {}, h('h2', {}, 'Гавань'), h('p', {}, 'Тут стоять цілі, які вже на воді.')) : h('header.boat-head', {}, h('h2', {}, g.name), h('p', {}, real ? `Готово, коли ${g.done}.` : 'Те, що тримає все інше. Дошки оновлюються щотижня.'))
   const secs = g && ui.sec < 0 ? h('div.secs', {}, g.parts.map((name, i) => { const p = S.partTasks(g.id, i), d = p.filter((t) => t.state === 'done').length, n = p.filter((t) => t.state === 'plan').length; return h('button.sec', { type: 'button', 'data-i': i, onclick: () => { ui.sec = i; if (ui.mode !== 'desk') ui.place = 'yard'; refreshYard() } }, h('span', {}, name), h('small', {}, d && !p.some((t) => t.state !== 'done') ? 'обшито' : n ? 'сьогодні в роботі' : d ? 'почато' : p.length ? 'задумано' : 'порожньо')) }).reverse()) : null
   const panel = g && ui.sec >= 0 ? sectionPanel(g) : null
@@ -240,6 +241,7 @@ function askOver(id, by) {
   const undo = () => { ui.pending = null; flip(sheet, () => { S.unplan(id, false); renderSheet() }); renderSea(); syncScene(); setBar(null) }
   const sw = S.swapFor(by).filter((t) => t.id !== id)[0]
   setBar([h('p.bar-t.warn', {}, `Не влазить ${fmt(by)}`), h('p.bar-s', {}, 'Те, що нижче риски, ще не план.'), h('div.acts.col', {}, sw && btn(`Зняти «${sw.title}»`, () => { ui.pending = null; toWater(sw.id); setBar(null) }, { note: `звільнить ${fmt(S.forecast(sw))}` }), btn('Розпиляти нову', () => { ui.pending = null; S.unplan(id, false); renderSheet(); openCut(id) }, { note: 'сьогодні лише перша частина' }), btn('Усе одно взяти', () => { ui.pending = null; S.state.debt2 = by; renderSheet(); setBar([master(`Завтрашній метр коротший на ${fmt(by)}.`), h('div.acts', {}, btn('Гаразд', () => setBar(null), { cls: 'main' }))]) }, { note: `завтра метр коротший на ${fmt(by)}` }), btn('Не брати', undo))], 'tall')
+  if (ui.mode !== 'desk') { const el = $('.scroll', sheet), pad = Math.max(0, bar.offsetHeight - M.sea); el.style.paddingBottom = pad + 14 + 'px'; const c = $(`.card[data-id="${id}"]`, sheet); el.scrollTop = Math.max(0, new DOMMatrix(c.style.transform).m42 + c.offsetHeight - (el.clientHeight - pad) + 14) }
   say(`Не влазить ${fmt(by)}. Вибери, що зробити.`)
 }
 function toWater(id) {
@@ -363,14 +365,14 @@ function openStuck(id) {
 function setTired(on) {
   ui.tired = on; root.classList.toggle('tired', on); setBar(null); if (!on) return over.replaceChildren()
   const t = S.easy()[0] ?? S.pool()[0]
-  over.replaceChildren(h('div.low-box', {}, h('h2', {}, 'Мало сил'), h('p', {}, 'Одна легка справа або нічого. Обидві відповіді добрі.'), h('div.two', {}, h('button.one', { type: 'button', onclick: () => { setTired(false); if (t.state !== 'plan') S.plan(t.id, 0); renderSheet(); renderSea(); startFocus(t.id) } }, h('b', {}, t.title), h('small', {}, fmt(S.forecast(t)))), h('button.none', { type: 'button', onclick: () => { setTired(false); endDay() } }, h('b', {}, 'Досить на сьогодні'), h('small', {}, 'решта почекає у воді'))), h('button.link', { type: 'button', onclick: () => setTired(false) }, 'Назад до аркуша')))
+  over.replaceChildren(h('div.low-box', {}, h('h2', {}, 'Мало сил'), h('p', {}, 'Одна легка справа або нічого. Обидві відповіді добрі.'), h('div.two', {}, h('button.one', { type: 'button', onclick: () => { setTired(false); if (t.state !== 'plan') S.plan(t.id, 0); renderSheet(); renderSea(); startFocus(t.id) } }, h('b', {}, t.title), h('small', {}, fmt(S.forecast(t)))), h('button.none', { type: 'button', onclick: () => { setTired(false); endDay() } }, h('b', {}, 'Досить на сьогодні'), h('small', {}, 'решта почекає у воді'))), h('button.txt', { type: 'button', onclick: () => setTired(false) }, 'Назад до аркуша')))
 }
 function endDay() {
   ui.sel = null; setBar(null); const done = S.today().filter((t) => t.state === 'done')
   document.querySelectorAll('.card:not(.done)').forEach((e) => dissolve(e, false, 260))
   setTimeout(() => {
     ui.evening = true; root.classList.add('evening-on'); S.today().filter((t) => t.state === 'plan').forEach((t) => S.unplan(t.id, false)); renderYard(); aim(); scene.dim(0.12, 1400); sound.play(110, { type: 'sine', ms: 900, vol: 0.08 })
-    over.replaceChildren(h('div.eve', {}, h('h2', {}, 'На сьогодні все'), done.length ? h('ul', {}, done.map((t) => h('li', {}, t.title))) : h('p', {}, 'День без дощок теж день.'), h('p', {}, 'Решта знов у воді. Завтра буде чистий аркуш.'), h('button.link', { type: 'button', onclick: undoEvening }, 'Розгорнути аркуш знову')))
+    over.replaceChildren(h('div.eve', {}, h('h2', {}, 'На сьогодні все'), done.length ? h('ul', {}, done.map((t) => h('li', {}, t.title))) : h('p', {}, 'День без дощок теж день.'), h('p', {}, 'Решта знов у воді. Завтра буде чистий аркуш.'), h('button.txt', { type: 'button', onclick: undoEvening }, 'Розгорнути аркуш знову')))
     anim($('.eve', over), [{ opacity: 0 }, { opacity: 1 }], { duration: 600, delay: calm() ? 0 : 700, fill: 'backwards' })
   }, calm() ? 0 : 280)
 }

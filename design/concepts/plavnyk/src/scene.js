@@ -231,7 +231,7 @@ export function createScene(canvas) {
     if (view.where === 'harbour') return { p: V(-3.2, 2.1, 2.6), t: V(-11, 0.9, -9), fov: a < 0.9 ? 46 : 36 }
     if (view.where === 'evening') return a < 0.9 ? { p: V(4.6, 3.0, 11.5), t: V(-2.6, 1.5, 0), fov: 50 } : { p: V(6.5, 2.6, 10.5), t: V(-1.8, 1.6, 0), fov: 38 }
     if (view.where === 'base') return { p: V(-2.4, 3.6, 4.4), t: V(-5.4, 0, -2.6), fov: a < 0.9 ? 52 : 40 }
-    if (view.where === 'sail') return { p: V(x + 1.6, 2.5, 5.8), t: V(x - 0.3, 2.1, -4), fov: a < 0.9 ? 56 : 40 }
+    if (view.where === 'sail') return { p: V(x + 1.5, 2.3, 4.2), t: V(x - 0.1, a < 0.9 ? 1.7 : 1.9, -4), fov: a < 0.9 ? 56 : 42 }
     const sec = view.sec >= 0 ? boats.get(view.id) : null
     if (sec) { const u = U0 + ((U1 - U0) * (view.sec + 0.5)) / sec.userData.N, z = sec.position.z - (u - 0.5) * L; return { p: V(x + 2.1, 3.5, z + 2.1), t: V(x, 0.55, z), fov: a < 0.9 ? 52 : 40 } }
     if (a > 2.3) return { p: V(x + 5.0, 2.5, 1.6), t: V(x - 0.4, 0.95, -0.75), fov: 32 }
@@ -285,7 +285,7 @@ export function createScene(canvas) {
   function launch(id, ms = 4200) {
     const s = spec.boats.find((b) => b.id === id); s.sail = 0.03; set(spec); const b = boats.get(id), st = performance.now(), T = calm() ? 1 : ms
     look({ where: 'sail', slip: s.slip }, 900)
-    return new Promise((res) => { anim = (now) => { const u = clamp((now - st) / T), m = clamp((u - 0.1) / 0.5), e = m * m * (3 - 2 * m); b.position.z = -0.3 - e * 5.2; b.position.y = 0.02 - 0.42 * clamp(m * 2 - 0.6) + (m >= 1 ? Math.sin((u - 0.6) * 22) * 0.05 * (1 - u) : 0); const k = clamp((u - 0.58) / 0.22), bounce = 1 - Math.exp(-6 * k) * Math.cos(9 * k); b.getObjectByName('sail').scale.y = Math.max(0.03, k > 0 ? lerp(0.03, 1, bounce) : 0.03); if (u >= 1) { s.sail = 1; res(); return false } return true }; draw() })
+    return new Promise((res) => { anim = (now) => { const u = clamp((now - st) / T), m = clamp((u - 0.1) / 0.5), e = m * m * (3 - 2 * m); b.position.z = -0.3 - e * 5.2; lamp.position.set(s.slip * 7 - 1.6 + e, 3 + e, 1.2 - e * 4.4); cur.dim = 1 + e * 0.9; b.position.y = 0.02 - 0.42 * clamp(m * 2 - 0.6) + (m >= 1 ? Math.sin((u - 0.6) * 22) * 0.05 * (1 - u) : 0); const k = clamp((u - 0.58) / 0.22), bounce = 1 - Math.exp(-6 * k) * Math.cos(9 * k); b.getObjectByName('sail').scale.y = Math.max(0.03, k > 0 ? lerp(0.03, 1, bounce) : 0.03); if (u >= 1) { s.sail = 1; res(); return false } return true }; draw() })
   }
   const api = {
     theme, set, look, drop, launch, draw, view, cur, get frames() { return frames }, get info() { return gl.info.render }, C: () => C,
