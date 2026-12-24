@@ -1,0 +1,449 @@
+// Одне море на всю програму: корабельня, причал, гавань, глибина й місце кістки.
+// Клас не знає про React: йому дають дані, він каже, чи треба ще один кадр.
+import * as THREE from 'three'
+import type { Beat, Goal, Hit, Look, SeaData, Station } from '../types.ts'
+import type { Palette } from '../theme.ts'
+import { BONE, FOV, YARD, distance, isTall, nearest, viewOf, type Shape, type View } from '../stations.ts'
+import { side, slice } from '../hull.ts'
+import { MARKS } from './models.ts'
+import { Builder, model, type V3 } from './geo.ts'
+import { Shade } from './shade.ts'
+import { GoalBoat, easeInOut, easeOut, finishedHull } from './boat.ts'
+import { Bone } from './bone3d.ts'
+
+const rnd = (i: number) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) }
+const CALM = 5 // стільки секунд море ворушиться після дотику, далі завмирає
+const LAUNCH = 5.4
+const MOORING: [number, number, number, number][] = [ // x, z, поворот, масштаб
+  [-7.2, 0.4, 0.16, 0.74], [-10.9, -0.9, -0.12, 0.74], [-7.6, -3.2, 0.08, 0.74], [-11.6, -4.6, 0.2, 0.74], [-8.0, -6.9, -0.1, 0.74], [-14.6, -2.8, 0.1, 0.74], [-12.2, -8.4, 0.05, 0.74], [-15.8, -6.6, -0.2, 0.74], [-8.6, -10.6, 0.1, 0.74],
+]
+export const HARBOUR_MAX = MOORING.length
+export const THOUGHTS_MAX = 28
+
+export interface Pose { station: Station; selected: string | null }
+
+export class World {
+  readonly scene = new THREE.Scene()
+  readonly camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 220)
+  readonly shade = new Shade()
+  onBeat: (b: Beat, id?: string) => void = () => {}
+  private solid: THREE.ShaderMaterial
+  private double: THREE.ShaderMaterial
+  private geos = new Map<string, THREE.BufferGeometry>()
+  private water: THREE.Mesh
+  private sky: THREE.Mesh
+  private deepWall: THREE.Mesh
+  private yard = new THREE.Group()
+  private shores: THREE.Mesh
+  private work = new THREE.Group() // робоча шаланда біля причалу
+  private crates: THREE.Mesh[] = []
+  private fleet: { goal: Goal; group: THREE.Group; ry: number; i: number }[] = []
+  private boat: GoalBoat | null = null
+  private bone: Bone | null = null
+  private handLamp: THREE.Group
+  private thoughts: THREE.InstancedMesh | null = null
+  private thoughtAt: { id: string; p: THREE.Vector3; r: number }[] = []
+  private jellies: THREE.Mesh[] = []
+  private station: Station = 'yard'
+  private selected: string | null = null
+  private data: SeaData = {}
+  private aspect = 1
+  private height = 1
+  private cam = { at: new THREE.Vector3(), turn: 0, tilt: 0, dist: 10, cut: 24 }
+  private goalCam = { at: new THREE.Vector3(), turn: 0, tilt: 0, dist: 10, cut: 24 }
+  private fly = 1
+  private from = { at: new THREE.Vector3(), turn: 0, tilt: 0, dist: 10, cut: 24 }
+  private yaw = 0
+  private yawTo = 0
+  private yawV = 0
+  private held = false
+  private lively = CALM
+  private launch = -1
+  private launched = false
+  private lampPulse = 0
+  private lampAt = [new THREE.Vector4(), new THREE.Vector4()]
+  private lampTo = [new THREE.Vector4(0, 2, 0, 2), new THREE.Vector4(0, 2, 0, 2)]
+  private lampOn = [0, 0]
+  private lampOnTo = [0, 0]
+  private warm = new THREE.Color()
+  private draft = 0
+  private beats = new Set<string>()
+  private still = false
+  private veil = 0
+
+  constructor(private pal: Palette, look: Look) {
+    this.shade.apply(pal)
+    this.solid = this.shade.solid()
+    this.double = this.shade.solid({ double: true })
+    this.setLook(look)
+    this.warm.set(pal.lamp)
+    const s = this.scene
+    this.sky = new THREE.Mesh(new THREE.PlaneGeometry(420, 170), this.shade.sky()); this.sky.renderOrder = -2
+    this.deepWall = new THREE.Mesh(new THREE.PlaneGeometry(130, 40), this.shade.deep()); this.deepWall.position.set(0, -20.05, -8)
+    this.water = this.makeWater()
+    s.add(this.sky, this.deepWall, this.water)
+    this.put('pier', s, [0.6, 0, 0]); this.put('lighthouse', s, [-10.5, 0, -17], -0.15, 1.15)
+    for (const [n, x, z, ry, k] of [['cliffA', -25, -26, 0.25, 1.5], ['cliffB', 21, -21, -0.2, 1.35], ['cliffA', 1, -44, 0, 1.7], ['cliffB', -44, -36, 0.4, 1.7], ['cliffB', -9, -52, 0, 1.4]] as const) this.put(n, s, [x, 0, z], ry, k, this.double)
+    this.makeYard(); this.shores = this.put('shores', this.yard, [0, 0, 0])
+    this.makeWork(); this.makeDeep()
+    this.handLamp = new THREE.Group()
+    this.handLamp.add(new THREE.Mesh(this.geo('lantern'), this.solid)); this.handLamp.visible = false
+    s.add(this.handLamp)
+    this.snap()
+  }
+
+  // ---------- складання ----------
+  private geo(n: string) { let g = this.geos.get(n); if (!g) this.geos.set(n, (g = model(n, this.pal))); return g }
+  private put(n: string, to: THREE.Object3D, p: V3, ry = 0, k = 1, m = this.solid) {
+    const o = new THREE.Mesh(this.geo(n), m); o.position.set(...p); o.rotation.y = ry; o.scale.setScalar(k); to.add(o)
+    return o
+  }
+  private many(n: string, at: [number, number, number, number, number, number?][], m = this.solid) {
+    const o = new THREE.InstancedMesh(this.geo(n), m, at.length), d = new THREE.Object3D()
+    at.forEach(([x, y, z, ry, k, rx], i) => { d.position.set(x, y, z); d.rotation.set(rx ?? 0, ry, 0); d.scale.setScalar(k); d.updateMatrix(); o.setMatrixAt(i, d.matrix) })
+    o.computeBoundingSphere()
+    this.scene.add(o)
+    return o
+  }
+  private makeWater() {
+    const g = new THREE.PlaneGeometry(1, 1, 84, 74); g.rotateX(-Math.PI / 2)
+    const p = g.attributes.position as THREE.BufferAttribute
+    for (let i = 0; i < p.count; i++) { // густо біля краю, рідко біля обрію
+      const u = p.getX(i), v = 0.5 - p.getZ(i), j = v > 0.001 && v < 0.999
+      p.setXYZ(i, u * (30 + v * 120) + (j ? (rnd(i) - 0.5) * 0.3 : 0), 0, -(v ** 2.3) * 80 + (j ? (rnd(i + 9999) - 0.5) * 0.12 : 0))
+    }
+    const m = new THREE.Mesh(g, this.shade.water()); m.frustumCulled = false
+    return m
+  }
+  private makeYard() {
+    const y = this.yard; y.position.set(YARD.x, YARD.y, YARD.z); y.rotation.y = -Math.PI / 2
+    this.scene.add(y)
+    this.put('shore', y, [0, 0, 0], 0, 1, this.double); this.put('yard', y, [0, 0, 0])
+    const pines: [number, number, number, number, number][] = []
+    for (let i = 0; i < 17; i++) { // за корабельнею, подалі від човна
+      const a = rnd(i), x = 5.6 + rnd(i + 30) * 13.5, z = -6.1 - a * 3.2
+      pines.push([x, 0.75 + a * 0.35, z, rnd(i + 60) * 6, 0.85 + rnd(i + 90) * 0.85])
+    }
+    pines.push([5.9, 0.62, -3.4, 1, 1.0], [16.8, 0.7, -3.6, 2, 1.35], [17.9, 0.7, -1.6, 3, 1.05])
+    this.many('pine', pines)
+  }
+  private makeWork() {
+    this.scene.add(this.work)
+    this.work.add(new THREE.Mesh(this.geo('boat'), this.solid))
+    const row: [string, number, number, number, number][] = [['crateL', -0.55, 0, -0.12, 0.05], ['crateM', -0.17, 0, -0.12, -0.05], ['crateS', 0.08, 0, -0.10, 0.1], ['crateM', 0.36, 0, -0.1, 0.04], ['crateL', -0.55, 0, 0.17, -0.04], ['crateS', -0.2, 0, 0.17, 0.02], ['crateL', 0.12, 0, 0.18, 0.05], ['crateM', -0.5, 0.18, -0.02, 0.12], ['crateS', -0.2, 0.18, 0.02, -0.1], ['crateL', 0.18, 0.18, 0.03, 0.06], ['crateS', -0.42, 0.36, 0.0, 0.2], ['crateM', 0.1, 0.36, 0.02, -0.1]]
+    for (const [n, x, y, z, ry] of row) { const c = this.put(n, this.work, [x, 0.014 + y, z], ry); c.visible = false; this.crates.push(c) }
+  }
+  private makeDeep() {
+    const s = this.scene
+    this.many('rockA', [[-5.6, -8.0, -1.2, 0.3, 1.9], [2.6, -8.2, -0.8, 1.2, 1.6], [-1.5, -8.7, -2.2, 2.0, 2.2], [-17.6, -7.6, -1.5, 0.7, 1.4], [-12.2, -7.7, -1, 2, 1.3], [5.8, -7.9, -2, 1, 2.0]])
+    this.many('rockB', [[-6.9, -7.4, -2.8, 0.8, 2.1], [4.2, -7.5, -3.2, 0.1, 2.3], [-18.4, -7.2, -3.0, 0.4, 1.9], [-11.6, -7.4, -3.2, 1.5, 1.8], [-9.3, -8, -4, 0.9, 2.4]])
+    this.many('rockC', [[-3.6, -8.0, 0.4, 0.2, 1.2], [0.6, -8.0, 0.3, 1.9, 1.3], [-15.2, -7.75, 0.1, 0.5, 1.1], [-13.6, -7.8, -1.4, 0.5, 1.4], [-16.6, -7.8, -0.4, 2.5, 0.9]])
+    this.many('weed', [[-4.7, -7.7, 0.4, 0.2, 1.25], [-4.2, -7.6, -0.4, 1.1, 0.9], [1.7, -7.6, 0.2, 2.2, 1.35], [2.2, -7.7, -0.3, 0.2, 1.0], [-1.0, -7.9, -0.9, 0.3, 1.1], [-16.9, -7.3, 0.2, 0.3, 1.2], [-13.1, -7.4, 0.1, 1.3, 1.15], [-12.7, -7.4, -0.8, 0.3, 1.5], [-17.4, -7.2, -1.0, 2.3, 1.5]], this.double)
+    this.put('anchor', s, [0.2, -7.5, 0.1], 0.5, 1).rotation.z = 0.5
+    for (const [x, y, z, rz] of [[-2.7, -7.3, 0.5, 1.2], [-2.3, -7.35, 0.1, 1.7], [-13.9, -7.3, 0.4, 1.4]]) this.put('amphora', s, [x, y, z], 0.4, 0.9).rotation.z = rz
+    for (const [x, y, z, k] of [[-3.9, -1.7, -1.4, 0.95], [0.9, -2.9, -1.9, 0.8], [-0.6, -5.6, -2.4, 0.7], [-17.0, -3.4, -2.4, 0.8], [-4.6, -5.0, -3, 0.65]]) { const j = this.put('jelly', s, [x, y, z], x, k); j.rotation.z = 0.2; this.jellies.push(j) }
+    const fish: [number, number, number, number, number][] = []
+    for (let i = 0; i < 15; i++) fish.push([-4.2 + rnd(i) * 1.9, -3.1 + rnd(i + 20) * 0.75, -2.6 + rnd(i + 40) * 0.8, 0.1 * rnd(i), 1.2 + rnd(i + 70) * 0.6])
+    this.many('minnow', fish)
+    this.put('buoy', s, [-3.5, 0, 1.5], 0.6)
+  }
+
+  // ---------- дані ----------
+  setLook(look: Look) { this.shade.u.uPixel.value = look === 'pixel' ? 1 : 0; this.poke() }
+
+  set(data: SeaData, pose: Pose, still: boolean) {
+    const first = this.fly === 1 && this.lively === CALM && !this.data.goal && !this.boat
+    this.still = still
+    if (data !== this.data) {
+      const goal = data.goal ?? null
+      if (!goal || this.boat?.goal.id !== goal.id) { this.boat?.dispose(); this.boat = null; this.launch = -1; this.launched = !!goal?.launched }
+      if (goal) {
+        if (!this.boat) {
+          this.boat = new GoalBoat(this.shade, this.pal, goal)
+          this.boat.onBeat = (b, id) => { this.lampPulse = 1; this.onBeat(b, id) }
+          this.scene.add(this.boat.group)
+        } else this.boat.set(goal, still)
+        if (goal.launched && !this.launched) { if (still) { this.launched = true; this.launch = -1 } else { this.launch = 0; this.beats.clear(); this.launched = true } }
+        if (!goal.launched) { this.launched = false; this.launch = -1 }
+        this.placeBoat()
+      }
+      if (data.harbour !== this.data.harbour) this.setFleet(data.harbour ?? [])
+      if (data.thoughts !== this.data.thoughts) this.setThoughts(data.thoughts ?? [])
+      if (data.stuck?.id !== this.data.stuck?.id || data.stuck?.causes.length !== this.data.stuck?.causes.length) {
+        this.bone?.dispose(); this.bone = null
+        if (data.stuck) { this.bone = new Bone(this.shade, this.pal, data.stuck); this.bone.group.position.set(BONE.x, BONE.y, BONE.z); this.scene.add(this.bone.group) }
+      }
+      this.data = data
+      if (still) this.draft = data.load ?? 0
+      const load = data.load ?? 0, n = Math.min(this.crates.length, Math.ceil(load * 9))
+      this.crates.forEach((c, i) => { c.visible = i < n })
+    }
+    const moved = pose.station !== this.station, picked = pose.selected !== this.selected
+    this.station = pose.station; this.selected = pose.selected
+    if (this.bone && data.stuck) this.bone.set(data.stuck, pose.station === 'bone' ? pose.selected : null, still)
+    this.aim()
+    if (first || still) this.snap()
+    else if (moved || picked) { this.start(); if (moved) this.onBeat('arrive', pose.station) }
+    this.poke()
+  }
+
+  private setFleet(list: Goal[]) {
+    for (const f of this.fleet) { f.group.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry && ![...this.geos.values()].includes(m.geometry)) m.geometry.dispose() }); f.group.removeFromParent() }
+    this.fleet = list.slice(-HARBOUR_MAX).reverse().map((goal, i) => {
+      const [x, z, ry, k] = MOORING[i], g = new THREE.Group(), [p, h] = [new THREE.Mesh(finishedHull(goal, this.pal), this.solid), this.furled(goal)]
+      g.add(p, h); g.position.set(x, 0, z); g.scale.setScalar(k); this.scene.add(g)
+      return { goal, group: g, ry, i }
+    })
+  }
+  /** Щогла зі згорнутим вітрилом для гавані. */
+  private furled(goal: Goal) {
+    const b = new Builder(), kind = goal.kind ?? 'shalanda', x = 0.25, y0 = slice(kind, x).keel, H = kind === 'chaika' ? 2.9 : kind === 'barkas' ? 2.5 : 2.7
+    b.tube([[x, y0, 0], [x, H * 0.6, 0], [x - 0.04, H, 0]], [0.055, 0.045, 0.026], 6, 'woodLight')
+    b.tube([[x + 1.05, 1.15, 0.08], [x, 1.9, 0.08], [x - 1.35, H - 0.02, 0.08]], [0.022, 0.03, 0.018], 5, 'wood')
+    b.tube([[x + 0.8, 1.27, 0.08], [x + 0.1, 1.76, 0.08], [x - 0.6, 2.13, 0.08], [x - 1.15, H - 0.2, 0.08]], [0.03, 0.10, 0.09, 0.03], 6, 'cloth', () => 0.95)
+    for (const [px, py] of [[2.05, 0.75], [-1.8, 0.5]]) b.tube([[x - 0.03, H - 0.08, 0], [px, py, 0]], [0.011, 0.011], 3, 'rope')
+    return new THREE.Mesh(b.build(this.pal), this.solid)
+  }
+  private setThoughts(list: { id: string; age: number; weight?: 1 | 2 | 3 }[]) {
+    if (this.thoughts) { this.thoughts.removeFromParent(); this.thoughts.geometry.dispose(); (this.thoughts.material as THREE.Material).dispose(); this.thoughts.dispose(); this.thoughts = null }
+    this.thoughtAt = []
+    if (!list.length) return
+    const b = new Builder(); b.beam([-0.5, 0, 0], [0.5, 0, 0], 1, 1, 'idea')
+    const mat = this.shade.solid(); mat.uniforms.uMul.value.set(1, 1, 1, 0.16)
+    const shown = list.slice(0, THOUGHTS_MAX), cubes: THREE.Vector3[] = [], cols: number[] = []
+    const g = 0.115
+    shown.forEach((t, i) => { // кожна думка є власною фігурою з кубиків
+      const y = -0.9 - Math.min(1, Math.max(0, t.age)) * 5.9 + (rnd(i) - 0.5) * 0.3
+      let col = 0, far = -1
+      for (let k = 0; k < 14; k++) { // місце якнайдалі від сусідів тієї самої глибини
+        const x = -3.35 + rnd(i * 17 + k * 3.7) * 3.5, d = Math.min(9, ...this.thoughtAt.map((o) => Math.hypot(o.p.x - x, (o.p.y - y) * 0.9)))
+        if (d > far) { far = d; col = x }
+      }
+      const p = new THREE.Vector3(col, y, -0.7 + rnd(i + 50) * 1.3)
+      const n = [4, 6, 9][(t.weight ?? 1) - 1], set = new Set(['0,0,0']); let c = [0, 0, 0]
+      for (let k = 0; set.size < n && k < 60; k++) { const a = Math.floor(rnd(i * 31 + k) * 3), d = rnd(i * 57 + k) > 0.5 ? 1 : -1; const q = [...c]; q[a] += d; if (Math.abs(q[a]) <= (a === 2 ? 0 : 2)) { c = q; set.add(c.join()) } }
+      for (const s of set) { const [x, y, z] = s.split(',').map(Number); cubes.push(new THREE.Vector3(p.x + x * g, p.y + y * g, p.z + z * g)); cols.push(1 - t.age * 0.45) }
+      this.thoughtAt.push({ id: t.id, p, r: 0.3 })
+    })
+    const m = new THREE.InstancedMesh(b.build(this.pal), mat, cubes.length), q = new THREE.Matrix4(), c = new THREE.Color()
+    cubes.forEach((p, i) => { m.setMatrixAt(i, q.makeScale(g * 0.93, g * 0.93, g * 0.93).setPosition(p)); m.setColorAt(i, c.setScalar(cols[i])) })
+    m.frustumCulled = false
+    this.thoughts = m; this.scene.add(m)
+  }
+
+  // ---------- човен на стапелі та спуск ----------
+  /** Скільки човен проїхав: 0 на стапелі, 1 на воді. */
+  private slide = 0
+  private placeBoat() {
+    const b = this.boat
+    if (!b) return
+    if (this.launch < 0) this.slide = this.launched ? 1 : 0
+    const M = MARKS.yard, keel = slice(b.plan.kind, 0).keel, s = this.slide
+    const x = -0.35 + s * 6.9, onSlip = M.top - M.slope * (x - M.topX) + 0.17 - keel, float = 0.10
+    const y = Math.max(onSlip, float + this.wave(YARD.x, YARD.z + x) * 0.6)
+    const a = Math.atan(M.slope), w = THREE.MathUtils.smoothstep(onSlip, float - 0.25, float + 0.25)
+    b.group.position.set(YARD.x, YARD.y + y, YARD.z + x)
+    b.group.rotation.set(0, -Math.PI / 2, 0)
+    b.hull.rotation.z = -a * w + (1 - w) * this.wave(YARD.x + 2, YARD.z + x) * 0.35
+    const T = this.launch
+    b.setRig(this.launched && (T < 0 || T > 1.9), T < 0 ? 1 : easeOut((T - 2.5) / 1.0))
+    this.shores.visible = !this.launched || (T >= 0 && T < 0.75)
+    this.shores.position.y = T > 0.2 ? -((T - 0.2) ** 2) * 3.2 : 0
+    this.shores.scale.setScalar(T > 0.2 ? 1 + (T - 0.2) * 0.4 : 1)
+  }
+  private wave(x: number, z: number) {
+    const t = this.shade.u.uTime.value, A = this.shade.u.uWave.value
+    return A * (Math.sin(x * 1.7 + t * 1.1 + z * 0.6) * 0.5 + Math.sin(z * 2.3 - t * 0.9 + x * 0.8) * 0.35)
+  }
+  private beat(b: Beat) { if (!this.beats.has(b)) { this.beats.add(b); this.onBeat(b) } }
+  private stepLaunch(dt: number) {
+    if (this.launch < 0) return false
+    this.launch += dt
+    const T = this.launch
+    if (T > 0.2) this.beat('knock')
+    const u = Math.min(1, Math.max(0, (T - 0.55) / 2.5)), was = this.slide
+    this.slide = u < 0.7 ? 0.88 * (u / 0.7) ** 2.1 : 0.88 + 0.12 * easeOut((u - 0.7) / 0.3) // розгін, далі вода гальмує
+    if (was < 0.62 && this.slide >= 0.62) { this.beat('splash'); this.shade.u.uWave.value = 0.15 }
+    if (T > 2.5) this.beat('sail')
+    if (T >= LAUNCH) { this.launch = -1; this.slide = 1 }
+    this.placeBoat()
+    this.aim(); // камера веде човен
+    return true
+  }
+  get launching() { return this.launch >= 0 }
+  /** Дотик під час видовища: одразу кінець. */
+  skip() {
+    if (this.launch >= 0) { this.launch = -1; this.slide = 1; this.placeBoat(); this.aim(); this.poke() }
+    if (this.fly < 1) { this.fly = 1; this.poke() }
+  }
+
+  // ---------- камера й ліхтарі ----------
+  resize(w: number, h: number) { this.aspect = w / h; this.height = h; this.camera.aspect = this.aspect; this.camera.updateProjectionMatrix(); this.aim(); this.snap(); this.poke() }
+
+  private aim() {
+    this.float()
+    const v: View = viewOf(this.station, this.aspect), g = this.goalCam, tall = isTall(this.aspect)
+    g.at.set(...v.at); g.turn = v.turn; g.tilt = v.tilt; g.dist = distance(v, this.aspect); g.cut = v.cut
+    const [a, b] = this.lampTo
+    this.lampOnTo = [1, 0.8]
+    if (this.station === 'yard' && this.boat) {
+      const M = MARKS.yard.lamp
+      a.set(YARD.x - M[2], M[1], YARD.z + M[0], 2.5); b.set(2, 6, -4, 1); this.lampOnTo[1] = 0
+      const s = this.boat.plan.sections.find((q) => q.id === this.selected)
+      const p = this.boat.group.position
+      if (this.launch >= 0 || this.launched) {
+        const k = easeInOut(this.slide)
+        g.at.set(YARD.x, 1.25 + 0.35 * k, YARD.z + 0.2 + 5.6 * k); g.tilt = v.tilt - (tall ? 9 : 5) * k; g.turn = v.turn + (tall ? 0 : 14) * k; g.dist *= 1 + (tall ? 0.12 : 0.05) * k
+        b.set(p.x - 1.1, p.y + 1.9, p.z + 2.0, 2.4); this.lampOnTo[1] = k
+      } else if (s) {
+        const q = this.boat.group.localToWorld(new THREE.Vector3((s.x0 + s.x1) / 2, 0.35, 0))
+        g.at.lerp(q, 0.72); g.dist *= tall ? 0.66 : 0.6
+        const e = this.boat.group.localToWorld(new THREE.Vector3((s.x0 + s.x1) / 2, 1.35, 1.25))
+        b.set(e.x, e.y, e.z, 1.15); this.lampOnTo = [0.42, 1]
+      }
+    } else if (this.station === 'bone' && this.bone) {
+      this.bone.group.rotation.z = tall ? -Math.PI / 2 : 0
+      this.bone.group.updateMatrixWorld()
+      a.set(BONE.x + (tall ? -0.62 : -1.2), BONE.y + (tall ? 0.95 : 0.78), 1.0, 1.9); this.lampOnTo = [1, 0]
+      const i = this.bone.index(this.selected)
+      if (i >= 0) {
+        const r = this.bone.layout[i], q = this.bone.fish.localToWorld(new THREE.Vector3((r.root[0] + r.up[4][0]) / 2, r.root[1] + 0.05, 0))
+        g.at.lerp(q, 0.6); g.dist *= 0.8
+        a.set(q.x + (tall ? -0.55 : -0.3), q.y + (tall ? 0.3 : 0.55), 0.95, 1.3)
+      }
+    } else if (this.station === 'deep') { const w = this.work.position, L = MARKS.boat.lamp; a.set(w.x + L[0], w.y + L[1], w.z + L[2] + 0.1, 2.6); b.copy(a); this.lampOnTo = [1, 0] }
+    else if (this.station === 'harbour') { a.set(MOORING[0][0] + 1.75, 1.35, MOORING[0][1] + 0.35, 3.4); b.set(-10.5, 3.1, -16.5, 3); this.lampOnTo = [1, 0.35] }
+    else { const w = this.work.position, L = MARKS.boat.lamp; a.set(w.x + L[0], w.y + L[1], w.z + L[2] + 0.1, 1.9); b.set(0.54, 1.72, -0.55, 2.2); this.lampOnTo = [0.75, 1] }
+  }
+  private start() {
+    const c = this.cam, f = this.from
+    f.at.copy(c.at); f.turn = c.turn; f.tilt = c.tilt; f.dist = c.dist; f.cut = c.cut
+    this.far = f.at.distanceTo(this.goalCam.at) > 6
+    this.fly = 0
+  }
+  private far = false
+  private snap() {
+    const c = this.cam, g = this.goalCam
+    c.at.copy(g.at); c.turn = g.turn; c.tilt = g.tilt; c.dist = g.dist; c.cut = g.cut
+    this.fly = 1; this.veil = 0
+    this.lampTo.forEach((l, i) => { this.lampAt[i].copy(l); this.lampOn[i] = this.lampOnTo[i] })
+    this.yaw = this.yawTo = this.yawV = 0
+    this.applyCamera(); this.applyLamps()
+  }
+  private applyCamera() {
+    const c = this.cam, a = THREE.MathUtils.degToRad(c.turn) + this.yaw, t = THREE.MathUtils.degToRad(c.tilt), p = this.camera.position
+    p.set(c.at.x + Math.sin(a) * Math.cos(t) * c.dist, c.at.y + Math.sin(t) * c.dist, c.at.z + Math.cos(a) * Math.cos(t) * c.dist)
+    this.camera.lookAt(c.at)
+    this.camera.updateMatrixWorld()
+    this.shade.u.uCut.value = c.cut
+    this.water.position.set(Math.round(c.at.x), 0, c.cut)
+    this.sky.position.set(p.x, 50, p.z - 110)
+    this.sky.quaternion.identity()
+    if (Math.abs(a) > 0.3) { this.sky.position.set(p.x - Math.sin(a) * 110, 50, p.z - Math.cos(a) * 110); this.sky.rotation.y = a }
+    this.deepWall.position.x = c.at.x
+    this.deepWall.visible = c.cut < 5
+  }
+  private applyLamps() {
+    const u = this.shade.u, P = u.uLamp.value as THREE.Vector4[], C = u.uLampC.value as THREE.Color[]
+    this.lampAt.forEach((l, i) => { P[i].copy(l); C[i].copy(this.warm).multiplyScalar(this.lampOn[i] * (3.1 + this.lampPulse * 1.4)) })
+    const hand = this.station === 'bone' || (this.station === 'harbour' && this.fleet.length > 0)
+    this.handLamp.visible = hand && this.fly > 0.4
+    if (hand) this.handLamp.position.set(this.lampAt[0].x, this.lampAt[0].y + 0.02, this.lampAt[0].z)
+  }
+
+  /** Рука тримає сцену: протягування поперек повертає її, відпущена вона повертається сама. */
+  drag(dx: number) { this.held = true; this.yawTo = THREE.MathUtils.clamp(this.yawTo + dx * 0.006, -0.55, 0.55); this.poke() }
+  release() { if (this.held) { this.held = false; this.yawTo = 0; this.poke() } }
+
+  poke() { this.lively = Math.max(this.lively, this.still ? 0 : CALM) }
+
+  // ---------- кадр ----------
+  update(dt: number): boolean {
+    dt = Math.min(dt, 1 / 20)
+    let busy = false
+    const u = this.shade.u
+    if (!this.still && this.lively > 0) {
+      this.lively = Math.max(0, this.lively - dt)
+      u.uTime.value += dt * easeOut(this.lively / 1.6) // затихає, а не обривається
+      busy = this.lively > 0
+    }
+    if (u.uWave.value > 0.0451) { u.uWave.value += (0.045 - u.uWave.value) * (1 - Math.exp(-dt * 0.9)); busy = true; this.poke() }
+    if (this.stepLaunch(dt)) { busy = true; const c = this.cam, g = this.goalCam, k = 1 - Math.exp(-dt * 3.2); c.at.lerp(g.at, k); c.turn += (g.turn - c.turn) * k; c.tilt += (g.tilt - c.tilt) * k; c.dist += (g.dist - c.dist) * k; this.poke() }
+    else if (this.fly < 1) {
+      busy = true
+      this.fly = Math.min(1, this.fly + dt / (this.far ? 1.15 : 0.55))
+      const f = this.from, g = this.goalCam, c = this.cam, e = this.far ? easeInOut(this.fly) : easeOut(this.fly)
+      c.at.lerpVectors(f.at, g.at, e)
+      for (const k of ['turn', 'tilt', 'dist'] as const) c[k] = f[k] + (g[k] - f[k]) * e
+      c.cut = this.fly < 0.5 && this.far ? f.cut : g.cut
+      this.veil = this.far && f.cut !== g.cut ? Math.sin(Math.PI * this.fly) ** 0.8 : 0
+    } else this.veil = 0
+    // повертання пружиною з одним перельотом
+    const pull = (this.yawTo - this.yaw) * (this.held ? 220 : 70), damp = this.held ? 26 : 11
+    this.yawV += (pull - this.yawV * damp) * dt; this.yaw += this.yawV * dt
+    if (Math.abs(this.yawTo - this.yaw) + Math.abs(this.yawV) > 0.0015) busy = true; else { this.yaw = this.yawTo; this.yawV = 0 }
+    this.lampAt.forEach((l, i) => {
+      const k = 1 - Math.exp(-dt * 7), t = this.lampTo[i]
+      if (Math.abs(l.x - t.x) + Math.abs(l.y - t.y) + Math.abs(l.z - t.z) + Math.abs(this.lampOn[i] - this.lampOnTo[i]) > 0.01) busy = true
+      l.lerp(t, k); this.lampOn[i] += (this.lampOnTo[i] - this.lampOn[i]) * k
+    })
+    if (this.lampPulse > 0) { this.lampPulse = Math.max(0, this.lampPulse - dt * 2.6); busy = true }
+    if (this.boat?.update(dt)) { busy = true; this.poke() }
+    if (this.launched && this.launch < 0 && this.boat && this.lively > 0) this.placeBoat()
+    if (this.bone?.update(dt)) { busy = true; this.poke() }
+    const load = this.data.load ?? 0
+    if (Math.abs(load - this.draft) > 0.002) { this.draft += (load - this.draft) * (1 - Math.exp(-dt * 4)); busy = true } else this.draft = load
+    this.float()
+    if (this.station === 'pier') this.aim()
+    u.uVeil.value = this.veil
+    this.applyLamps(); this.applyCamera()
+    return busy
+  }
+  private float() {
+    const t = this.shade.u.uTime.value, w = this.work, base = -2.0
+    // вантажна марка на борту торкається води рівно за повного дня
+    const line = MARKS.boat.line, empty = 0.20, y = empty - (empty + line) * Math.min(1.35, this.draft)
+    w.position.set(base, y + this.wave(base, 0.9) * 0.7, 0.9)
+    w.rotation.set(Math.sin(t * 0.8) * 0.012 + Math.max(0, this.draft - 1) * 0.22, 0.10, this.wave(base + 1, 0.9) * 0.3)
+    for (const f of this.fleet) { const p = f.group.position; p.y = 0.10 + this.wave(p.x, p.z) * 0.8; f.group.rotation.set(Math.sin(t * 0.8 + f.i) * 0.014, f.ry, this.wave(p.x + 1, p.z) * 0.25) }
+    this.jellies.forEach((j, i) => { const k = Math.sin(t * 1.4 + i * 2); j.scale.y = j.scale.x * (1 + k * 0.10); j.position.y += Math.cos(t * 1.4 + i * 2) * 0.0009 })
+  }
+
+  // ---------- дотик і підписи ----------
+  private project(p: THREE.Vector3): [number, number] { p.project(this.camera); return [((p.x + 1) / 2) * this.height * this.aspect, ((1 - p.y) / 2) * this.height] }
+
+  /** Предмети поточного місця ламаними на екрані, у пікселях полотна. */
+  shapes(): Shape<Hit>[] {
+    const out: Shape<Hit>[] = [], P = (o: THREE.Object3D, p: V3) => this.project(o.localToWorld(new THREE.Vector3(...p)))
+    this.scene.updateMatrixWorld()
+    if (this.station === 'yard' && this.boat && !this.launched) for (const s of this.boat.plan.sections) {
+      const k = this.boat.plan.kind, x = (s.x0 + s.x1) / 2, h = this.boat.hull
+      out.push({ hit: { kind: 'section', id: s.id }, pts: [P(h, side(k, x, 1, 1)), P(h, side(k, x, 0, 1)), P(h, [x, 0, 0]), P(h, side(k, x, 0, -1)), P(h, side(k, x, 1, -1))] })
+    }
+    if (this.station === 'bone' && this.bone) this.bone.layout.forEach((r, i) => {
+      const c = this.bone!.stuck.causes[i]
+      if (c) out.push({ hit: { kind: 'cause', id: c.id }, pts: [...[...r.up].reverse(), ...r.down].map((p) => P(this.bone!.fish, [p[0], p[1], 0])) })
+    })
+    if (this.station === 'harbour') for (const f of this.fleet) out.push({ hit: { kind: 'boat', id: f.goal.id }, pts: [P(f.group, [-1.6, 0.4, 0]), P(f.group, [1.6, 0.4, 0]), P(f.group, [0.2, 1.8, 0])] })
+    if (this.station === 'deep') for (const t of this.thoughtAt) out.push({ hit: { kind: 'thought', id: t.id }, pts: [this.project(t.p.clone())] })
+    return out
+  }
+  hit(x: number, y: number): Hit | null { return nearest(this.shapes(), x, y, this.station === 'deep' ? 34 : 60) }
+
+  /** Де поставити підпис предмета. */
+  anchors(): { id: string; x: number; y: number }[] {
+    const P = (o: THREE.Object3D, p: V3) => this.project(o.localToWorld(new THREE.Vector3(...p)))
+    this.scene.updateMatrixWorld()
+    if (this.station === 'yard' && this.boat && !this.launched) return this.boat.plan.sections.map((s) => { const [x, y] = P(this.boat!.hull, side(this.boat!.plan.kind, (s.x0 + s.x1) / 2, 1.0, -1, 0.1)); return { id: s.id, x, y } })
+    if (this.station === 'bone' && this.bone) return this.bone.layout.slice(0, this.bone.stuck.causes.length).map((r, i) => { const p = r.up[6], [x, y] = P(this.bone!.fish, [p[0], p[1], 0]); return { id: this.bone!.stuck.causes[i].id, x, y } })
+    if (this.station === 'harbour') return this.fleet.map((f) => { const [x, y] = P(f.group, [0, -0.35, 0.7]); return { id: f.goal.id, x, y } })
+    return []
+  }
+
+  dispose() {
+    this.boat?.dispose(); this.bone?.dispose(); this.setFleet([]); this.setThoughts([])
+    this.scene.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); if (o instanceof THREE.InstancedMesh) o.dispose() })
+    this.geos.forEach((g) => g.dispose())
+    this.shade.dispose(); this.scene.clear()
+  }
+}

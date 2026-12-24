@@ -1,0 +1,39 @@
+{
+  "name": "@promysel/fish3d",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Риба-ціль: об'ємний скелет, плаский двійник у SVG, значок і зала завершених риб",
+  "sideEffects": ["*.css"],
+  "exports": {
+    ".": "./src/index.ts",
+    "./volume": "./src/volume/index.ts",
+    "./fish3d.css": "./src/fish3d.css"
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "vitest run",
+    "heads": "python blender/make_heads.py --out src/volume/heads.ts --flat src/svg/heads2d.ts",
+    "demo": "node scripts/build-demo.mjs",
+    "e2e": "node test/e2e.mjs",
+    "size": "node scripts/size.mjs"
+  },
+  "peerDependencies": {
+    "react": ">=19 <19.4",
+    "react-dom": ">=19 <19.4"
+  },
+  "dependencies": {
+    "@react-three/fiber": "9.8.2",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.188.0",
+    "esbuild": "0.28.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}
