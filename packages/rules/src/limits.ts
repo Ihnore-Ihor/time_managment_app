@@ -19,6 +19,8 @@ export interface Limits {
   wFixed: number
   /** Розкид (логарифм), поки історії немає. */
   spreadStart: number
+  /** Дрібне люди оцінюють рівно або з запасом (M-139): до стількох хвилин окрема поправка, що починається з 1. */
+  smallMin: number
   /** Картка без оцінки. */
   blindMin: number
 
@@ -28,6 +30,8 @@ export interface Limits {
   /** Стеля дня як частка межі. */
   ceil: number
   pushesPer7: number
+  /** Таймер не починається, коли зроблено стільки стель. Велике число: лише нагадувати. */
+  blockAt: number
   /** Завтрашня межа не падає нижче цієї частки. */
   carryFloor: number
   /** Скільки можна у вихідний без жодних питань. */
@@ -77,6 +81,7 @@ export interface Limits {
   quietAfterWeeks: number
   tuneEveryDays: number
   tuneUp: number
+  overrunWeeks: number
 
   // Таймер
   softBreak: number
@@ -97,9 +102,9 @@ export interface Limits {
 
 export const LIMITS: Limits = {
   kStart: 1.4, kMin: 0.5, kMax: 4, kPrior: 4, historyCards: 20, historyDays: 180,
-  wSaid: 0.5, wAbout: 0.25, wFixed: 0.5, spreadStart: 0.5, blindMin: 45,
+  wSaid: 0.5, wAbout: 0.25, wFixed: 0.5, spreadStart: 0.5, smallMin: 15, blindMin: 45,
 
-  freeWork: 345, share: 0.7, ceil: 1.25, pushesPer7: 2, carryFloor: 0.5,
+  freeWork: 345, share: 0.7, ceil: 1.25, pushesPer7: 2, blockAt: 1, carryFloor: 0.5,
   restMin: 120, dayAll: 600, dayAllMax: 660, weekAll: 2880, weekRed: 3300, crumbs: 45, workRun: 6, nightRest: 660, firesPer7: 2,
   lowShare: 0.5, nearAt: 0.85, heavyFree: 2, heavyFactor: 1.5, cutFrom: 240,
   proposeFill: 0.85, proposeCards: 5, coldDays: 2, coldBite: 30,
@@ -108,7 +113,7 @@ export const LIMITS: Limits = {
 
   fadeDays: 14, staleDays: 30, gapCounts: 3, returnsToAsk: 3, awayDays: 4,
 
-  reviewCards: 7, focus: 3, activeGoals: 3, wip: 3, quietAfterWeeks: 6, tuneEveryDays: 14, tuneUp: 30,
+  reviewCards: 7, focus: 3, activeGoals: 3, wip: 3, quietAfterWeeks: 6, tuneEveryDays: 14, tuneUp: 30, overrunWeeks: 4,
 
   softBreak: 50, hardBreak: 90, forgotFactor: 3, forgotMin: 60, forgotMax: 300,
 
@@ -119,4 +124,12 @@ export function limitsOf(world: World): Limits {
   const t = world.me.tune
   for (const _ in t) return { ...LIMITS, ...t }
   return LIMITS
+}
+
+/** Суворість на вибір (M-167). Типово normal: зупинити, але з виходом. */
+export type Strict = 'soft' | 'normal' | 'hard'
+export const STRICT: Record<Strict, Pick<Limits, 'blockAt' | 'pushesPer7' | 'firesPer7' | 'borrowPer'>> = {
+  soft: { blockAt: 99, pushesPer7: 2, firesPer7: 2, borrowPer: 7 },
+  normal: { blockAt: 1, pushesPer7: 2, firesPer7: 2, borrowPer: 7 },
+  hard: { blockAt: 1, pushesPer7: 0, firesPer7: 0, borrowPer: 0 },
 }

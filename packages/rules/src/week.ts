@@ -2,7 +2,8 @@ import { capacityOf, kindOf, overOf, usualFree } from './capacity.ts'
 import { activeOn, isEasy, proposeDay, scoreOf, takeOff, type Pick } from './day.ts'
 import { deadlines, goalState, sharesOf } from './goals.ts'
 import { addDays, daysBetween, weekday, weekOf } from './time.ts'
-import { dayRec, goalAwake, isLive, weekRec } from './world.ts'
+import { STRICT, type Strict } from './limits.ts'
+import { dayRec, goalAwake, isLive, repeatRoot, weekRec } from './world.ts'
 import { ageOf, dueMatters, leftOf, liveCards, returnsOf, stageOf, workedOn, type View } from './view.ts'
 import type { Card, Change, Day, Id, Min, StuckWhy } from './types.ts'
 
@@ -142,10 +143,13 @@ export type Tune =
   | { kind: 'quiet'; weeks: number }
   /** Щодня прилітає несподіване: лишати під нього місце. */
   | { kind: 'reserve'; free: Min; unplannedMin: Min }
+  /** Запас вичерпано чотири тижні поспіль: зменшити обіцяне чи змінити межу? */
+  | { kind: 'overrun'; weeks: number }
 
 /** Одна порада або null. Нічого не міняє сама. */
 export function suggestTune(view: View): Tune | null {
   const L = view.limits
+  if (overrun(view)) return { kind: 'overrun', weeks: L.overrunWeeks }
   const days: { cap: Min; worked: Min; planned: Min; unplanned: Min }[] = []
   let free = 0
   for (let i = 1; i <= L.tuneEveryDays * 2 && days.length < 10; i++) {
@@ -190,6 +194,18 @@ export function suggestTune(view: View): Tune | null {
   return null
 }
 
+/** Чи забирав кожен із останніх тижнів увесь запас. */
+function overrun(view: View): boolean {
+  if (view.limits.pushesPer7 <= 0) return false
+  for (let i = 1; i <= view.limits.overrunWeeks; i++) {
+    const week = addDays(weekOf(view.day), -7 * i)
+    let over = 0
+    for (let d = 0; d < 7; d++) if (overOf(view, addDays(week, d)) > 10) over++
+    if (over < view.limits.pushesPer7) return false
+  }
+  return true
+}
+
 function quietWeek(view: View): Tune | null {
   let n = 0
   for (let w = addDays(weekOf(view.day), -7); n < 20; w = addDays(w, -7)) {
@@ -197,6 +213,15 @@ function quietWeek(view: View): Tune | null {
     n++
   }
   return n >= view.limits.quietAfterWeeks ? { kind: 'quiet', weeks: n } : null
+}
+
+/** Змінити суворість. Посилити можна будь-коли, послабити лише до початку роботи: увечері замок не знімають. */
+export function setStrict(view: View, to: Strict): Change[] {
+  const L = view.limits
+  const next = STRICT[to]
+  const looser = next.blockAt > L.blockAt || next.pushesPer7 > L.pushesPer7 || next.firesPer7 > L.firesPer7
+  if (looser && workedOn(view, view.day) > 0) return []
+  return [{ table: 'me', id: 'me', set: { tune: { ...view.world.me.tune, ...next } } }]
 }
 
 /** Прийняти пораду про місткість. */
@@ -209,6 +234,26 @@ export function setFree(view: View, workFree: Min): Change[] {
       ? [{ table: 'days', id: view.day, set: { free: now } } as Change] : []),
     { table: 'me', id: 'me', set: { free } },
   ]
+}
+
+/* ---------- Повторювані ---------- */
+
+/**
+ * Повторювана справа за останні сім днів: скільки зроблено й скільки досить. Замість серії норма із запасом (M-157):
+ * щоденній досить п'яти днів із семи. Пропуск нічого не обнуляє.
+ */
+export function rhythm(view: View, cardId: Id): { done: number; enough: number; spare: number } | null {
+  const card = view.world.cards[cardId]
+  if (!card?.repeat) return null
+  const times = Math.max(1, Math.round(7 / Math.max(1, card.repeat.everyDays)))
+  const enough = times >= 5 ? times - 2 : times >= 3 ? times - 1 : times
+  const root = repeatRoot(cardId)
+  const days = new Set<Day>()
+  for (const id in view.world.cards) {
+    const c = view.world.cards[id]!
+    if (repeatRoot(id) === root && c.state === 'done' && daysBetween(c.doneDay!, view.day) < 7) days.add(c.doneDay!)
+  }
+  return { done: days.size, enough, spare: times - enough }
 }
 
 /* ---------- Чому буксує ---------- */

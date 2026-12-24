@@ -76,12 +76,14 @@ function squeeze(view: View, day: Day, own: Min): Min {
     if (usualFree(view, d) > 0) wants.push(fit(usualFree(view, d) * L.share, usualOutside(view, d)))
   }
   wants.sort((a, b) => a - b)
-  if (wants.length > L.workRun * span / 7) wants.pop() // сьомий день поспіль однаково вихідний
+  // Сьомий день поспіль однаково вихідний, тож найдовші дні рахуємо не повністю.
+  let days = Math.min(wants.length, L.workRun * span / 7)
   let level = Infinity
-  for (let i = 0; i < wants.length; i++) {
-    const even = Math.max(0, left) / (wants.length - i)
-    if (wants[i]! > even) { level = even; break }
-    left -= wants[i]!
+  for (const want of wants) {
+    if (days <= 0) break
+    if (want > Math.max(0, left) / days) { level = Math.max(0, left) / days; break }
+    left -= want
+    days--
   }
   const today = outsideOf(view, day)
   // Побут мусить кудись лягти. У день без роботи поза програмою лишається не менше, ніж у вихідний.

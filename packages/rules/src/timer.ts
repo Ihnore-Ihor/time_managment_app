@@ -28,7 +28,7 @@ export function start(view: View, cardId: Id, newId: NewId, ask: { fire?: boolea
   if (live?.cardId === cardId) return { ok: true, changes: [], wip: null }
   const cap = capacityOf(view)
   const changes: Change[] = []
-  if (workedOn(view, view.day) >= cap.ceil && dayRec(view.world, view.day).fireId !== cardId) {
+  if (workedOn(view, view.day) >= cap.ceil * view.limits.blockAt && dayRec(view.world, view.day).fireId !== cardId) {
     if (!ask.fire || !canFire(view)) return { ok: false, why: 'shut', options: shutOptions(view, card) }
     changes.push({ table: 'days', id: view.day, set: { fireId: cardId } })
   }
@@ -173,7 +173,7 @@ export function finish(view: View, cardId: Id, how: { said?: Said; min?: Min } =
   let from: ActualFrom | null = null
   if (how.min !== undefined && how.min > 0) { actual = how.min; from = 'number' }
   else if (how.said) { actual = Math.max(timed, Math.round(shown * SAID[how.said])); from = 'said' }
-  else if (timed >= 1) { actual = Math.round(timed); from = fixed ? 'fixed' : 'timer' }
+  else if (timed >= 1 && !halfTimed(view, cardId, own, timed, shown)) { actual = Math.round(timed); from = fixed ? 'fixed' : 'timer' }
   changes.push(touch(view, cardId, {
     state: 'done', until: null, doneAt: view.now.at, doneDay: view.day, actualMin: actual, actualFrom: from, shownMin: shown,
   }))
@@ -195,6 +195,13 @@ export function finish(view: View, cardId: Id, how: { said?: Said; min?: Min } =
     playerWon: actual !== null && est !== null && !card.timebox && from !== 'said'
       && Math.abs(Math.log(actual / est)) + 0.1 < Math.abs(Math.log(actual / shown)),
   }
+}
+
+/** Таймер міряв лише початок, а кінець зроблено без нього. Записати це як правду означало б навчитись, що все швидко. */
+function halfTimed(view: View, cardId: Id, own: Session[], timed: Min, shown: Min): boolean {
+  if (running(view.world)?.cardId === cardId) return false
+  const last = Math.max(...own.map(s => s.end ?? s.start))
+  return view.now.at - last > 15 * 60_000 && timed < shown * 0.75
 }
 
 /**

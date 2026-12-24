@@ -57,7 +57,8 @@ export function look(world: World, now: Now): View {
   for (const id in world.cards) {
     const c = world.cards[id]!
     if (c.state !== 'done' || !c.doneDay) continue
-    const extra = (c.actualMin ?? (view.spent.get(id) ? 0 : c.shownMin ?? 0)) - (view.spent.get(id) ?? 0)
+    // Скільки насправді, невідомо: вважаємо, що решту прогнозу зроблено того дня.
+    const extra = (c.actualMin ?? c.shownMin ?? 0) - (view.spent.get(id) ?? 0)
     if (extra <= 0) continue
     add(view.spent, id, extra)
     addDay(view, c.doneDay, id, extra)

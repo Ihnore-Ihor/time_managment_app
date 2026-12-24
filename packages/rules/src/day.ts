@@ -282,7 +282,7 @@ export function proposeDay(view: View, max = view.limits.proposeCards, skip: rea
     .map(card => ({ card, ...scoreOf(view, card) }))
     .filter(x => x.score >= 90 || returnsOf(view, x.card) < L.returnsToAsk)
     .sort((a, b) => b.score - a.score || b.card.touchedAt - a.card.touchedAt || (a.card.id < b.card.id ? -1 : 1))
-  if (coldStart(view)) return onDay.size ? [] : smallDay(view, list).slice(0, max)
+  if (coldStart(view)) return onDay.size ? [] : smallDay(view, list, cap.min).slice(0, max)
   const out: Pick[] = []
   let heavy = loadOf(view).cards.filter(c => energyOf(view.world.cards[c.cardId]!) === 'heavy').length
   const strong = list.some(x => x.score >= 20)
@@ -319,16 +319,16 @@ export function coldStart(view: View): boolean {
 }
 
 /** Найменша легка справа, щоб зрушити, і пів години головної. Що пече, те перше. */
-function smallDay(view: View, list: { card: Card; score: number; why: Reason }[]): Pick[] {
+function smallDay(view: View, list: { card: Card; score: number; why: Reason }[], room: Min): Pick[] {
   const left = (x: { card: Card }) => leftOf(view, x.card)
-  const easy = list.filter(x => isEasy(view, x.card)).sort((a, b) => left(a) - left(b) || b.score - a.score)[0]
+  const easy = list.filter(x => isEasy(view, x.card) && left(x) <= room).sort((a, b) => left(a) - left(b) || b.score - a.score)[0]
   const main = list.find(x => x !== easy)
-  const bite = view.limits.coldBite
-  const row = (x: typeof list[number], whole: boolean): Pick => {
-    const portionMin = whole || left(x) <= bite + 15 ? null : bite
-    return { cardId: x.card.id, portionMin, costMin: portionMin ?? left(x), why: x.why }
+  const out: Pick[] = easy ? [{ cardId: easy.card.id, portionMin: null, costMin: left(easy), why: easy.why }] : []
+  if (main) {
+    const bite = Math.min(view.limits.coldBite, room - (easy ? left(easy) : 0))
+    const whole = left(main) <= bite
+    if (whole || bite >= 10) out.push({ cardId: main.card.id, portionMin: whole ? null : bite, costMin: whole ? left(main) : bite, why: main.why })
   }
-  const out = [...(easy ? [row(easy, true)] : []), ...(main ? [row(main, false)] : [])]
   return main && main.score >= 90 ? out.reverse() : out
 }
 

@@ -10,6 +10,8 @@ export interface History {
   /** Поправка (логарифм) загальна та за типами. */
   all: number
   byType: Partial<Record<WorkType, number>>
+  /** Поправка для дрібного: окрема, бо дрібне рідко занижують. */
+  small: number
   /** Розкид навколо поправки, логарифм. */
   spread: number
   spreadByType: Partial<Record<WorkType, number>>
@@ -72,12 +74,13 @@ export function historyOf(world: World, now: Now): History {
   done.sort((a, b) => b.doneAt! - a.doneAt!)
 
   const points: Point[] = []
+  const little: Point[] = []
   const blind: { x: number; w: number }[] = []
   for (const c of done) {
     if (c.timebox) continue // межа часу не є оцінкою
     const w = weightOf(c, L)
     if (c.estimateMin) {
-      points.push({
+      (c.estimateMin <= L.smallMin ? little : points).push({
         x: clamp(Math.log(c.actualMin! / c.estimateMin), Math.log(L.kMin), Math.log(L.kMax)),
         w: c.estimateGuessed ? w / 2 : w, type: c.type,
       })
@@ -98,7 +101,7 @@ export function historyOf(world: World, now: Now): History {
   const b = blind.slice(0, L.historyCards)
   const bw = sum(b)
   return {
-    all, byType, spread, spreadByType, known: points.length, limits: L,
+    all, byType, spread, spreadByType, small: pull(little.slice(0, L.historyCards), 0, L.kPrior), known: points.length + little.length, limits: L,
     blind: Math.exp((bw * (bw ? median(b) : 0) + L.kPrior * Math.log(L.blindMin)) / (bw + L.kPrior)),
   }
 }
@@ -127,7 +130,7 @@ export function forecast(card: Card, h: History): Forecast {
   }
   const blind = !card.estimateMin
   const base = card.estimateMin || h.blind
-  const k = blind ? 0 : (card.type && h.byType[card.type]) ?? h.all
+  const k = blind ? 0 : base <= h.limits.smallMin ? h.small : (card.type && h.byType[card.type]) ?? h.all
   const s = (card.type && h.spreadByType[card.type]) ?? h.spread
   const mid = clamp(k, Math.log(h.limits.kMin), Math.log(h.limits.kMax))
   return {

@@ -235,7 +235,7 @@ const names = (s: Story, p: { cardId: string; portionMin: number | null }[]) => 
     s.do(openDay(s.v))
     for (let k = 0; k < 3; k++) s.card(`Справа ${i}.${k}`, { estimateMin: [30, 60, 60, 120][Math.floor(r() * 4)]!, type: (['craft', 'talk', 'routine'] as const)[k]! })
     const plan = proposeDay(s.v)
-    const said = plan.reduce((t, p) => t + (p.portionMin ?? s.world.cards[p.cardId]!.estimateMin!), 0)
+    const said = plan.reduce((t, p) => { const c = s.world.cards[p.cardId]!; return t + c.estimateMin! * p.costMin / forecastOf(s.v, c).min }, 0)
     const shown = plan.reduce((t, p) => t + p.costMin, 0)
     s.do(accept(s.v, plan))
     let need = 0
@@ -249,7 +249,7 @@ const names = (s: Story, p: { cardId: string; portionMin: number | null }[]) => 
       s.do(p.portionMin === null ? finish(s.v, p.cardId)!.changes : stop(s.v))
     }
     days++; if (need > 345) over++
-    if ([0, 2, 4, 9, 14, 18, 24].includes(i)) rows.push(`| ${i + 1} | ${plan.length} | ${hm(said)} | ${hm(shown)} | ${hm(Math.round(need / 5) * 5)} |`)
+    if ([0, 2, 4, 9, 14, 18, 24].includes(i)) rows.push(`| ${i + 1} | ${plan.length} | ${hm(Math.round(said / 5) * 5)} | ${hm(shown)} | ${hm(Math.round(need / 5) * 5)} |`)
     s.do(closeDay(s.v).changes)
   }
   s.lines.push('\n| День | Справ | Павло каже | Програма кладе | Насправді |\n|--:|--:|--:|--:|--:|\n' + rows.join('\n') + '\n')

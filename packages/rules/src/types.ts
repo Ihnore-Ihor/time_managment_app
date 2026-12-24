@@ -179,7 +179,7 @@ export interface Week {
 }
 
 export type MoveKind =
-  | 'deadline' | 'tight' | 'monster' | 'full' | 'again' | 'bare' | 'fog' | 'low' | 'admit' | 'enough'
+  | 'deadline' | 'tight' | 'monster' | 'full' | 'again' | 'bare' | 'low' | 'admit' | 'enough'
 
 /** Сказане опонентом: потрібне, щоб не повторюватись. */
 export interface Say {

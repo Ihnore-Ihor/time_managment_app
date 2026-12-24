@@ -64,6 +64,28 @@ export function goalState(view: View, goalId: Id): GoalState | null {
   }
 }
 
+/**
+ * Коли ціль, імовірно, завершиться: дві дати замість однієї (M-134). Темп береться з останніх чотирьох тижнів.
+ * null: ще рано казати (менше шести закритих справ і чотирьох тижнів), темпу немає або справ не лишилось.
+ */
+export function goalDates(view: View, goalId: Id): { likely: Day; safe: Day } | null {
+  const st = goalState(view, goalId)
+  if (!st || !st.open) return null
+  let first: Day | null = null
+  let recent = 0
+  const from = addDays(view.day, -28)
+  for (const [day, cards] of view.spentDay) for (const [id, min] of cards) {
+    const dir = view.world.cards[id]?.directionId
+    if (!dir || view.world.directions[dir]?.goalId !== goalId) continue
+    if (!first || day < first) first = day
+    if (day >= from) recent += min
+  }
+  if (!first || recent < 60 || st.done < 6 && daysBetween(first, view.day) < 28) return null
+  const span = Math.min(28, Math.max(7, daysBetween(first, view.day) + 1))
+  const at = (min: Min) => addDays(view.day, Math.min(3650, Math.ceil(min / (recent / span))))
+  return { likely: at(st.left.likely), safe: at(st.left.safe * 1.15) } // темп теж коливається
+}
+
 /** Чи можна розбудити ще одну ціль. Інакше програма питає, яку з активних приспати. */
 export function canWake(view: View, goalId?: Id): { ok: boolean; active: Id[] } {
   const active = Object.values(view.world.goals)

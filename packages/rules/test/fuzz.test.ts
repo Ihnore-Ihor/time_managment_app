@@ -1,0 +1,100 @@
+/** Випадкові люди тиснуть що завгодно в будь-якому порядку. Обіцянки мають триматися завжди. */
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import {
+  accept, addDays, another, apply, borrow, borrowDays, capacityOf, cleanStart, closeDay, cut, dayBroke, dayState, deadlines, emptyWorld, finish, fixSession,
+  forgotten, goalDates, instantOf, joinBack, keep, letGo, look, lowPower, newCard, newDirection, newGoal, noteDone, openDay, opponent, pickOne, place, placeMany,
+  powerBack, proposeDay, reopen, restore, reviewList, running, said, setFree, setStrict, setToday, sleep, smaller, start, stop, stuckBecause, stuckMap, stuckToAsk,
+  suggestTune, swap, takeOffDays, timer, undo, waitFor, weekHours, weekState, welcome,
+  type Change, type StuckWhy, type World,
+} from '../src/index.ts'
+import { rng } from './kit.ts'
+
+const ZONES = ['Europe/Kyiv', 'America/New_York', 'Asia/Tokyo', 'Pacific/Auckland']
+/** Усі числа справжні, усі відмови з виходом, нічого не зникло. */
+function sane(w: World, at: number, zone: string, before: World) {
+  const v = look(w, { at, zone })
+  for (let i = 0; i < 3; i++) {
+    const s = dayState(v, addDays(v.day, i))
+    for (const n of [s.loadMin, s.workedMin, s.freeMin, s.capacity.min, s.capacity.ceil]) assert.ok(Number.isFinite(n) && n >= 0, `число ${n}`)
+    assert.ok(s.capacity.ceil >= s.capacity.min)
+    assert.ok(s.capacity.min <= 600)
+  }
+  for (const [t, table] of Object.entries(before)) if (t !== 'me') for (const id in table as object) assert.ok((w as never)[t][id], `${t} ${id} зникло`)
+  const pool = proposeDay(v)
+  assert.ok(pool.length <= 5)
+  // Запас 5 хв на округлення кожної справи та вага третьої важкої.
+  if (pool.length) {
+    const was = dayState(v)
+    const now = dayState(look(apply(w, accept(v, pool)), v.now))
+    assert.ok(now.loadMin <= Math.max(was.loadMin, was.capacity.min) + 5 * pool.length, `пропозиція не влазить: ${JSON.stringify({ was, pool, now })}`)
+  }
+  for (const m of [opponent(v, { at: 'open' }), opponent(v, { at: 'closed' })]) if (m) for (const n of Object.values(m.facts)) if (typeof n === 'number') assert.ok(Number.isFinite(n))
+  welcome(v); reviewList(v); suggestTune(v); stuckToAsk(v); stuckMap(v); weekState(v); weekHours(v); pickOne(v); timer(v)
+  for (const d of deadlines(v)) assert.ok(d.safeMin >= d.needMin && d.haveMin >= 0)
+  for (const g in w.goals) goalDates(v, g)
+  return v
+}
+
+test('200 випадкових життів по 60 дій: жодна обіцянка не ламається', () => {
+  const WHY: StuckWhy[] = ['big', 'unclear', 'waiting', 'unwanted', 'needless']
+  for (let seed = 1; seed <= 200; seed++) {
+    const r = rng(seed)
+    const any = <T>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)]!
+    let ids = 0
+    const id = () => `f${++ids}`
+    let zone = any(ZONES)
+    let at = instantOf('2026-03-23', 540, zone, 240) // поруч перехід на літній час
+    let w = emptyWorld(r() < 0.3 ? { free: [0, 60, 300, 960, 0, 480, 30], outside: [480, 480, 0, 720, 480, 0, 0] } : r() < 0.2 ? { shifts: { from: '2026-03-20', days: [{ free: 60, outside: 720 }, { free: 300, outside: 0 }, { free: 0, outside: 0 }] } } : {})
+    const v0 = look(w, { at, zone })
+    w = apply(w, [newGoal(v0.now, 'g', 'Ціль', { due: '2026-04-10' }), newDirection(v0.now, 'd', 'g', 'Напрямок')])
+    for (let step = 0; step < 60; step++) {
+      const v = look(w, { at, zone })
+      const cards = Object.keys(w.cards)
+      const c = cards.length ? any(cards) : 'немає'
+      const refuse = (x: { ok: boolean; why?: string; options?: unknown[] }) => { if (!x.ok && x.why !== 'gone') assert.ok(x.options!.length > 0, 'відмова без виходу') }
+      let ch: Change[] = []
+      switch (Math.floor(r() * 30)) {
+        case 0: case 1: case 2: case 3: ch = [newCard(w, v.now, id(), `Справа ${ids}`, {
+          estimateMin: any([null, 5, 15, 60, 240, 6000]), type: any([null, 'craft', 'routine', 'talk']), due: r() < 0.3 ? addDays(v.day, Math.floor(r() * 9) - 2) : null,
+          directionId: r() < 0.3 ? 'd' : null, repeat: r() < 0.15 ? { everyDays: any([0, 1, 7]), from: any(['done', 'calendar']) } : null, timebox: r() < 0.1,
+        })]; break
+        case 4: case 5: { const x = place(v, c, { day: addDays(v.day, Math.floor(r() * 3)), push: r() < 0.3, portionMin: r() < 0.3 ? 30 : null }); refuse(x); if (x.ok) ch = x.changes; break }
+        case 6: case 7: case 8: { const x = start(v, c, id, { fire: r() < 0.2 }); refuse(x); if (x.ok) ch = x.changes; break }
+        case 9: ch = stop(v); break
+        case 10: case 11: case 12: ch = finish(v, c, any([{}, { said: 'about' as const }, { said: 'much' as const }, { min: 20 }, { min: -5 }]))?.changes ?? []; break
+        case 13: ch = noteDone(v, 'Щойно', any([null, 15, 200]), id); break
+        case 14: ch = lowPower(v).changes; break
+        case 15: ch = powerBack(v); break
+        case 16: ch = dayBroke(v).changes; break
+        case 17: ch = closeDay(v).changes; break
+        case 18: ch = w.cards[c] ? cut(v, c, [{ title: 'А', min: any([5, 60, 300]) }, { title: 'Б' }, { title: ' ' }, { title: 'В', min: 300 }], id)?.changes ?? [] : []; break
+        case 19: ch = joinBack(v, c); break
+        case 20: ch = w.cards[c] ? any([letGo, restore, keep, reopen])(v, c) : []; break
+        case 21: ch = w.cards[c] ? any([waitFor(v, c, addDays(v.day, 2)), sleep(v, c), smaller(v, c)]) : []; break
+        case 22: ch = w.cards[c] ? stuckBecause(v, c, any(WHY)).changes : []; break
+        case 23: { const p = borrowDays(v); ch = p.length ? borrow(v, any([null, 60, 900]), p[0]!) : []; break }
+        case 24: ch = any([setToday(v, any([0, 60, 1400])), setFree(v, any([60, 900])), setStrict(v, any(['soft', 'normal', 'hard'] as const))]); break
+        case 25: ch = accept(v, proposeDay(v)); break
+        case 26: { const m = opponent(v, { at: 'idle' }); ch = m ? said(v, m) : []; break }
+        case 27: ch = r() < 0.2 ? takeOffDays(v, v.day, addDays(v.day, 2)).changes : r() < 0.2 ? cleanStart(v) : another(v, c).changes; break
+        case 28: ch = forgotten(v).flatMap(s => fixSession(v, s.id, 30)); break
+        case 29: ch = r() < 0.5 ? placeMany(v, cards).changes : w.cards[c] ? swap(v, c, cards.slice(0, 1).filter(x => x !== c)) : []; break
+      }
+      const next = apply(w, ch)
+      // «Повернути» повертає всі записи, що вже були.
+      const back = apply(next, undo(w, ch))
+      for (const t of ['cards', 'days', 'placements'] as const) for (const k in w[t]) assert.deepEqual(back[t][k], w[t][k])
+      at += any([0, 1, 10, 45, 200, 900, 5000]) * 60_000
+      if (r() < 0.03) zone = any(ZONES)
+      let seen = sane(next, at, zone, w)
+      if (r() < 0.3) {
+        w = apply(next, openDay(seen))
+        seen = sane(w, at, zone, next)
+        assert.deepEqual(openDay(seen), [], 'повторне відкриття щось міняє')
+      } else w = next
+      assert.ok(Object.values(w.sessions).filter(s => s.end === null && s.fixedMin === null).length <= 1, 'два таймери')
+      running(w)
+    }
+  }
+})

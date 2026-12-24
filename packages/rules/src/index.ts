@@ -1,5 +1,5 @@
 export * from './types.ts'
-export { LIMITS, limitsOf, type Limits } from './limits.ts'
+export { LIMITS, limitsOf, STRICT, type Limits, type Strict } from './limits.ts'
 export { addDays, dayAt, daysBetween, instantOf, minuteOfDay, today, weekday, weekOf } from './time.ts'
 export {
   apply, dayRec, emptyWorld, energyOf, goalOf, isLive, newCard, newDirection, newGoal, newMe, undo, weekRec,
@@ -22,9 +22,9 @@ export {
   STUCK_NEXT, stop, stuckBecause, timer, waitFor,
   type Cut, type CutAs, type Finished, type Part, type Said, type Started, type StuckNext, type TimerState,
 } from './timer.ts'
-export { canWake, deadlines, goalState, setGoal, sharesOf, type DirectionState, type DueRisk, type GoalState } from './goals.ts'
+export { canWake, deadlines, goalDates, goalState, setGoal, sharesOf, type DirectionState, type DueRisk, type GoalState } from './goals.ts'
 export {
-  cleanStart, dropDates, endOffDays, reviewList, setFocus, setFree, silentGoals, spanState, stuckMap, stuckToAsk, suggestTune,
+  cleanStart, dropDates, endOffDays, reviewList, rhythm, setFocus, setFree, setStrict, silentGoals, spanState, stuckMap, stuckToAsk, suggestTune,
   takeOffDays, weekState, welcome,
   type ReviewItem, type ReviewWhy, type StuckMap, type Tune, type WeekState, type Welcome,
 } from './week.ts'
