@@ -1,6 +1,6 @@
 /* Думка: піксельна колода у воді. Одна точка малюнка дорівнює 3 px, лише прямі кути й сходинки. */
 .tc-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.tc-zone { list-style: none; padding: 8px 2px 0; font: 700 27px/1 var(--font-pixel); color: var(--pixel-text-2); }
+.tc-zone { list-style: none; padding: 8px 2px 0; font: 700 27px/1 var(--font-pixel); color: var(--tc-under); }
 
 .tc-stage .tc-card[data-look="idea"] {
   --wide: min(100%, max(calc(var(--len, 0.7) * 100%), var(--need, 0px)));
@@ -31,7 +31,7 @@
 [data-look="idea"] .tc-face { grid-area: 1 / 1; display: flex; flex-direction: column; justify-content: center; padding: 9px 0 12px 15px; }
 [data-look="idea"] .tc-title { --lines: 2; font: 600 23px/21px var(--font-pixel); letter-spacing: 0.01em; color: var(--pixel-text); text-shadow: 0 2px 0 #1d140d, 2px 0 0 #1d140d; }
 /* Під колодою: час і ціль. Цифри звичайним шрифтом, щоб читались із першого погляду. */
-[data-look="idea"] .tc-info { position: absolute; top: calc(100% + 3px); left: 0; display: flex; gap: 4px 10px; width: max-content; max-width: 100cqw; padding: 0 3px; font-size: 16px; line-height: 21px; color: var(--pixel-text-2); white-space: nowrap; }
+[data-look="idea"] .tc-info { position: absolute; top: calc(100% + 3px); left: 0; display: flex; gap: 4px 10px; width: max-content; max-width: 100cqw; padding: 0 3px; font-size: 16px; line-height: 21px; color: var(--tc-under); white-space: nowrap; }
 [data-look="idea"] .tc-time { flex: none; font-weight: 600; color: var(--pixel-text); }
 [data-look="idea"] .tc-time:empty { display: none; }
 [data-look="idea"] .tc-word { flex: none; }

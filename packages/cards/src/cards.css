@@ -5,6 +5,10 @@
 
 /* Будова, однакова для всіх матеріалів. Малюнок живе в looks/. */
 
+/* Висота смужки дій. Не успадковується: інакше кожна її зміна перераховує стилі всіх карток.
+   Кому вона потрібна всередині сцени, той пише собі й предкам до сцени «--tc-bar: inherit». */
+@property --tc-bar { syntax: "<length>"; inherits: false; initial-value: 0px; }
+
 .tc-stage {
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   position: relative;
@@ -100,7 +104,7 @@
 .tc-chain li { flex: 1; min-width: 0; margin-left: -5px; padding: 7px 8px 8px 16px; font: 700 20px/1.1 var(--font-head); background: color-mix(in srgb, var(--paper), var(--ink) 10%); clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 0 100%, 9px 50%); transform-origin: 20% 60%; }
 .tc-chain li:first-child { margin: 0; padding-left: 12px; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 0 100%); }
 .tc-chain small { display: block; font: 400 15px/1.2 var(--font-text); color: var(--ink-2); }
-.tc-chain li[data-fact] { background: var(--wood); color: var(--wood-ink); }
+.tc-chain li[data-fact] { background: var(--wood); color: var(--tc-wood-ink); }
 .tc-chain li[data-fact] small { color: #35200f; }
 .tc-notice { display: flex; align-items: center; gap: 12px; }
 .tc-notice p { flex: 1; }

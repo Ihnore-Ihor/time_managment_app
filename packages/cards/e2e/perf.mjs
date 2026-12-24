@@ -30,7 +30,8 @@ await run("тягнути по колу", async () => {
   for (let i = 0; i < 90; i++) await p.mouse.move(190 + Math.cos(i / 9) * 120, 420 + Math.sin(i / 9) * 230);
 }, 100);
 await run("покласти кинувши", async () => { await p.mouse.move(180, 150, { steps: 5 }); await p.mouse.up(); }, 700);
-await run("покласти кнопкою", async () => { await quick(p, "w3"); }, 700);
-await run("зняти", async () => { await act(p, "d3"); await p.locator('.tc-bar [data-act="takeoff"]').click({ noWaitAfter: true, force: true }); }, 700);
+await run("покласти кнопкою", async () => { await quick(p, "w5"); }, 700);
+await act(p, "d3"); await p.waitForTimeout(500);
+await run("зняти", async () => { await p.locator('.tc-bar [data-act="takeoff"]').click({ noWaitAfter: true, force: true }); }, 700);
 await run("закрити з підрахунком", async () => { await quick(p, "d1"); }, 1500);
 await b.close();

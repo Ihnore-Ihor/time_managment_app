@@ -18,7 +18,7 @@
   --lamp: #8a4b12; --lamp-ink: #fff6e2;
   --rust: #a83d23; --rust-text: #9a3420; --rust-ink: #9a3420;
   --brass: #b58d45; --wood: #a9835a; --wood-ink: #22130a;
-  --pixel-text: #f6efdc; --pixel-text-2: #eef0dd;
+  --pixel-text: #f6efdc; --pixel-text-2: #a8c4b8;
 }
 
 :where(:root) {
@@ -27,11 +27,15 @@
   --font-pixel: "Handjet", ui-monospace, monospace;
   --tc-shade: rgb(4 12 16 / 0.5);
   --tc-brass-lo: #9a7b45;
+  /* Темніше за --wood-ink: на прожилках фактури назва має лишатися чіткою. */
+  --tc-wood-ink: #140a04;
   --tc-wood-hi: #d3ab7b; --tc-wood-lo: #4e3522;
   /* Кора: тінь, тіло, світло, край. Зріз: дерево й кільце. */
   --tc-bark-0: #2c2019; --tc-bark-1: #46342a; --tc-bark-2: #5f4a3a; --tc-bark-3: #7b6149;
   --tc-cut-1: #b3946a; --tc-cut-2: #8a6d4b;
   --tc-foam: #a9c9b8; --tc-foam-2: #5f938c;
+  /* Рядок під колодою, просто на воді. */
+  --tc-under: #a8c4b8;
 }
 :where([data-theme="day"]) {
   --tc-shade: rgb(60 60 44 / 0.3);
@@ -39,4 +43,5 @@
   --tc-bark-0: #3a2a20; --tc-bark-1: #54402f; --tc-bark-2: #6b5340; --tc-bark-3: #8b6f54;
   --tc-cut-1: #d9bb8b; --tc-cut-2: #a98a60;
   --tc-foam: #f4f0dc; --tc-foam-2: #c6d8c8;
+  --tc-under: #eef0dd;
 }

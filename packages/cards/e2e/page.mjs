@@ -14,6 +14,7 @@ export async function open(browser, { size = "phone", hash = "motion=full", scal
   const [width, height] = SIZES[size];
   const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, locale: "uk-UA", hasTouch: touch, isMobile: touch, ...rest });
   const p = await c.newPage();
+  p.setDefaultTimeout(8000);
   p.errors = [];
   p.on("pageerror", (e) => p.errors.push(e.message));
   p.on("console", (m) => { if (m.type() === "error") p.errors.push(m.text()); });
