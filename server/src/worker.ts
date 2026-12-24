@@ -69,7 +69,10 @@ async function route(request: Request, env: Env): Promise<Response> {
   }
   if (what === "GET devices") return respond(await key.stub.devices(key.device, key.hash));
   if (what === "DELETE devices/*") {
-    return respond(await key.stub.revoke(key.device, key.hash, item!, url.searchParams.get("wipe") === "1"));
+    const answer = await key.stub.revoke(key.device, key.hash, item!, url.searchParams.get("wipe") === "1");
+    // Відключений пристрій міг щойно видати код для ще одного: такий код теж гасимо.
+    if (!answer.error) await registry.dropLinks(key.person);
+    return respond(answer);
   }
 
   const kind = what === "DELETE me" ? "leaving" : request.method === "GET" ? "usual" : "rare";

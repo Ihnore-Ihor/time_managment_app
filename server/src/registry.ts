@@ -184,6 +184,10 @@ export class Registry extends DurableObject<unknown> {
     return { code, expires };
   }
 
+  dropLinks(person: string): void {
+    this.sql.exec("DELETE FROM links WHERE person = ? AND device IS NULL", person);
+  }
+
   setRecovery(person: string, recovery: string): Result<{ done: true }> {
     const taken = this.sql.exec<{ id: string }>("SELECT id FROM people WHERE recovery = ?", recovery).toArray()[0];
     if (taken && taken.id !== person) return failure("bad-request");

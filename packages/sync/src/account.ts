@@ -256,8 +256,9 @@ export class Account<S extends Schema> {
     return this.store.getMeta<string>("owner");
   }
 
+  /** Пристрій, який сервер уже відключив, може входити знову без окремого виходу. */
   private requireSignedOut(): void {
-    if (this.saved()) throw new AccountError("already-signed-in");
+    if (this.saved() && this.engine?.status().phase !== "signed-out") throw new AccountError("already-signed-in");
   }
 
   private authed<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown): Promise<T> {
