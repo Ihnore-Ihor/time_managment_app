@@ -1,0 +1,3 @@
+{ "title": "Плавник: макет концепції", "color": "#0c1a20", "fonts": [
+  { "file": "podkova-700", "family": "Podkova", "weight": 700 }, { "file": "fira-cond-400", "family": "Fira Sans Condensed", "weight": 400 },
+  { "file": "fira-cond-600", "family": "Fira Sans Condensed", "weight": 600 }, { "file": "handjet", "family": "Handjet", "weight": "100 900" } ] }

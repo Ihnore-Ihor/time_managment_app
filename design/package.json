@@ -1,0 +1,9 @@
+{
+  "name": "@app/design",
+  "private": true,
+  "type": "module",
+  "description": "Дизайн-концепції: інтерактивні макети в одному HTML-файлі кожен",
+  "scripts": { "build": "node build.mjs", "shots": "node shots.mjs" },
+  "dependencies": { "three": "0.188.0" },
+  "devDependencies": { "esbuild": "^0.25.0" }
+}
