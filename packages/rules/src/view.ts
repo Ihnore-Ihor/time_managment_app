@@ -1,6 +1,6 @@
 import { forecast, historyOf, type Forecast, type History } from './forecast.ts'
 import { limitsOf, type Limits } from './limits.ts'
-import { daysBetween, today } from './time.ts'
+import { daysBetween, instantOf, today } from './time.ts'
 import { goalAwake, isLive } from './world.ts'
 import type { Card, Day, Id, Min, Now, Placement, Session, World } from './types.ts'
 
@@ -108,6 +108,7 @@ export function isForgotten(
   const L = view.limits
   const m = min ?? Math.max(0, ((s.end ?? view.now.at) - s.start) / 60_000)
   if (m > L.forgotMax) return true
+  if (m <= L.forgotMin) return false
   if (s.end === null && s.day < view.day && m > L.hardBreak) return true
   return m > Math.max(L.forgotMin, L.forgotFactor * plannedFor(view, s.cardId))
 }
@@ -168,9 +169,11 @@ export function stageOf(view: View, card: Card): Stage {
 export function returnsOf(view: View, card: Card): number {
   let n = 0
   for (const p of view.byCard.get(card.id) ?? []) {
-    if (p.offWhy !== 'night') continue
+    if (p.offWhy !== 'night' && p.offWhy !== 'back' && p.offWhy !== 'later') continue
     if (card.stuckDay && p.day < card.stuckDay) continue
     if (spentOn(view, card.id, p.day) > 0) continue
+    // Переставити справу ще до того дня є плануванням, а не поверненням.
+    if (p.offWhy !== 'night' && p.offAt! < instantOf(p.day, view.world.me.dayStartMin, view.now.zone, view.world.me.dayStartMin)) continue
     n++
   }
   return n

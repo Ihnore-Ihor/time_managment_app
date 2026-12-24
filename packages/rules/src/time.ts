@@ -25,9 +25,16 @@ function offset(at: Ms, zone: string): Ms {
   return local - Math.floor(at / 1000) * 1000
 }
 
+const nums = new Map<Day, number>()
 const num = (day: Day): number => {
-  const [y, m, d] = day.split('-').map(Number)
-  return Date.UTC(y!, m! - 1, d!) / DAY_MS
+  let n = nums.get(day)
+  if (n === undefined) {
+    const [y, m, d] = day.split('-').map(Number)
+    n = Date.UTC(y!, m! - 1, d!) / DAY_MS
+    if (nums.size > 5000) nums.clear()
+    nums.set(day, n)
+  }
+  return n
 }
 const str = (n: number): Day => new Date(n * DAY_MS).toISOString().slice(0, 10)
 

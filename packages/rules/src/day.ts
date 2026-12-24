@@ -3,9 +3,9 @@ import {
   capacityOf, dayState, kindOf, levelOf, loadOf, usualFree, type DayState, type Level,
 } from './capacity.ts'
 import { addDays, daysBetween, weekday, weekOf } from './time.ts'
-import { dayRec, energyOf, goalOf, isLive, repeatRoot, weekRec } from './world.ts'
+import { apply, dayRec, energyOf, goalOf, isLive, repeatRoot, weekRec } from './world.ts'
 import {
-  dueMatters, forecastOf, leftOf, liveCards, returnsOf, running, spentOn, stageOf, workedOn, type View,
+  dueMatters, forecastOf, leftOf, liveCards, look, returnsOf, running, spentOn, stageOf, workedOn, type View,
 } from './view.ts'
 import type { Card, Change, Day, Id, Min, OffWhy, Placement } from './types.ts'
 
@@ -190,7 +190,7 @@ export function borrow(view: View, freeMin: Min | null, payDay: Day, day: Day = 
   return [
     { table: 'days', id: day, set: { kind: 'work', free, borrowed: true, paidOn: payDay, seen: day === view.day || dayRec(view.world, day).seen } },
     { table: 'days', id: payDay, set: { kind: 'rest' } },
-    ...activeOn(view, payDay).flatMap(p => takeOff(view, p.cardId, 'later', payDay)),
+    ...activeOn(view, payDay).flatMap(p => takeOff(view, p.cardId, 'broke', payDay)),
   ]
 }
 
@@ -287,6 +287,22 @@ export function proposeDay(view: View, max = view.limits.proposeCards, skip: rea
 function biteOf(room: Min, left: Min, pressing: boolean): Min {
   const size = Math.floor(Math.min(room, pressing ? left : 60) / 5) * 5
   return size >= 30 || (pressing && size >= 15) ? size : 0
+}
+
+/**
+ * «Не цю, дай іншу»: знімає картку й повертає наступну, що влізе на її місце. Пояснювати нічого не треба.
+ * ask: від справи відмовились уже втретє. Найкраща мить показати п'ять причин: людина й так думає про неї.
+ */
+export function another(view: View, cardId: Id): { changes: Change[]; next: Pick | null; ask: boolean } {
+  const off = takeOff(view, cardId, 'back')
+  const freed = look(apply(view.world, off), view.now)
+  const shown = activeOn(view, view.day).map(p => p.cardId)
+  const card = view.world.cards[cardId]
+  return {
+    changes: off, next: proposeDay(freed, 1, [cardId, ...shown])[0] ?? null,
+    ask: !!card && off.length > 0 && !dayRec(view.world, view.day).low && card.stuckDay !== view.day
+      && returnsOf(freed, card) >= view.limits.returnsToAsk,
+  }
 }
 
 /** Під силу втомленому: легка або невідома й коротка. */
