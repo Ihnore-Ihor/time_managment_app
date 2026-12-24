@@ -612,6 +612,17 @@ export const goalsOf = (world: World, state: Goal['state'] = 'active'): Goal[] =
 export const dirsOf = (world: World, goalId: Id): Direction[] => Object.values(world.directions).filter(d => d.goalId === goalId && d.state !== 'done')
   .sort((a, b) => (a.order < b.order ? -1 : a.order > b.order ? 1 : a.createdAt - b.createdAt))
 
+/** Опора «Дім» готова з першого дня, щоб побут не з'їдав місця цілей. Імена сталі: другий пристрій не створить другої. */
+export const HOME = 'home', HOUSE = 'home:house'
+export function homeGoal(view: View): Change[] {
+  if (view.world.goals[HOME]) return []
+  const now = view.now
+  return [newGoal(now, HOME, 'Дім', { kind: 'base', order: 'z' }), ...[[HOUSE, 'Побут'], ['home:care', 'Здоровʼя'], ['home:money', 'Гроші й папери']].map(([id, title], i) => newDirection(now, id!, HOME, title!, { order: `a0${i}` }))]
+}
+const CHORE = /(^|[^а-яґєії])(пра(ти|ння|льн)|випра|попра|посуд|прибра|прибир|смітт|пилосос|пропилосос|підлог|полити|вазон|зварити|приготувати (їсти|вечер|обід|снідан)|їжу|продукт|магазин|закуп|помити (вікн|посуд|плит|ванн|підлог)|білизн|попрасува|прасува|рахунок за|комунал|показник)/i
+/** Схоже на побут: тоді «Дім» пропонується першим, але вирішує людина. */
+export const looksHome = (world: World, title: string): boolean => world.goals[HOME]?.state === 'active' && world.directions[HOUSE]?.state === 'active' && CHORE.test(title)
+
 /** Чи пора запропонувати огляд: минулий тиждень був живий, а огляду ще не робили. */
 export function reviewWeek(view: View): Day | null {
   const last = addDays(weekOf(view.day), -7)

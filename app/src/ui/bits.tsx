@@ -1,6 +1,7 @@
 /** Дрібні спільні частини: кнопка дії, силует човна, метр Майстра, діалог. */
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { sound } from './sound.ts'
+import { app, useApp } from '../data/app.ts'
 
 export function Act({ children, note, main, onClick, disabled, autoFocus, type = 'button' }: { children: ReactNode; note?: ReactNode; main?: boolean; onClick?: () => void; disabled?: boolean; autoFocus?: boolean; type?: 'button' | 'submit' }) {
   return <button type={type} className={main ? 'act main' : 'act'} onClick={onClick} disabled={disabled} autoFocus={autoFocus}><span>{children}</span>{note && <small>{note}</small>}</button>
@@ -42,6 +43,7 @@ export function Dialog({ title, onClose, children, wide, foot, className = '' }:
       <div className="paper-in">
         <header><h2 id={id} tabIndex={-1} autoFocus>{title}</h2><button type="button" className="x" onClick={() => close.current()}>Закрити</button></header>
         <div className="paper-body">{children}</div>
+        <Slip inside />
         {foot && <div className="acts paper-foot">{foot}</div>}
       </div>
     </dialog>
@@ -58,3 +60,16 @@ export function Choice<T extends string | number>({ label, value, options, onPic
 }
 
 export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(' ')
+
+/** Клаптик «що сталося» з кнопкою «Повернути». Живе десять секунд. */
+export function Slip({ inside }: { inside?: boolean }) {
+  const { slip } = useApp().ui
+  if (!slip) return null
+  return (
+    <div className={cx('slip', inside && 'inside')} key={slip.n}>
+      <p>{slip.text}</p>
+      {slip.act && <button type="button" onClick={() => { app.dropSlip(); slip.act!.run() }}>{slip.act.label}</button>}
+      {slip.undo && <button type="button" onClick={() => app.undoLast()}>Повернути</button>}
+    </div>
+  )
+}

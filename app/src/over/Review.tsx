@@ -2,22 +2,34 @@
 import { useMemo, useState } from 'react'
 import {
   addDays, deadlines, dropDates, keep, reviewList, setFocus, setFree, smaller, stuckMap, suggestTune, weekHours, weekOf, weekState, weekRec,
-  type Day, type Id,
+  type Day, type Id, type Tune,
 } from '@app/rules'
 import { app, dirsOf, goalsOf, reviewWeek, useApp } from '../data/app.ts'
-import { about, count, date, dur, hours, tillDay, where } from '../text.ts'
+import { about, cap, count, date, dur, hours, tillDay, where } from '../text.ts'
 import { Act, Dialog, Hull } from '../ui/bits.tsx'
 import { CAUSES } from '../yard/Yard.tsx'
 
+/** Одна порада про самі правила. Нічого не міняє, доки людина не погодиться. */
+function Advice({ tune, week, done }: { tune: Tune; week: Day; done: () => void }) {
+  const { view } = useApp(), quiet = tune.kind === 'quiet' || tune.kind === 'overrun'
+  const text = tune.kind === 'lower' ? `Зазвичай виходить близько ${dur(tune.typicalMin)} на день. Метр можна вкоротити, щоб він не дражнив.`
+    : tune.kind === 'raise' ? 'Метр щодня повний і без перебору. Його можна трохи подовжити.'
+      : tune.kind === 'reserve' ? `Щодня прилітає несподіване, хвилин на ${tune.unplannedMin}. Лишити під нього місце?`
+        : tune.kind === 'quiet' ? `Уже ${count(tune.weeks, 'тиждень', 'тижні', 'тижнів')} без перепочинку. Зробити цей тихим, з половинним метром?`
+          : 'Кілька тижнів поспіль дні виходять довші за метр. Можна зробити цей тиждень тихим або переглянути свій час у налаштуваннях.'
+  const yes = () => { app.act('free' in tune ? setFree(view, tune.free) : [{ table: 'weeks', id: week, set: { quiet: true } }], quiet ? 'Тиждень буде тихий' : 'Метр змінено'); done() }
+  return <div className="ask"><p>{text}</p><div className="acts"><Act onClick={yes}>{quiet ? 'Тихий тиждень' : tune.kind === 'raise' ? 'Подовжити' : 'Вкоротити'}</Act><Act onClick={done}>Лишити, як є</Act></div></div>
+}
+
 export function Review() {
   const { view, world } = useApp()
-  const [past] = useState<Day>(() => reviewWeek(view) ?? weekOf(view.day)), old = past !== weekOf(view.day)
+  const [past] = useState<Day>(() => reviewWeek(view) ?? weekOf(view.day))
   const [items] = useState(() => reviewList(view)), [step, setStep] = useState(0), [gone, setGone] = useState<ReadonlySet<Id>>(new Set())
   const st = useMemo(() => weekState(view, past), [view, past]), week = weekOf(view.day), focus = weekRec(world, week).focusIds
   const [tune] = useState(() => suggestTune(view)), map = stuckMap(view), risks = deadlines(view, 21).filter(r => r.state !== 'ok'), load = weekHours(view)
   const left = items.filter(i => !gone.has(i.cardId) && world.cards[i.cardId]?.state !== 'released')
   const steps = ['sum', ...(items.length ? ['old'] : []), 'focus'] as const, at = steps[step]
-  const close = () => { app.act([{ table: 'weeks', id: past, set: { reviewed: true } }, ...(old ? [] : [])]); app.over(null) }
+  const close = () => { app.act([{ table: 'weeks', id: past, set: { reviewed: true } }]); app.over(null) }
   const next = () => (step < steps.length - 1 ? setStep(step + 1) : close())
   const hide = (id: Id) => setGone(new Set([...gone, id]))
   const shares = [...st.shares.entries()].filter(([, m]) => m >= 5).sort((a, b) => b[1] - a[1]), top = shares[0]?.[1] ?? 1
@@ -33,9 +45,8 @@ export function Review() {
           : <p className="lead">Тиждень без дощок. Таке буває, новий починається з чистого аркуша.</p>}
         {load.level !== 'ok' && <p>За сім днів разом з іншою роботою вийшло {hours(load.min)}. Після 48 годин на тиждень стає важче відновитись за ніч.</p>}
         {main && <p>Найчастіше справи зупиняє «{main.name.toLowerCase()}». Тут допомагає: {main.act.toLowerCase()}.</p>}
-        {risks.length > 0 && <div className="ask"><p>{risks.map(r => `${tillDay(r.due, view.day).replace(/^./, c => c.toUpperCase())} роботи на ${about(r.needMin)}, місця ${about(r.haveMin)}.`).join(' ')}</p><div className="acts"><Act onClick={() => { app.over(null); app.bar({ k: 'risk', cardIds: risks.flatMap(r => r.cardIds) }) }}>Показати ці справи</Act></div></div>}
-        {tune && !gone.has('tune') && <div className="ask"><p>{tune.kind === 'lower' ? `Зазвичай виходить близько ${dur(tune.typicalMin)} на день. Метр можна вкоротити, щоб він не дражнив.` : tune.kind === 'raise' ? `Метр щодня повний і без перебору. Його можна трохи подовжити.` : tune.kind === 'reserve' ? `Щодня прилітає несподіване, хвилин на ${tune.unplannedMin}. Лишити під нього місце?` : `Уже ${count(tune.weeks, 'тиждень', 'тижні', 'тижнів')} без перепочинку. Зробити цей тихим, з половинним метром?`}</p>
-          <div className="acts"><Act onClick={() => { app.act(tune.kind === 'quiet' ? [{ table: 'weeks', id: week, set: { quiet: true } }] : setFree(view, tune.free), 'Метр змінено'); hide('tune') }}>{tune.kind === 'quiet' ? 'Тихий тиждень' : tune.kind === 'raise' ? 'Подовжити' : 'Вкоротити'}</Act><Act onClick={() => hide('tune')}>Лишити, як є</Act></div></div>}
+        {risks.length > 0 && <div className="ask"><p>{risks.map(r => `${cap(tillDay(r.due, view.day))} роботи на ${about(r.needMin)}, місця ${about(r.haveMin)}.`).join(' ')}</p><div className="acts"><Act onClick={() => { app.over(null); app.bar({ k: 'risk', cardIds: risks.flatMap(r => r.cardIds) }) }}>Показати ці справи</Act></div></div>}
+        {tune && !gone.has('tune') && <Advice tune={tune} week={week} done={() => hide('tune')} />}
       </>}
       {at === 'old' && <>
         <p className="lead">{left.length ? 'Кілька справ, які давно лежать. Будь-яка відповідь добра.' : 'Тут чисто.'}</p>

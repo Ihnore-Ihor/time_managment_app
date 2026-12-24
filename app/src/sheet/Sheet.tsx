@@ -16,9 +16,9 @@ const EveningArt = () => (
 export const HEAD = 64
 
 /** Скільки пікселів займає хвилина, щоб відміряний день улазив в екран разом із вечором. */
-function scale(s: Snap, cap: number): { ppm: number; evening: number } {
+function scale(s: Snap, cap: number, taken: number): { ppm: number; evening: number } {
   const { ui } = s, phone = ui.mode === 'phone', evening = phone ? 82 : 108
-  const avail = (ui.mode === 'desk' ? ui.h - 40 : ui.h - tops(ui).yard - tops(ui).water) - HEAD - 14
+  const avail = (ui.mode === 'desk' ? ui.h - 40 : ui.h - tops(ui).yard - tops(ui).water) - HEAD - 14 - taken
   return { ppm: Math.min(2.6, Math.max(1.35, (avail - evening) / Math.max(60, cap))), evening }
 }
 export const tops = (ui: Snap['ui']) => ui.mode === 'phone' ? { yard: Math.round(Math.min(128, ui.h * 0.16)), water: 84 } : { yard: Math.round(ui.h * 0.27), water: 112 }
@@ -33,7 +33,8 @@ export function Sheet({ inert }: { inert: boolean }) {
   const load = card ? loadOf(view, day, { card, portionMin: null }) : state
   const own = rowsOf(view, state)
   const rows = card ? rowsOf(view, { day, cards: load.cards }, { id: card.id, at: pend.at !== null ? atFor(own, card.id, pend.at, view.now.at) : Infinity }) : own
-  const { ppm, evening } = scale(s, Math.max(cap.min, cap.parts[0]!.min))
+  const review = today && !s.demo ? reviewWeek(view) : null
+  const { ppm, evening } = scale(s, Math.max(cap.min, cap.parts[0]!.min), s.demo || review ? 66 : 0)
   const layout = layoutDay(rows, { cap: cap.min, full: cap.parts[0]!.min, ppm, min: 46, evening })
   const live = running(view.world), t = live ? timer(view) : null
   const over = load.loadMin - cap.min, free = cap.min - load.loadMin
@@ -43,7 +44,6 @@ export function Sheet({ inert }: { inert: boolean }) {
       : cap.kind !== 'work' && !rows.length ? 'Вихідний'
         : !rows.length ? `Чистий аркуш, ${dur(cap.min)}`
           : free < 10 ? 'Аркуш повний' : `Вільно ${dur(free)}`
-  const review = today && !ui.bar ? reviewWeek(view) : null
 
   // Смужка дій не має ховати справу, про яку мова.
   const focusId = ui.bar && 'id' in ui.bar ? ui.bar.id : null
@@ -69,7 +69,7 @@ export function Sheet({ inert }: { inert: boolean }) {
     const r = new ResizeObserver(f); r.observe(bar)
     return () => r.disconnect()
   }, [ui.bar])
-  const pad = ui.bar ? Math.max(0, barH - (ui.mode === 'desk' ? 0 : tops(ui).water)) + 16 : 10
+  const pad = ui.bar ? Math.max(0, barH - (ui.mode === 'desk' ? 0 : tops(ui).water)) + 16 : 10, under = ui.mode === 'desk' ? 0 : 22
 
   return (
     <section className="sheet" aria-label={today ? 'Сьогодні' : `Аркуш ${onDay(day, view.day)}`} inert={inert}>
@@ -82,7 +82,8 @@ export function Sheet({ inert }: { inert: boolean }) {
             <button type="button" className="gear" aria-label="Налаштування" onClick={() => app.over({ k: 'settings' })}><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="2.4" d="M3 7h10M19 7h2M3 17h2M11 17h10" /><path fill="currentColor" d="M16 3l4 4-4 4-4-4zM8 13l4 4-4 4-4-4z" /></svg></button>
           </div>
         </header>
-        <div className="scroll" ref={scroll} style={{ paddingBottom: pad }}>
+        <div className="scroll" ref={scroll} style={{ paddingBottom: pad + under }}>
+          {s.demo && <div className="nudge"><p>Це приклад. Твої справи лежать окремо.</p><button type="button" onClick={() => app.demo(false)}>Вийти з прикладу</button></div>}
           {review && <div className="nudge"><p>Минулий тиждень готовий до огляду. Хвилин пʼять.</p><button type="button" onClick={() => app.over({ k: 'review' })}>Оглянути</button></div>}
           <div className="plan" style={{ height: layout.height, '--row': `${Math.round(60 * ppm)}px` }}>
             <div className="rule" aria-hidden="true">{layout.links.map(l => <span key={l.n} className={cx('link', l.folded && 'folded', l.h < 34 && 'short')} style={{ height: l.h - 2 }}>{l.h >= 26 && <b>{l.n}</b>}</span>)}</div>

@@ -20,6 +20,8 @@ export interface Db {
   /** Остання помилка запису; null, коли все лежить на місці. */
   problem(): Error | null
   retry(): void
+  /** Дочекатись, поки все записане ляже на пристрій. */
+  flush(): Promise<void>
   live: Live | null
 }
 
@@ -43,6 +45,7 @@ export async function openDb(name = 'plavnyk'): Promise<Db> {
     now: () => store.store.now(),
     problem: () => store.store.storageProblem,
     retry() { void store.store.flush().catch(() => {}) },
+    flush: () => store.store.flush().catch(() => {}),
     live: { store, sync, volatile },
   }
 }
@@ -55,6 +58,6 @@ export function memoryDb(start: World, clock: () => number = () => Date.now()): 
     world: () => world,
     apply(changes) { if (changes.length) { world = apply(world, changes); subs.forEach(f => f(true)) } },
     subscribe(fn) { subs.add(fn); return () => void subs.delete(fn) },
-    now: clock, problem: () => null, retry() {}, live: null,
+    now: clock, problem: () => null, retry() {}, flush: async () => {}, live: null,
   }
 }

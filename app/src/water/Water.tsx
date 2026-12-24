@@ -8,6 +8,7 @@ import { useDraggable } from '../ui/drag.ts'
 import { ghost } from '../ui/ghost.ts'
 import { clamp, rng } from '../ui/motion.ts'
 import { tops } from '../sheet/Sheet.tsx'
+import { sides } from '../yard/Yard.tsx'
 import { PixelSea, type Log } from './pixel.ts'
 
 const goalAwake = (view: View, card: Card): boolean => {
@@ -51,7 +52,7 @@ export function Water({ inert }: { inert: boolean }) {
   const [text, setText] = useState(''), [find, setFind] = useState(false), [fonts, setFonts] = useState(0)
   const canvas = useRef<HTMLCanvasElement>(null), body = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null), sea = useRef<PixelSea>(null)
   const raw = useMemo(() => rawThoughts(view).length, [view])
-  const width = desk ? clamp(Math.round(ui.w * 0.235), 268, 350) : ui.w
+  const width = desk ? sides(ui.w).sx : ui.w
   const surface = desk ? 70 : 12
 
   const { rows, total, first } = useMemo(() => {

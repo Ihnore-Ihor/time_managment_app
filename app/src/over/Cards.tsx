@@ -1,7 +1,7 @@
 /** Паперові діалоги про справи й цілі: картка докладно, розбір думок, ціль, забутий таймер. */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { canWake, forecastOf, goalState, joinBack, keep, similar, type Card, type Direction, type Energy, type Goal, type Id, type WorkType } from '@app/rules'
-import { app, dirsOf, goalsOf, rawThoughts, useApp } from '../data/app.ts'
+import { app, dirsOf, goalsOf, HOUSE, looksHome, rawThoughts, useApp } from '../data/app.ts'
 import { count, dur, onDay } from '../text.ts'
 import { Act, Choice, Dialog, Hull } from '../ui/bits.tsx'
 import { Sizes } from '../bar/Bar.tsx'
@@ -91,6 +91,7 @@ export function Sort() {
       <Act onClick={() => take('today')}>На сьогодні</Act><Act main onClick={() => take('later')}>Хай плаває</Act><Act onClick={() => { app.letGo(card.id); next() }}>Відпустити</Act></>}>
       <div ref={box} key={card.id}>
         <Line label="Думка" value={card.title} onSave={v => v && app.edit(card.id, { title: v })} />
+        {!card.directionId && looksHome(view.world, card.title) && <button type="button" className="chip hintchip" onClick={() => app.edit(card.id, { directionId: HOUSE })}>Схоже на побут. Покласти в «Дім»</button>}
         <WherePicker value={card.directionId} onPick={d => app.edit(card.id, { directionId: d })} />
         <fieldset className="choice"><legend>Скільки забере, на твоє око</legend><Sizes value={min === undefined ? card.estimateMin : min} onPick={m => { setMin(m); app.edit(card.id, { estimateMin: m }) }} />
           {card.estimateMin !== null && <p className="hint">Майстер покладе {dur(forecastOf(view, card).min)}.</p>}</fieldset>

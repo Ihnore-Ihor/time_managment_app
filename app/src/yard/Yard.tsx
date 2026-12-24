@@ -18,12 +18,15 @@ export const CAUSES: { id: 'big' | 'unclear' | 'waiting' | 'unwanted' | 'needles
 
 const beat = (b: Beat) => { if (b === 'sail') sound.sail(); else if (b === 'splash') sound.drop(); else if (b === 'knock' || b === 'section') sound.plank() }
 
+/** Ширина води й аркуша на комп'ютері. */
+export const sides = (w: number) => ({ sx: Math.min(350, Math.max(268, Math.round(w * 0.235))), dw: Math.min(580, Math.max(430, Math.round(w * 0.385))) })
+
 /** Верф: сцена на весь екран позаду аркуша й води. Те саме вікно показує вечір, спуск, розбір і Гавань. */
-export function Yard() {
+export function Yard({ inert }: { inert: boolean }) {
   const s = useApp(), { view, ui, world } = s, { theme } = useTheme(), over = ui.over
   const boat = ui.boat === 'harbour' ? 'harbour' : currentBoat(world, view, ui.boat), goal = boat && boat !== 'harbour' ? world.goals[boat] ?? null : null
   const desk = ui.mode === 'desk', open = ui.place === 'yard' || desk, full = over && ['evening', 'launch', 'stuck', 'welcome', 'start'].includes(over.k) ? over.k : null
-  const sx = Math.min(350, Math.max(268, Math.round(ui.w * 0.235))), dw = Math.min(580, Math.max(430, Math.round(ui.w * 0.385)))
+  const { sx, dw } = sides(ui.w)
   const st = useMemo(() => dayState(view), [view])
   const stuck = over?.k === 'stuck' ? world.cards[over.id] : null
   const shownGoal = full === 'launch' && over?.k === 'launch' ? over.id : goal?.kind === 'goal' ? goal.id : null
@@ -57,7 +60,7 @@ export function Yard() {
   useEffect(() => { const t = setTimeout(() => void preloadVolume().catch(() => {}), 2500); return () => clearTimeout(t) }, [])
 
   return (
-    <section className="yard" aria-label="Верф: цілі">
+    <section className="yard" aria-label="Верф: цілі" inert={inert}>
       <Sea className="scene" data={data} station={station} selected={full ? null : ui.sec} time={theme} calm={calm()} labels={labels} inset={inset} onSelect={onSelect} onBeat={beat} />
       {!full && <YardUi goal={goal} harbour={boat === 'harbour'} open={open} />}
     </section>

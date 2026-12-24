@@ -1,7 +1,7 @@
 /** Перше знайомство. Три короткі запитання, кожне можна проминути. */
 import { useState } from 'react'
 import { SIGN } from '@promysel/fish3d'
-import { app, useApp } from '../data/app.ts'
+import { app, homeGoal, useApp } from '../data/app.ts'
 import { Act } from '../ui/bits.tsx'
 import { ImportButton } from './Settings.tsx'
 
@@ -10,13 +10,13 @@ const OUT: [number, string][] = [[0, 'Ні'], [240, 'Пів дня'], [480, 'П�
 const REST: [string, string, number[]][] = [['both', 'Субота й неділя', [5, 6]], ['sun', 'Лише неділя', [6]], ['none', 'Щотижня інакше', []]]
 
 export const Sign = () => <svg className="sign" viewBox="0 0 96 48" aria-hidden="true"><path fill="currentColor" fillRule="evenodd" d={signPath()} /></svg>
-const signPath = (): string => Object.values(SIGN as Record<string, unknown>).flat().filter((x): x is string => typeof x === 'string').join('')
+const signPath = (): string => [SIGN.skull, SIGN.eye, SIGN.jaw, SIGN.spine, ...SIGN.ribs, SIGN.tail].join('')
 
 export function Start() {
   const { demo } = useApp(), [step, setStep] = useState(0), [free, setFree] = useState(360), [out, setOut] = useState(0), [rest, setRest] = useState('both'), [text, setText] = useState('')
   const finish = (withText: boolean) => {
     const off = REST.find(r => r[0] === rest)![2], days = (v: number) => Array.from({ length: 7 }, (_, i) => (off.includes(i) ? 0 : v))
-    app.act([{ table: 'me', id: 'me', set: { free: days(free), outside: days(out) } }])
+    app.act([{ table: 'me', id: 'me', set: { free: days(free), outside: days(out) } }, ...homeGoal(app.view)])
     app.over(null)
     if (withText && text.trim()) { const n = app.capture(text).length; if (n) app.over({ k: 'sort' }) }
   }
