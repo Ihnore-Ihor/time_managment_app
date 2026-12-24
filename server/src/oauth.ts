@@ -28,7 +28,7 @@ const refuse = (error: string, description: string, status = 400) => json({ erro
 export function resourceMetadata(origin: string): Response {
   return json({
     resource: mcpUrl(origin), authorization_servers: [origin], scopes_supported: [SCOPE],
-    bearer_methods_supported: ["header"], resource_name: "Плавник",
+    bearer_methods_supported: ["header"], resource_name: "Плавник · Driftwood",
   });
 }
 
@@ -101,10 +101,11 @@ export async function authorize(request: Request, form: URLSearchParams | null, 
   if (!forUs(ask("resource"), url.origin)) return back({ error: "invalid_target" });
 
   const host = new URL(redirect).host;
-  const show = (trouble?: Trouble) => consentPage({ language, url, client, host, ...(trouble && { trouble }) });
+  const typed = form?.get("code")?.slice(0, 20) ?? "";
+  const show = (trouble?: Trouble) => consentPage({ language, url, client, host, typed, ...(trouble && { trouble }) });
   if (!form) return show();
   if (form.get("answer") === "no") return back({ error: "access_denied" });
-  const code = normalizeCode(form.get("code") ?? "", LINK_LENGTH);
+  const code = normalizeCode(typed, LINK_LENGTH);
   if (!code) return show("shape");
 
   const codeHash = await hashCode("agent", code);

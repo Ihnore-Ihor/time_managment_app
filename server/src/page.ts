@@ -10,8 +10,7 @@ const WORDS = {
     lead: "Claude просить доступ до твого плану. Дозволяй, лише якщо це ти зараз підключаєш Claude.",
     can: "Claude зможе",
     canList: ["бачити твої справи, цілі й план", "додавати справи й цілі та змінювати їх", "переносити справи між днями й позначати зробленими"],
-    cannot: "Claude не зможе",
-    cannotList: ["нічого видалити", "запланувати понад межу дня", "побачити дані інших людей"],
+    cannot: "Claude не зможе нічого видалити, запланувати понад межу дня чи побачити дані інших людей.",
     privacy: "Те, що Claude тут прочитає, потрапить у розмову з ним. Забрати доступ можна будь-коли в налаштуваннях програми.",
     goes: (host: string) => `Доступ отримає ${host}.`,
     local: (host: string) => `Доступ отримає програма на цьому комп'ютері (${host}), наприклад Claude Code. Якщо ти зараз нічого такого не підключаєш, натисни «Не дозволяти».`,
@@ -33,17 +32,16 @@ const WORDS = {
     unknown: "Не вийшло. Спробуй ще раз.",
   },
   en: {
-    app: "Plavnyk",
+    app: "Driftwood",
     title: "Connect Claude",
     lead: "Claude is asking for access to your plan. Allow it only if you are connecting Claude right now.",
     can: "Claude will be able to",
     canList: ["see your tasks, goals and plan", "add tasks and goals, and change them", "move tasks between days and mark them done"],
-    cannot: "Claude will not be able to",
-    cannotList: ["delete anything", "plan past the limit of a day", "see other people's data"],
+    cannot: "Claude will not be able to delete anything, plan past the limit of a day or see other people's data.",
     privacy: "What Claude reads here becomes part of your conversation with it. You can take access back at any time in the app's settings.",
     goes: (host: string) => `Access goes to ${host}.`,
     local: (host: string) => `Access goes to a program on this computer (${host}), such as Claude Code. If you are not connecting one right now, choose “Don't allow”.`,
-    code: "Code from Plavnyk",
+    code: "Code from Driftwood",
     where: "In the app, open Settings, find Claude and choose “Show code”.",
     yes: "Allow",
     no: "Don't allow",
@@ -75,18 +73,18 @@ const STYLE = `
 :root{color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:20px 16px;background:#0c1a20;color:#e4dcc6;font:17px/1.4 "Fira Sans Condensed","Avenir Next Condensed","Segoe UI",system-ui,sans-serif}
-main{width:100%;max-width:440px;background:#173440;border:1px solid #2c5662;padding:24px 22px}
+main{width:100%;max-width:440px;background:#173440;border:1px solid #2c5662;padding:12px 22px 20px}
 header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;color:#a9bdb4}
-h1{font:700 30px/1.08 Podkova,"Rockwell","Roboto Slab",Georgia,serif;margin:14px 0 10px}
-h2{font-size:17px;font-weight:600;margin:18px 0 4px}
+h1{font:700 30px/1.08 Podkova,"Rockwell","Roboto Slab",Georgia,serif;margin:6px 0 10px}
+h2{font-size:17px;font-weight:600;margin:14px 0 4px}
 p{margin:0 0 10px}ul{margin:0;padding:0 0 0 20px}li{margin:2px 0}
-.soft{color:#a9bdb4}.goes{border-left:3px solid #c9a765;padding-left:10px;margin:18px 0 0}
-form{margin-top:20px;background:#ddd6c1;color:#17272d;padding:16px}
+.soft{color:#a9bdb4}.not{margin-top:10px}.goes{border-left:3px solid #c9a765;padding-left:10px;margin:14px 0 0}
+form{margin-top:16px;background:#ddd6c1;color:#17272d;padding:16px}
 label{display:block;font-weight:600}
 form p{color:#4d5a55;margin:2px 0 10px}form .bad{color:#9a3420;font-weight:600}
 input{width:100%;height:52px;border:1px solid #4d5a55;background:#fbf6e6;color:#17272d;font:600 24px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.12em;text-align:center;text-transform:uppercase;padding:0 8px;border-radius:0}
 .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
-button{flex:1 1 150px;min-height:48px;font:600 17px/1.1 inherit;font-family:inherit;border:1px solid #17272d;background:none;color:#17272d;cursor:pointer;border-radius:0}
+button{flex:1 1 150px;min-height:48px;font-family:inherit;font-size:17px;font-weight:600;line-height:1.1;border:1px solid #17272d;background:none;color:#17272d;cursor:pointer;border-radius:0}
 button.yes{background:#f0b45c;color:#2a1a08;border-color:#2a1a08}
 a{color:#f0b45c;display:inline-block;padding:10px 0}
 :focus-visible{outline:3px solid #f0b45c;outline-offset:2px}form :focus-visible{outline-color:#17272d}
@@ -113,23 +111,22 @@ export function brokenPage(language: Language): Response {
   return html(language, words.broken, `<header>${words.app}</header><h1>${words.broken}</h1><p>${words.brokenText}</p>`, 400);
 }
 
-export function consentPage(input: { language: Language; url: URL; client: "claude" | "local"; host: string; trouble?: Trouble }): Response {
+export function consentPage(input: { language: Language; url: URL; client: "claude" | "local"; host: string; typed?: string; trouble?: Trouble }): Response {
   const words = WORDS[input.language];
   const other = new URL(input.url);
   other.searchParams.set("lang", input.language === "uk" ? "en" : "uk");
-  const items = (list: string[]) => `<ul>${list.map((item) => `<li>${item}</li>`).join("")}</ul>`;
   const host = `<b>${escape(input.host)}</b>`;
   const trouble = input.trouble && `<p class="bad" role="alert" id="bad">${words.trouble[input.trouble] ?? words.unknown}</p>`;
   return html(input.language, words.title, `
 <header><span>${words.app}</span><a href="${escape(other.pathname + other.search)}" hreflang="${input.language === "uk" ? "en" : "uk"}">${words.other}</a></header>
 <h1>${words.title}</h1>
 <p>${words.lead}</p>
-<h2>${words.can}</h2>${items(words.canList)}
-<h2>${words.cannot}</h2>${items(words.cannotList)}
+<h2>${words.can}</h2><ul>${words.canList.map((item) => `<li>${item}</li>`).join("")}</ul>
+<p class="not">${words.cannot}</p>
 <p class="goes">${input.client === "local" ? words.local(host) : words.goes(host)}</p>
 <form method="post">
 <label for="code">${words.code}</label><p id="where">${words.where}</p>${trouble ?? ""}
-<input id="code" name="code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="20" aria-describedby="where${trouble ? " bad" : ""}" autofocus>
+<input id="code" name="code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="20" value="${escape(input.typed ?? "")}" aria-describedby="where${trouble ? " bad" : ""}"${trouble ? " autofocus" : ""}>
 <div class="acts"><button class="yes" name="answer" value="yes">${words.yes}</button><button name="answer" value="no">${words.no}</button></div>
 </form>
 <p class="soft" style="margin-top:16px">${words.privacy}</p>`, input.trouble ? 400 : 200);

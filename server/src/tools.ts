@@ -291,7 +291,7 @@ export const TOOLS: readonly Tool[] = [
           const live = running(view.world);
           const time = minuteOfDay(view.now);
           return tidy({
-            today: view.day, weekday: WEEKDAYS[weekday(view.day)], time: `${String(Math.floor(time / 60)).padStart(2, "0")}:${String(time % 60).padStart(2, "0")}`, zone: view.now.zone,
+            today: view.day, weekday: WEEKDAYS[weekday(view.day)], time: `${String(Math.floor(time / 60)).padStart(2, "0")}:${String(time % 60).padStart(2, "0")}`, zone: view.now.zone.replace("Europe/Kiev", "Europe/Kyiv"), // Chrome досі каже давню назву
             days: Array.from({ length: days as number }, (_, n) => day(addDays(from, n))),
             running: live && { id: live.cardId, title: view.world.cards[live.cardId]?.title, min: Math.max(0, Math.round((view.now.at - live.start) / 60_000)) },
             deadlines_that_do_not_fit: deadlines(view).filter((risk) => risk.state === "short")

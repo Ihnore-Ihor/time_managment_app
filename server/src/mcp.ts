@@ -5,7 +5,7 @@
  * Тому тут живуть обидва покоління протоколу: нове (2026-07-28), де запит сам
  * каже свою версію, і давніші, що починають з `initialize`.
  */
-import type { Language } from "../../packages/sync/src/protocol.ts";
+import type { ErrorCode, Language } from "../../packages/sync/src/protocol.ts";
 import type { Result } from "./errors.ts";
 import { TOOLS } from "./tools.ts";
 
@@ -15,13 +15,21 @@ const VERSION_KEY = "io.modelcontextprotocol/protocolVersion";
 
 export const MCP_BODY_BYTES = 128 * 1024;
 
-const SERVER = { name: "plavnyk", title: "Плавник", version: "1.0.0" };
+const SERVER = { name: "plavnyk", title: "Плавник · Driftwood", version: "1.0.0" };
 
-const INSTRUCTIONS = `Plavnyk (Плавник) is this person's own time manager, styled as a small harbour. Tasks without a day float in the Water (Вода). A day is a Sheet (Аркуш) with a time limit. Goals are boats in the Yard (Верф), built from sections (відсіки).
+const INSTRUCTIONS = `Плавник (Driftwood in English) is this person's own time manager, styled as a small harbour. Tasks without a day float in the Water (Вода). A day is a Sheet (Аркуш) with a time limit. Goals are boats in the Shipyard (Верф), built from sections (відсіки).
 - estimate_min is what the person thinks; forecast_min is what the app expects from their history, and that is what takes room in a day.
 - The day's limit protects the person from overworking. A task that does not fit is refused, with options. Only the person can go over the limit, in the app.
 - Nothing can be deleted from here. To drop a task or close a goal, the person uses the app.
 - Changes reach the person's devices within about a minute while the app is open.`;
+
+const WHY: Partial<Record<ErrorCode, string>> = {
+  blocked: "The owner of this server has paused syncing for this person.",
+  "rate-limited": "Too many requests in a row. Wait a few seconds.",
+  "daily-limit": "This person has reached the daily limit of changes on the free server. It resets at midnight UTC.",
+  "storage-full": "The server is out of space for this person.",
+  unauthorized: "The person has disconnected Claude in the app's settings.",
+};
 
 type Id = string | number;
 interface Call { id?: Id; method: string; params: Record<string, unknown> }
@@ -77,7 +85,7 @@ export async function answerMcp(request: Request, body: string, caller: Caller):
     if (!TOOLS.some((tool) => tool.name === name)) return fail(200, id, -32602, `Unknown tool: ${String(name).slice(0, 100)}`);
     if (typeof args !== "object" || args === null || Array.isArray(args)) return fail(200, id, -32602, "Tool arguments must be an object");
     const answer = await caller.act(name as string, JSON.stringify(args));
-    const { text, failed } = answer.error ? { text: answer.error.message, failed: true } : answer.ok;
+    const { text, failed } = answer.error ? { text: `${WHY[answer.error.code] ?? "Something broke on the server. Try once more."} Nothing was changed.`, failed: true } : answer.ok;
     return reply({ content: [{ type: "text", text }], isError: failed });
   }
   return fail(modern ? 404 : 200, id, -32601, `Method not found: ${method.slice(0, 100)}`);

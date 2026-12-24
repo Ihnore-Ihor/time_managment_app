@@ -1,6 +1,7 @@
 /** Сервер із тими самими правилами безпеки, що й після публікації: власник, другий пристрій, друг, загублений телефон. */
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { createHash, randomBytes } from 'node:crypto'
 import { cpSync, existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -69,6 +70,41 @@ test('власник, другий пристрій, друг і загубле�
     await data(f, a => a.capture('Таємниця друга')); await f.waitForTimeout(1500)
     assert.equal(await cardOf(f, 'Записано на Mac'), null)
     assert.equal(await cardOf(p, 'Таємниця друга'), null)
+  })
+
+  await t.test('Claude: код із налаштувань, дозвіл на сторінці, справа на аркуші, відключення', async () => {
+    // Те, що робить сам Claude: реєструється, просить дозвіл і міняє його на ключ.
+    const back = 'https://claude.ai/api/mcp/auth_callback', secret = randomBytes(32).toString('base64url')
+    const { client_id } = await fetch(`${url}api/oauth/register`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ redirect_uris: [back] }) }).then(r => r.json())
+    const door = new URL(`${url}api/oauth/authorize`)
+    for (const [k, v] of Object.entries({ response_type: 'code', client_id, redirect_uri: back, state: 's', code_challenge_method: 'S256', code_challenge: createHash('sha256').update(secret).digest('base64url') })) door.searchParams.set(k, v)
+
+    const part = p.locator('.part', { has: p.getByRole('heading', { name: 'Claude' }) })
+    await press(p, 'Показати код')
+    const code = await part.locator('.code-box b').innerText()
+    const site = await mac.ctx.newPage(); site.mode = 'desk'
+    await site.goto(door.href)
+    await site.getByLabel('Код із «Плавника»').fill(code.toLowerCase())
+    const [sent] = await Promise.all([site.waitForResponse(r => r.request().method() === 'POST'), press(site, 'Дозволити')])
+    const home = new URL(sent.headers().location)
+    assert.equal(home.origin + home.pathname, back)
+    const { access_token } = await fetch(`${url}api/oauth/token`, { method: 'POST', body: new URLSearchParams({ grant_type: 'authorization_code', client_id, redirect_uri: back, code_verifier: secret, code: home.searchParams.get('code') }) }).then(r => r.json())
+    await site.close()
+    const claude = (name, args) => fetch(`${url}mcp`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${access_token}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) })
+    const said = async (name, args) => JSON.parse((await (await claude(name, args)).json()).result.content[0].text)
+
+    // Програма помічає дозвіл сама, код зникає.
+    await p.getByText(/^Claude, підключено/).waitFor({ timeout: 10_000 })
+    assert.equal(await part.locator('.code-box').count(), 0)
+    const plan = await said('get_plan', {})
+    assert.equal(plan.zone, 'Europe/Kyiv')
+    await said('add_tasks', { tasks: [{ title: 'Домовлено з Claude', estimate_min: 15 }] })
+    await until(p, 'Домовлено з Claude')
+    assert.equal(await cardOf(f, 'Домовлено з Claude'), null)
+
+    await press(p, 'Відключити'); await press(p, 'Так, відключити')
+    await p.getByText(/^Claude, підключено/).waitFor({ state: 'detached' })
+    assert.equal((await claude('get_plan', {})).status, 401)
   })
 
   await t.test('загублений телефон: відключити й стерти', async () => {

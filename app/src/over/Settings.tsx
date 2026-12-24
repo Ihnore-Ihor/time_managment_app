@@ -1,17 +1,16 @@
 /** Налаштування: вигляд, час, Майстер, пристрої, копія. */
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { addDays, daysBetween, setCare, setHours, setStrict, weekday, workedOn, LIMITS, STRICT, type Me, type Strict, type View } from '@app/rules'
-import { AccountError, BackupError, NetworkError, RecoveryWordsError, ServerError, exportBackup, formatCode, importBackup, type DeviceInfo, type InviteInfo, type PersonInfo } from '@app/sync'
+import { BackupError, exportBackup, formatCode, importBackup, type DeviceInfo, type InviteInfo, type PersonInfo } from '@app/sync'
 import { worldToText } from '@app/sync/world'
 import { app, local, useApp } from '../data/app.ts'
 import { count, dur, shortDay } from '../text.ts'
-import { Act, Choice, Dialog } from '../ui/bits.tsx'
+import { Act, Choice, Dialog, Part } from '../ui/bits.tsx'
 import { LANGS } from '../ui/lang.ts'
-import { serverSays } from '../ui/server.ts'
+import { serverSays, words } from '../ui/server.ts'
 import { setMotion, setSound, setTheme, useTheme } from '../ui/theme.ts'
 import { lang, t } from '@app/lang'
-
-const Part = ({ title, children }: { title: string; children: ReactNode }) => <section className="part"><h3>{title}</h3>{children}</section>
+import { Claude } from './Claude.tsx'
 
 /** Вибір мови підписано обома: хто перемкнув випадково, той знайде дорогу назад. */
 export const LangChoice = () => <Choice label="Мова / Language" hideLabel value={lang()} options={LANGS} onPick={l => app.speakIn(l)} />
@@ -100,13 +99,6 @@ function Limits({ view }: { view: View }) {
 
 /* ---------- пристрої ---------- */
 
-function words(e: unknown): string {
-  if (e instanceof ServerError) return serverSays(e.code, e.message)
-  if (e instanceof NetworkError) return t('Немає звʼязку із сервером. Спробуй ще раз, коли буде мережа.', `Can't reach the server. Try again when you're online.`)
-  if (e instanceof RecoveryWordsError) return t('Якесь слово не так. Має бути дванадцять слів зі списку, у тому самому порядку.', 'One of the words is off. It should be twelve words from the list, in the same order.')
-  if (e instanceof AccountError) return e.code === 'bad-code-shape' ? t('Код записано не повністю.', 'The code is incomplete.') : e.code === 'other-person' ? t('На цьому пристрої лежать дані іншої людини. Спершу збережи копію й вийди зі стиранням.', `This device holds someone else's data. Save a backup first, then sign out and erase.`) : t('Спершу вийди на цьому пристрої.', 'Sign out on this device first.')
-  return t('Не вийшло. Спробуй ще раз.', `That didn't work. Try again.`)
-}
 const device = () => { const u = navigator.userAgent; return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) || (/Mac/.test(u) && navigator.maxTouchPoints > 1) ? 'iPad' : /Mac/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : /Android/.test(u) ? 'Android' : t('Компʼютер', 'Computer') }
 
 function Devices() {
@@ -150,7 +142,7 @@ function Sync({ account, engine }: NonNullable<NonNullable<typeof app.db.live>['
   )
 
   const line = { local: '', idle: status.unsent ? t(`Ще ${count(status.unsent, ['запис', 'записи', 'записів'], ['entry', 'entries'])} у дорозі`, `${count(status.unsent, ['запис', 'записи', 'записів'], ['entry', 'entries'])} still on the way`) : t('Усе на місці', `Everything's in place`), syncing: t('Звіряю', 'Syncing'), offline: t('Без мережі. Збережено тут, надішлю, коли буде мережа', `Offline. Saved here, will send once you're back online`), waiting: (status.code && status.message && serverSays(status.code, status.message)) ?? t('Сервер просить зачекати', 'The server asks to wait'), 'signed-out': '', blocked: t('Доступ призупинено власником', 'Access paused by the owner'), outdated: t('Онови програму: закрий її й відкрий знову', 'Update the app: close it and open it again') }[status.phase]
-  return (
+  return <>
     <Part title={t('Пристрої', 'Devices')}>
       <p>{info.name}, {info.deviceName}. {line}.</p>
       {code && <div className="code-box"><p>{code.text}</p><b>{formatCode(code.code)}</b></div>}
@@ -170,7 +162,8 @@ function Sync({ account, engine }: NonNullable<NonNullable<typeof app.db.live>['
       {sure === 'out' && <div className="ask"><p>{t('Вийти на цьому пристрої?', 'Sign out on this device?')}</p><div className="acts"><Act onClick={() => run(() => account.signOut({ wipe: false }))} note={t('дані лишаться тут', 'the data stays here')}>{t('Вийти', 'Sign out')}</Act><Act onClick={() => run(async () => { await account.signOut({ wipe: true }); location.reload() })} note={t('на сервері й інших пристроях лишиться', 'it stays on the server and other devices')}>{t('Вийти й стерти тут', 'Sign out and erase here')}</Act><Act onClick={() => setSure('del')}>{t('Стерти весь запис', 'Erase the whole account')}</Act></div></div>}
       {sure === 'del' && <div className="ask"><p>{t('На сервері зітреться все, повернути не можна. На цьому пристрої дані лишаться.', 'Everything on the server will be erased for good. The data on this device stays.')}</p><div className="acts"><Act onClick={() => run(() => account.deleteAccount())}>{t('Так, стерти на сервері', 'Yes, erase on the server')}</Act><Act onClick={() => setSure('')}>{t('Не треба', 'Never mind')}</Act></div></div>}
     </Part>
-  )
+    <Claude account={account} />
+  </>
 }
 
 /* ---------- копія ---------- */

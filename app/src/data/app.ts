@@ -121,10 +121,17 @@ export class App {
     this.real.live?.sync?.engine.start()
     void navigator.storage?.persist?.().catch(() => {})
     addEventListener('resize', this.measure)
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.tick() })
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { this.tellZone(); this.tick() } })
     addEventListener('focus', () => this.tick())
     addEventListener('pageshow', () => this.tick())
+    this.tellZone()
     this.tick()
+  }
+
+  /** У Claude немає годинника людини, тож її пояс лежить серед даних. Діє той пристрій, який відкрили останнім. */
+  private tellZone(): void {
+    const real = this.real!
+    if (real.live?.sync?.account.info() && real.world().me.zone !== zone()) real.apply([{ table: 'me', id: 'me', set: { zone: zone() } }])
   }
 
   private use(db: Db): void {

@@ -152,7 +152,7 @@ describe("підключення", () => {
   test("код: хибний, чужого виду, старий, уже використаний", async () => {
     const said = async (url: URL, code: string, ip = "10.9.0.1") => (await allow(server, url, code, ip)).page;
     const other = await friend();
-    expect(await said(askUrl(verifier()), "ABC")).toContain("8 characters");
+    expect(await said(askUrl(verifier()), `ABC"><script>`)).toMatch(/8 characters[^]*value="ABC&#34;&#62;&#60;script&#62;"/);
     expect(await said(askUrl(verifier()), "ABCD-2345")).toContain("no such code");
     // Код для нового пристрою не відчиняє двері Claude, і навпаки.
     expect(await said(askUrl(verifier()), (await other.account.createLinkCode()).code)).toContain("no such code");
@@ -324,7 +324,7 @@ describe("чужі дані й відкликання", () => {
     const claude = await connectClaude(server, mac.code);
     const { person } = mac.account.info()!;
     await boss.account.setBlocked(person, true);
-    expect(await claude.call("add_tasks", { tasks: [{ title: "x" }] })).toContain("призупинив");
+    expect(await claude.call("add_tasks", { tasks: [{ title: "x" }] })).toContain("has paused syncing");
     expect((await allow(server, askUrl(verifier()), "ABCD-2345", "10.9.0.5")).back).toBeNull();
     await boss.account.setBlocked(person, false);
     expect((await claude.call("list_tasks")).total).toBe(0);

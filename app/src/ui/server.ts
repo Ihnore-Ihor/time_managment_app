@@ -1,6 +1,6 @@
 /** Відповіді сервера мовою програми. Сервер пояснює українською, а код помилки однаковий для всіх мов. */
 import { t } from '@app/lang'
-import type { ErrorCode } from '@app/sync'
+import { AccountError, NetworkError, RecoveryWordsError, ServerError, type ErrorCode } from '@app/sync'
 
 const EN: Record<ErrorCode, string> = {
   'bad-request': `The request didn't make sense. Try updating the app.`,
@@ -27,3 +27,12 @@ const EN: Record<ErrorCode, string> = {
   server: 'Something broke on the server. The data on this device is safe.',
 }
 export const serverSays = (code: ErrorCode, message: string): string => t(message, EN[code] ?? message)
+
+/** Чому не вийшло, словами для людини. */
+export function words(e: unknown): string {
+  if (e instanceof ServerError) return serverSays(e.code, e.message)
+  if (e instanceof NetworkError) return t('Немає звʼязку із сервером. Спробуй ще раз, коли буде мережа.', `Can't reach the server. Try again when you're online.`)
+  if (e instanceof RecoveryWordsError) return t('Якесь слово не так. Має бути дванадцять слів зі списку, у тому самому порядку.', 'One of the words is off. It should be twelve words from the list, in the same order.')
+  if (e instanceof AccountError) return e.code === 'bad-code-shape' ? t('Код записано не повністю.', 'The code is incomplete.') : e.code === 'other-person' ? t('На цьому пристрої лежать дані іншої людини. Спершу збережи копію й вийди зі стиранням.', `This device holds someone else's data. Save a backup first, then sign out and erase.`) : t('Спершу вийди на цьому пристрої.', 'Sign out on this device first.')
+  return t('Не вийшло. Спробуй ще раз.', `That didn't work. Try again.`)
+}

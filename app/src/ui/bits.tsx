@@ -8,6 +8,9 @@ export function Act({ children, note, main, onClick, disabled, autoFocus, type =
   return <button type={type} className={main ? 'act main' : 'act'} onClick={onClick} disabled={disabled} autoFocus={autoFocus}><span>{children}</span>{note && <small>{note}</small>}</button>
 }
 
+/** Розділ налаштувань. */
+export const Part = ({ title, children }: { title: string; children: ReactNode }) => <section className="part"><h3>{title}</h3>{children}</section>
+
 /** Складаний метр: знак Майстра. */
 export const RuleMark = () => (
   <svg viewBox="0 0 40 28" width="34" height="24" aria-hidden="true">
