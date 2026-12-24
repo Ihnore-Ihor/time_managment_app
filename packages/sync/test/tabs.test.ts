@@ -32,11 +32,15 @@ describe("кілька вкладок із повільним сховищем",
   test.each(Array.from({ length: 12 }, (_, n) => n + 1))("сценарій %i", async (seed) => {
     const rnd = random(seed);
     const name = `tabs-fuzz-${seed}`;
-    const make = () => Store.open<Schema>({ storage: slow(new IndexedDbStorage(name), rnd), collections: {}, channel: name });
+    // Кожен крок має свою мілісекунду. Зі справжнім годинником два кроки інколи потрапляли в одну,
+    // і тоді чесно перемагала вкладка з більшим номером, а не остання.
+    let now = Date.UTC(2027, 0, 1);
+    const make = () => Store.open<Schema>({ storage: slow(new IndexedDbStorage(name), rnd), collections: {}, channel: name, wall: () => now });
     const tabs = [await make(), await make()];
     const joining = make();
     const ids = ["a", "b", "c"];
     for (let step = 0; step < 60; step++) {
+      now++;
       const tab = tabs[Math.floor(rnd() * tabs.length)]!;
       const id = ids[Math.floor(rnd() * ids.length)]!;
       const exists = tab.get("cards", id) !== undefined;

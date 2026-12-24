@@ -401,10 +401,10 @@ input[type=checkbox]:checked { background: linear-gradient(currentColor, current
   .eve, .launch, .start { padding-top: 44px; background: linear-gradient(transparent, rgb(6 14 18 / .9) 44px); align-content: safe end; }
   .two { grid-template-columns: 1fr 1fr; } .two button, [data-mode=desk] .two button { min-height: 96px; }
 }
-@media (max-height: 480px) and (min-width: 640px) { .low { padding: 0 10px; } [data-mode=desk] .head h1 { font-size: 21px; } .boat-head p { display: none; } }
+@media (max-height: 480px) and (min-width: 640px) { .low { padding: 0 10px; } [data-mode=desk] .head h1 { font-size: 21px; } .boat-head p { display: none; } [data-mode=desk] .boat-head { left: 14px; top: 14px; max-width: calc(100% - 24px); } [data-mode=desk] .boat-head h2 { font-size: 26px; } }
 
 /* ---- спокійний рух: місця не їздять, лише змінюються ---- */
 [data-motion=calm] :is(.sheet, .water, .act) { transition-duration: 1ms !important; }
 [data-motion=calm] .slip { animation: none; }
 @media (prefers-reduced-motion: reduce) { :root:not([data-motion=full]) :is(.sheet, .water, .act) { transition-duration: 1ms !important; } }
-@media (max-width: 359px) { .head { padding-left: 12px; } .head h1 { font-size: 19px; } .low { padding: 0 10px; } .eve, .launch { padding-left: 12px; padding-right: 12px; } }
+@media (max-width: 359px) { .paper-foot { padding-left: 8px; padding-right: 8px; } .paper-foot button { padding-left: 8px; padding-right: 8px; } .head { padding-left: 12px; } .head h1 { font-size: 19px; } .low { padding: 0 10px; } .eve, .launch { padding-left: 12px; padding-right: 12px; } }

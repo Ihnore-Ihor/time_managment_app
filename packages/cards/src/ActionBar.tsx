@@ -52,6 +52,20 @@ export function ActionBar({ children, topic, label = "Дії", cardId, onClose, 
     return () => window.removeEventListener("keydown", k);
   }, [open, cardId, stage]);
 
+  // Дію вибрано з клавіатури, смужка сховалась: фокус іде на картку, а не губиться.
+  const about = useRef<string | null>(null);
+  if (open && cardId) about.current = cardId;
+  useEffect(() => {
+    if (open || !byKey.current || !about.current) return;
+    const id = about.current;
+    about.current = null;
+    const f = requestAnimationFrame(() => {
+      const at = document.activeElement;
+      if (!at || at === document.body || bar.current?.contains(at)) stage.focusCard(id);
+    });
+    return () => cancelAnimationFrame(f);
+  }, [open, stage]);
+
   // Висота смужки відома сторінці: картка, про яку мова, лишається видимою.
   useLayoutEffect(() => {
     const el = bar.current;
