@@ -29,7 +29,7 @@ test('осінь: година, що повторюється, лишаєтьс�
   const k = new Kit('2026-10-24', 23 * 60)
   const id = k.card('Дописати розділ', { estimateMin: 240 })
   k.now.at = at('2026-10-25T02:30:00+03:00')
-  k.do((start(k.v, id, k.id) as { changes: [] }).changes)
+  k.run(id)
   k.now.at = at('2026-10-25T03:30:00+02:00') // за годинником минула година, насправді дві
   assert.equal(timer(k.v)!.min, 120)
   assert.equal(k.v.day, '2026-10-24')
@@ -39,7 +39,7 @@ test('весна: година, якої не було, не додається 
   const k = new Kit('2026-03-28', 23 * 60)
   const id = k.card('Довга ніч', { estimateMin: 240 })
   k.now.at = at('2026-03-29T02:30:00+02:00')
-  k.do((start(k.v, id, k.id) as { changes: [] }).changes)
+  k.run(id)
   k.now.at = at('2026-03-29T04:30:00+03:00')
   assert.equal(timer(k.v)!.min, 60)
 })
@@ -56,7 +56,7 @@ test('місцевий час перетворюється на мить і на
 test('справа, почата до півночі й закрита після, належить дню початку', () => {
   const k = new Kit('2026-05-04', 23 * 60 + 30)
   const id = k.card('Відправити звіт', { estimateMin: 60 })
-  k.do((start(k.v, id, k.id) as { changes: [] }).changes).wait(70)
+  k.run(id).wait(70)
   k.do(finish(k.v, id)!.changes)
   assert.equal(k.c(id).doneDay, '2026-05-04')
   assert.equal(workedOn(k.v, '2026-05-04'), 70)
@@ -83,7 +83,7 @@ test('переліт на схід: пропущений день не лама�
 test('відрізок, записаний у старому поясі, не переїжджає в інший день', () => {
   const k = new Kit('2026-06-10', 22 * 60)
   const id = k.card('Лист', { estimateMin: 30 })
-  k.do((start(k.v, id, k.id) as { changes: [] }).changes).wait(30).do(stop(k.v))
+  k.run(id).wait(30).do(stop(k.v))
   k.now.zone = 'America/Los_Angeles'
   assert.equal(workedOn(k.v, '2026-06-10'), 30)
 })
@@ -95,7 +95,7 @@ test('невідомий пояс не ламає програму', () => {
 test('годинник, переведений назад, не дає від’ємного часу', () => {
   const k = new Kit()
   const id = k.card('Щось', { estimateMin: 30 })
-  k.do((start(k.v, id, k.id) as { changes: [] }).changes).wait(-90)
+  k.run(id).wait(-90)
   assert.equal(timer(k.v)!.min, 0)
   assert.equal(finish(k.v, id)!.actualMin, null)
 })
@@ -103,7 +103,7 @@ test('годинник, переведений назад, не дає від’
 test('забутий на ніч таймер не з’їдає день, а просить відповісти', () => {
   const k = new Kit('2026-05-04', 18 * 60)
   const id = k.card('Прибрати', { estimateMin: 30 })
-  k.do((start(k.v, id, k.id) as { changes: [] }).changes)
+  k.run(id)
   k.open('2026-05-05', 9 * 60)
   assert.equal(timer(k.v)!.signal, 'forgot')
   assert.equal(forgotten(k.v).length, 1)

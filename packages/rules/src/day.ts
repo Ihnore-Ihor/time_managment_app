@@ -3,7 +3,7 @@ import {
   capacityOf, dayState, kindOf, levelOf, loadOf, usualFree, type DayState, type Level,
 } from './capacity.ts'
 import { addDays, daysBetween, weekday, weekOf } from './time.ts'
-import { dayRec, energyOf, goalOf, isLive, weekRec } from './world.ts'
+import { dayRec, energyOf, goalOf, isLive, repeatRoot, weekRec } from './world.ts'
 import {
   dueMatters, forecastOf, leftOf, liveCards, returnsOf, running, spentOn, stageOf, workedOn, type View,
 } from './view.ts'
@@ -22,6 +22,8 @@ export type Option =
   | { kind: 'later'; day: Day }
   /** Позичити день у відпочинку й віддати його в один із цих днів. */
   | { kind: 'borrow'; payDays: Day[] }
+  /** «Щось горить»: відкрити саме цю справу понад стелю. Завтра половина межі. */
+  | { kind: 'fire' }
 
 export type Refusal = 'over' | 'shut' | 'rest' | 'gone'
 export type Outcome =
@@ -192,6 +194,24 @@ export function borrow(view: View, freeMin: Min | null, payDay: Day, day: Day = 
   ]
 }
 
+/** Чи можна сьогодні відкрити одну справу понад стелю. */
+export function canFire(view: View): boolean {
+  if (kindOf(view, view.day) !== 'work' || dayRec(view.world, view.day).fireId) return false
+  let used = 0
+  for (let i = 1; i < 7; i++) if (dayRec(view.world, addDays(view.day, -i)).fireId) used++
+  return used < view.limits.firesPer7
+}
+
+/**
+ * Скільки вільних хвилин є саме сьогодні. Зменшити можна будь-коли,
+ * збільшити лише до початку роботи: увечері межу не відсувають.
+ */
+export function setToday(view: View, freeMin: Min): Change[] {
+  const now = dayRec(view.world, view.day).free ?? usualFree(view, view.day)
+  if (freeMin > now && workedOn(view, view.day) > 0) return []
+  return [{ table: 'days', id: view.day, set: { free: Math.max(0, freeMin) } }]
+}
+
 export type Reason = 'due' | 'leftover' | 'started' | 'focus' | 'goal' | 'pull' | 'old' | 'any'
 
 /** Наскільки справа проситься на цей день і головна причина словами. */
@@ -232,7 +252,7 @@ export interface Pick { cardId: Id; portionMin: Min | null; costMin: Min; why: R
  * Готовий день на вибір. Людина прибирає зайве й каже «годиться».
  * У вихідний, у хворобу й після «досить» програма не пропонує нічого.
  */
-export function proposeDay(view: View, max = view.limits.proposeCards): Pick[] {
+export function proposeDay(view: View, max = view.limits.proposeCards, skip: readonly Id[] = []): Pick[] {
   const L = view.limits
   const cap = capacityOf(view)
   if (cap.kind !== 'work' || dayRec(view.world, view.day).closedAt !== null) return []
@@ -240,7 +260,7 @@ export function proposeDay(view: View, max = view.limits.proposeCards): Pick[] {
   const low = dayRec(view.world, view.day).low
   let room = cap.min * L.proposeFill - loadOf(view).loadMin
   const list = liveCards(view)
-    .filter(c => !onDay.has(c.id) && stageOf(view, c) !== 'stale')
+    .filter(c => !onDay.has(c.id) && !skip.includes(c.id) && stageOf(view, c) !== 'stale')
     .map(card => ({ card, ...scoreOf(view, card) }))
     .filter(x => x.score >= 90 || returnsOf(view, x.card) < L.returnsToAsk)
     .sort((a, b) => b.score - a.score || b.card.touchedAt - a.card.touchedAt || (a.card.id < b.card.id ? -1 : 1))
@@ -404,6 +424,17 @@ export function openDay(view: View): Change[] {
       if (!c || c.state === 'done') continue
       changes.push({ table: 'placements', id: p.id, set: { offAt: view.now.at, offWhy: spentOn(view, c.id, day) > 0 ? 'later' : whyNight(view, day) } })
     }
+  }
+  // Повторювану закрили без мережі на двох пристроях у різні дні: лишається пізніша.
+  const last = new Map<Id, Card>()
+  for (const id in view.world.cards) {
+    const c = view.world.cards[id]!
+    if (!c.repeat || c.state === 'done' || c.state === 'released') continue
+    const root = repeatRoot(id)
+    const old = last.get(root)
+    const [keep, drop] = !old || (c.due ?? '') > (old.due ?? '') ? [c, old] : [old, c]
+    last.set(root, keep)
+    if (drop) changes.push({ table: 'cards', id: drop.id, set: { state: 'released' } })
   }
   return changes
 }

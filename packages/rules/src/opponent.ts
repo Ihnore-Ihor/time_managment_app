@@ -7,7 +7,7 @@ import { stuckToAsk, welcome } from './week.ts'
 import { dayRec } from './world.ts'
 import { forecastOf, leftOf, liveCards, running, type View } from './view.ts'
 import type { Finished } from './timer.ts'
-import type { Change, Day, Id, Min, MoveKind, NewId } from './types.ts'
+import type { Change, Day, Id, Min, MoveKind } from './types.ts'
 
 /**
  * Опонент полює на оптимізм, а не на людину. Мовчання є ходом і зазвичай перемагає.
@@ -120,9 +120,9 @@ function bareDirection(view: View): { id: Id; title: string; n: number } | null 
 }
 
 /** Запам'ятати сказане. Репліки-відповіді записувати не треба. */
-export function said(view: View, move: Move, newId: NewId): Change[] {
+export function said(view: View, move: Move): Change[] {
   if (move.reply) return []
-  const id = newId()
+  const id = `${view.day}:${move.kind}:${move.subject ?? ''}`
   return [{ table: 'says', id, set: { id, day: view.day, at: view.now.at, move: move.kind, subject: move.subject, answer: null } }]
 }
 

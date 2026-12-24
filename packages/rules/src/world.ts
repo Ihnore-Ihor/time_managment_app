@@ -5,7 +5,7 @@ import type {
 } from './types.ts'
 
 export function newMe(set: Partial<Me> = {}): Me {
-  return { id: 'me', free: null, dayStartMin: 240, endsAt: null, mute: false, tune: {}, ...set }
+  return { id: 'me', free: null, outside: null, dayStartMin: 240, endsAt: null, mute: false, tune: {}, ...set }
 }
 
 export function emptyWorld(me: Partial<Me> = {}): World {
@@ -15,7 +15,7 @@ export function emptyWorld(me: Partial<Me> = {}): World {
 }
 
 export const emptyDay = (id: Day): DayRec => ({
-  id, seen: false, free: null, kind: null, low: false, endsAt: null, borrowed: false, paidOn: null, closedAt: null,
+  id, seen: false, free: null, kind: null, low: false, outside: null, fireId: null, endsAt: null, borrowed: false, paidOn: null, closedAt: null,
 })
 export const emptyWeek = (id: Day): Week => ({ id, focusIds: [], quiet: false, reviewed: false })
 
@@ -100,6 +100,9 @@ export function undo(before: World, changes: readonly Change[]): Change[] {
   }
   return out
 }
+
+/** Перша картка в ланцюжку повторень. */
+export const repeatRoot = (id: Id): Id => id.split('~')[0]!
 
 export const goalOf = (world: World, card: Card): Goal | null => {
   const dir = card.directionId ? world.directions[card.directionId] : undefined

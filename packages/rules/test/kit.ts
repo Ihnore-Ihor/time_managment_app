@@ -1,5 +1,5 @@
 import {
-  apply, dayAt, emptyWorld, instantOf, look, newCard, newDirection, newGoal,
+  apply, dayAt, emptyWorld, instantOf, look, newCard, newDirection, newGoal, start,
   type Card, type Change, type Day, type Me, type Now, type View, type World,
 } from '../src/index.ts'
 
@@ -33,6 +33,12 @@ export class Kit {
     this.do([newGoal(this.now, goal, title)])
     const out = dirs.map(t => { const id = this.id(); this.do([newDirection(this.now, id, goal, t)]); return id })
     return { goal, dirs: out }
+  }
+  /** Пустити таймер; падає, якщо правило не дозволило. */
+  run(id: string): this {
+    const r = start(this.v, id, this.id)
+    if (!r.ok) throw new Error(`таймер не пустив: ${r.why}`)
+    return this.do(r.changes)
   }
   c(id: string): Card { return this.world.cards[id]! }
 }

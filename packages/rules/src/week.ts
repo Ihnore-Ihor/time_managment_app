@@ -25,9 +25,9 @@ export function welcome(view: View): Welcome | null {
   const away = daysBetween(last, view.day) - 1
   if (away < view.limits.awayDays) return null
   const passed = liveCards(view).filter(c => c.due && c.due > last && c.due < view.day).map(c => c.id)
-  const picks = proposeDay(view, view.limits.proposeCards)
+  const picks = proposeDay(view, view.limits.proposeCards, passed)
   const easy = (p: Pick) => Number(isEasy(view, view.world.cards[p.cardId]!))
-  const three = picks.filter(p => !passed.includes(p.cardId)).sort((a, b) => easy(b) - easy(a) || a.costMin - b.costMin).slice(0, 3)
+  const three = picks.sort((a, b) => easy(b) - easy(a) || a.costMin - b.costMin).slice(0, 3)
   return { away, three, passed }
 }
 
@@ -197,7 +197,13 @@ function quietWeek(view: View): Tune | null {
 /** Прийняти пораду про місткість. */
 export function setFree(view: View, workFree: Min): Change[] {
   const free = Array.from({ length: 7 }, (_, i) => (usualFree(view, addDays(weekOf(view.day), i)) > 0 ? workFree : 0))
-  return [{ table: 'me', id: 'me', set: { free } }]
+  const now = usualFree(view, view.day)
+  return [
+    // Послабити межу можна з наступного дня: сьогодні лишається, як було.
+    ...(workFree > now && now > 0 && dayRec(view.world, view.day).free === null
+      ? [{ table: 'days', id: view.day, set: { free: now } } as Change] : []),
+    { table: 'me', id: 'me', set: { free } },
+  ]
 }
 
 /* ---------- Чому буксує ---------- */

@@ -1,12 +1,12 @@
 import { capacityOf, loadOf } from './capacity.ts'
-import { borrowDays, laterDay, optionsFor, place, placementId, type Option } from './day.ts'
+import { borrowDays, canFire, laterDay, optionsFor, place, placementId, type Option } from './day.ts'
 import { roundMin } from './forecast.ts'
 import { addDays, daysBetween } from './time.ts'
-import { goalOf, isLive, newCard } from './world.ts'
+import { dayRec, goalOf, isLive, newCard, repeatRoot } from './world.ts'
 import {
   forecastOf, isForgotten, leftOf, liveCards, running, sessionMin, spentOn, workedOn, type View,
 } from './view.ts'
-import type { ActualFrom, Card, Change, Day, Id, Min, NewId, Session, StuckWhy } from './types.ts'
+import type { ActualFrom, Card, Change, Day, Id, Min, Ms, NewId, Session, StuckWhy } from './types.ts'
 
 const touch = (view: View, id: Id, set: Partial<Card>): Change =>
   ({ table: 'cards', id, set: { touchedAt: view.now.at, touchedDay: view.day, ...set } })
@@ -21,14 +21,17 @@ export type Started =
  * Почати. Кладе картку на день саме, без питань про місткість: рахується зроблене, а не план.
  * Не починає лише тоді, коли сьогодні вже зроблено до стелі.
  */
-export function start(view: View, cardId: Id, newId: NewId): Started {
+export function start(view: View, cardId: Id, newId: NewId, ask: { fire?: boolean } = {}): Started {
   const card = view.world.cards[cardId]
   if (!card || !(isLive(card, view.day) || card.state === 'waiting' || card.state === 'sleeping')) return { ok: false, why: 'gone', options: [] }
   const live = running(view.world)
   if (live?.cardId === cardId) return { ok: true, changes: [], wip: null }
   const cap = capacityOf(view)
-  if (workedOn(view, view.day) >= cap.ceil) return { ok: false, why: 'shut', options: shutOptions(view, card) }
   const changes: Change[] = []
+  if (workedOn(view, view.day) >= cap.ceil && dayRec(view.world, view.day).fireId !== cardId) {
+    if (!ask.fire || !canFire(view)) return { ok: false, why: 'shut', options: shutOptions(view, card) }
+    changes.push({ table: 'days', id: view.day, set: { fireId: cardId } })
+  }
   if (live) changes.push(...stop(view))
   const id = newId()
   const session: Session = { id, cardId, start: view.now.at, end: null, day: view.day, fixedMin: null }
@@ -54,6 +57,7 @@ function shutOptions(view: View, card: Card): Option[] {
   const out: Option[] = []
   const later = laterDay(view, card, view.day)
   if (later) out.push({ kind: 'later', day: later })
+  if (canFire(view)) out.push({ kind: 'fire' })
   const pay = borrowDays(view)
   if (pay.length) out.push({ kind: 'borrow', payDays: pay })
   if (!out.length) out.push({ kind: 'later', day: addDays(view.day, 1) })
@@ -82,6 +86,20 @@ export function stop(view: View): Change[] {
     out.push({ table: 'sessions', id, set: { end: Math.max(s.start, s.id === live!.id ? view.now.at : live!.start) } })
   }
   return out
+}
+
+/**
+ * До якої миті тривають 11 годин перепочинку після останньої справи. Нічого не блокує:
+ * програма лише не проситься раніше. null: уже відпочив або вчора було лише дрібне.
+ */
+export function restUntil(view: View): Ms | null {
+  let end = 0
+  for (const id in view.world.sessions) {
+    const s = view.world.sessions[id]!
+    if (s.day < view.day && s.end !== null && !isForgotten(view, s) && sessionMin(view, s) >= 30) end = Math.max(end, s.end)
+  }
+  const until = end + view.limits.nightRest * 60_000
+  return end > 0 && until > view.now.at ? until : null
 }
 
 export interface TimerState {
@@ -141,7 +159,7 @@ export interface Finished {
   parentId: Id | null
 }
 
-export function finish(view: View, cardId: Id, how: { said?: Said; min?: Min } = {}, newId?: NewId): Finished | null {
+export function finish(view: View, cardId: Id, how: { said?: Said; min?: Min } = {}): Finished | null {
   const card = view.world.cards[cardId]
   if (!card || card.state === 'done' || card.state === 'released') return null
   const changes: Change[] = []
@@ -159,7 +177,7 @@ export function finish(view: View, cardId: Id, how: { said?: Said; min?: Min } =
   changes.push(touch(view, cardId, {
     state: 'done', until: null, doneAt: view.now.at, doneDay: view.day, actualMin: actual, actualFrom: from, shownMin: shown,
   }))
-  if (card.repeat && newId) changes.push(...again(view, card, newId))
+  if (card.repeat) changes.push(...again(view, card))
 
   let parentId: Id | null = null
   if (card.parentId) {
@@ -179,8 +197,11 @@ export function finish(view: View, cardId: Id, how: { said?: Said; min?: Min } =
   }
 }
 
-/** Повторювана: наступна завжди одна. Скільки разів пропустили, стільки й забуто. */
-function again(view: View, card: Card, newId: NewId): Change[] {
+/**
+ * Повторювана: наступна завжди одна. Скільки разів пропустили, стільки й забуто.
+ * Назва запису передбачувана, тож два пристрої без мережі створять ту саму картку, а не дві.
+ */
+function again(view: View, card: Card): Change[] {
   const r = card.repeat!
   const every = Math.max(1, Math.round(r.everyDays))
   let due = addDays(view.day, every)
@@ -188,7 +209,7 @@ function again(view: View, card: Card, newId: NewId): Change[] {
     const missed = Math.max(0, Math.floor(daysBetween(card.due, view.day) / every))
     due = addDays(card.due, every * (missed + 1))
   }
-  const id = newId()
+  const id = `${repeatRoot(card.id)}~${due}`
   return [newCard(view.world, view.now, id, card.title, {
     directionId: card.directionId, type: card.type, energy: card.energy, pull: card.pull,
     estimateMin: card.estimateMin, timebox: card.timebox, repeat: card.repeat, due, order: card.order,

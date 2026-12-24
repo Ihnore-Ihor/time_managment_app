@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  accept, apply, borrow, borrowDays, capacityOf, closeDay, dayBroke, dayState, finish, laterDay, lowPower, noteDone, openDay, overOf,
-  pickOne, place, powerBack, proposeDay, returnsOf, start, stop, swap, undo, type Option, type Outcome,
+  accept, apply, borrow, borrowDays, canFire, capacityOf, closeDay, dayBroke, dayState, finish, laterDay, look, lowPower, noteDone, openDay, overOf,
+  pickOne, place, powerBack, proposeDay, returnsOf, setToday, start, stop, swap, undo, type Option, type Outcome, type World,
 } from '../src/index.ts'
 import { Kit } from './kit.ts'
 
@@ -14,11 +14,12 @@ const put = (k: Kit, id: string, ask = {}) => {
   return r
 }
 const options = (r: Outcome): Option['kind'][] => (r.ok ? [] : r.options.map(o => o.kind))
+const runOn = (k: Kit, id: string) => { const r = start(k.v, id, k.id); return r.ok ? r.changes : [] }
 const work = (k: Kit, min: number, title = 'Робота') => {
   const id = k.card(title, { estimateMin: 30 })
-  k.do((start(k.v, id, k.id) as { changes: [] }).changes)
+  k.run(id)
   // довгі відрізки ріжемо, щоб таймер не вважався забутим
-  for (let left = min; left > 0; left -= 60) k.wait(Math.min(60, left)).do(stop(k.v)).do(left > 60 ? (start(k.v, id, k.id) as { changes?: [] }).changes ?? [] : [])
+  for (let left = min; left > 0; left -= 60) k.wait(Math.min(60, left)).do(stop(k.v)).do(left > 60 ? runOn(k, id) : [])
   return id
 }
 
@@ -41,7 +42,8 @@ test('до межі без питань, за межею вибір, за сте
   assert.ok(!place(k.v, c, { push: false }).ok)
   put(k, c, { push: true })
   assert.equal(dayState(k.v).level, 'over')
-  const d = place(k.v, k.card('Г', { estimateMin: 120 }), { push: true })
+  const g = k.card('Г', { estimateMin: 120 })
+  const d = place(k.v, g, { push: true })
   assert.ok(!d.ok && !options(d).includes('push'))
 })
 
@@ -55,14 +57,12 @@ test('кожна відмова має вихід, який справді пр�
   for (const o of r.options) {
     if (o.kind === 'swap') {
       const w = apply(k.world, swap(k.v, c, o.cardIds))
-      assert.ok(dayState({ ...new Kit(MON).v, ...lookOf(w, k) }).loadMin <= 245)
+      assert.ok(dayState(lookOf(w, k)).loadMin <= 245)
     }
     if (o.kind === 'bite') assert.ok(place(k.v, c, { portionMin: o.portionMin }).ok)
     if (o.kind === 'later') assert.ok(place(k.v, c, { day: o.day, portionMin: 60 }).ok)
   }
 })
-import { look } from '../src/index.ts'
-import type { World } from '../src/index.ts'
 const lookOf = (w: World, k: Kit) => look(w, k.now)
 
 test('перебрати можна двічі за сім днів, третій раз ні', () => {
@@ -70,11 +70,12 @@ test('перебрати можна двічі за сім днів, треті�
   for (const [i, day] of [MON, '2026-03-04', '2026-03-06'].entries()) {
     k.open(day)
     put(k, k.card(`А${i}`, { estimateMin: 120 }))
-    const r = place(k.v, k.card(`Б${i}`, { estimateMin: 60 }), { push: true })
+    const b = k.card(`Б${i}`, { estimateMin: 60 })
+    const r = place(k.v, b, { push: true })
     assert.equal(r.ok, i < 2, `спроба ${i + 1}`)
     if (r.ok) k.do(r.changes)
   }
-  k.open('2026-03-11')
+  k.open('2026-03-10')
   assert.equal(capacityOf(k.v).pushesLeft, 1)
   k.open('2026-03-16')
   assert.equal(capacityOf(k.v).pushesLeft, 2)
@@ -122,7 +123,7 @@ test('зроблене швидше звільняє місце, повільн�
   const id = k.card('Лист', { estimateMin: 60 })
   put(k, id)
   assert.equal(dayState(k.v).loadMin, 90)
-  k.do((start(k.v, id, k.id) as { changes: [] }).changes).wait(20)
+  k.run(id).wait(20)
   k.do(finish(k.v, id)!.changes)
   assert.equal(dayState(k.v).loadMin, 20)
 })
@@ -207,7 +208,7 @@ test('уранці незакрите тихо повертається й пе�
   const done = k.card('Зроблено', { estimateMin: 30 })
   const left = k.card('Не встиг', { estimateMin: 30 })
   put(k, done); put(k, left)
-  k.do((start(k.v, done, k.id) as { changes: [] }).changes).wait(30).do(finish(k.v, done)!.changes)
+  k.run(done).wait(30).do(finish(k.v, done)!.changes)
   k.to('2026-03-03')
   k.do(openDay(k.v))
   assert.deepEqual(openDay(k.v), [])
@@ -273,4 +274,46 @@ test('повернути: будь-яка дія скасовується', () =
   k.do(undo(before, r.changes))
   assert.equal(dayState(k.v).loadMin, 0)
   assert.deepEqual(k.c(id), before.cards[id])
+})
+
+test('восьмигодинна робота поза програмою лишає близько півтори години, а не чотири', () => {
+  const k = new Kit(MON, 540, { outside: [480, 480, 480, 480, 480, 0, 0] })
+  assert.deepEqual(capacityOf(k.v).parts, [{ why: 'outside', min: 95 }])
+  k.do([{ table: 'days', id: MON, set: { outside: 720 } }])
+  assert.equal(capacityOf(k.v).min, 45, 'на побут лишається завжди')
+})
+
+test('«щось горить»: одна справа понад стелю, завтра половина, не частіше двох разів на тиждень', () => {
+  const k = new Kit(MON)
+  const fire = k.card('Впав сервер', { estimateMin: 60 })
+  const other = k.card('Ще щось', { estimateMin: 60 })
+  k.do(noteDone(k.v, 'День', 310, k.id))
+  assert.ok(!start(k.v, fire, k.id).ok)
+  const r = start(k.v, fire, k.id, { fire: true })
+  assert.ok(r.ok)
+  k.do(r.changes).wait(40).do(finish(k.v, fire)!.changes)
+  assert.ok(!start(k.v, other, k.id, { fire: true }).ok)
+  k.open('2026-03-03')
+  assert.deepEqual(capacityOf(k.v).parts.at(-1), { why: 'fire', min: -120 })
+  k.do([{ table: 'days', id: '2026-03-03', set: { fireId: 'x' } }]).open('2026-03-04')
+  assert.equal(canFire(k.v), false)
+})
+
+test('шість робочих днів поспіль: сьомий сам стає вихідним', () => {
+  const k = new Kit(MON, 540, { free: [345, 345, 345, 345, 345, 345, 345] })
+  for (let i = 0; i < 6; i++) k.open(`2026-03-0${2 + i}`).do(noteDone(k.v, 'Робота', 60, k.id))
+  k.open('2026-03-08')
+  assert.deepEqual([capacityOf(k.v).kind, capacityOf(k.v).parts[0]!.why], ['rest', 'run'])
+  k.open('2026-03-09')
+  assert.equal(capacityOf(k.v).kind, 'work')
+})
+
+test('межу на сьогодні можна збільшити лише до початку роботи', () => {
+  const k = new Kit(MON)
+  k.do(setToday(k.v, 480))
+  assert.equal(capacityOf(k.v).min, 335)
+  k.do(noteDone(k.v, 'Щось', 60, k.id))
+  assert.deepEqual(setToday(k.v, 900), [])
+  k.do(setToday(k.v, 200))
+  assert.equal(capacityOf(k.v).min, 140)
 })

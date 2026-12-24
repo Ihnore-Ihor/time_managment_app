@@ -7,7 +7,7 @@ const r5 = (m: Min): Min => Math.max(0, Math.round(m / 5) * 5)
 
 export type DayKind = 'work' | 'rest' | 'off'
 /** Чому сьогодні саме стільки. Програма має вміти це пояснити. */
-export type CapWhy = 'usual' | 'today' | 'borrowed' | 'rest' | 'off' | 'quiet' | 'yesterday' | 'low' | 'evening'
+export type CapWhy = 'usual' | 'today' | 'outside' | 'run' | 'fire' | 'borrowed' | 'rest' | 'off' | 'quiet' | 'yesterday' | 'low' | 'evening'
 
 export interface Capacity {
   day: Day
@@ -26,7 +26,52 @@ export function kindOf(view: View, day: Day): DayKind {
   const rec = dayRec(view.world, day)
   if (rec.kind) return rec.kind
   if (rec.free !== null) return rec.free > 0 ? 'work' : 'rest'
-  return usualFree(view, day) > 0 ? 'work' : 'rest'
+  if (usualFree(view, day) <= 0) return 'rest'
+  return tooLongRun(view, day) ? 'rest' : 'work'
+}
+
+/** Шість робочих днів поспіль: сьомий є вихідним, навіть якщо в налаштуваннях їх немає. */
+export function tooLongRun(view: View, day: Day): boolean {
+  if (day > addDays(view.day, 1)) return false
+  for (let i = 1; i <= view.limits.workRun; i++) {
+    const d = addDays(day, -i)
+    const rec = dayRec(view.world, d)
+    if (rec.kind === 'rest' || rec.kind === 'off') return false
+    if (rec.borrowed && rec.paidOn && rec.paidOn >= day) return false // відпочинок уже призначено
+    if (workedOn(view, d) <= (rec.kind === null && usualFree(view, d) <= 0 ? view.limits.restMin : 15)) return false
+  }
+  return true
+}
+
+/** Скільки цього дня забирає робота, якої в програмі немає. */
+export function outsideOf(view: View, day: Day): Min {
+  const rec = dayRec(view.world, day)
+  if (rec.outside !== null) return rec.outside
+  return rec.kind === 'off' ? 0 : view.world.me.outside?.[weekday(day)] ?? 0
+}
+
+/** Скільки на день лишається плану, щоб разом із роботою поза програмою вийшло до 10 годин на день і 48 на тиждень. */
+function roomBeside(view: View, day: Day): Min {
+  const L = view.limits
+  const out = outsideOf(view, day)
+  let room = L.dayAll - out
+  if (view.world.me.outside) {
+    let week = 0
+    let days = 0
+    for (let i = 0; i < 7; i++) {
+      week += view.world.me.outside[i] ?? 0
+      if (usualFree(view, addDays(weekOf(day), i)) > 0) days++
+    }
+    if (week > 0) room = Math.min(room, (L.weekAll - week) / Math.max(1, days))
+  }
+  return Math.max(L.crumbs, room)
+}
+
+/** Години за сім днів до цього дня включно, разом із роботою поза програмою. */
+export function weekHours(view: View, day: Day = view.day): { min: Min; level: 'ok' | 'high' | 'red' } {
+  let min = 0
+  for (let i = 0; i < 7; i++) { const d = addDays(day, -i); min += workedOn(view, d) + outsideOf(view, d) }
+  return { min, level: min > view.limits.weekRed ? 'red' : min > view.limits.weekAll ? 'high' : 'ok' }
 }
 
 export function usualFree(view: View, day: Day): Min {
@@ -40,9 +85,17 @@ function base(view: View, day: Day): { min: Min; why: CapWhy } {
   const rec = dayRec(view.world, day)
   const kind = kindOf(view, day)
   if (kind !== 'work') return { min: L.restMin, why: kind }
-  const free = rec.free ?? (usualFree(view, day) || L.freeWork)
-  if (rec.borrowed) return { min: r5(Math.min(free, L.borrowMax) * L.share), why: 'borrowed' }
-  return { min: r5(free * L.share), why: rec.free !== null ? 'today' : 'usual' }
+  if (rec.borrowed) return { min: r5(borrowedMax(view, day) * L.share), why: 'borrowed' }
+  const own = (rec.free ?? (usualFree(view, day) || L.freeWork)) * L.share
+  const room = roomBeside(view, day)
+  if (room < own) return { min: r5(room), why: 'outside' }
+  return { min: r5(own), why: rec.free !== null ? 'today' : 'usual' }
+}
+
+/** Позичений день не довший за 8 годин і за 11 разом із роботою поза програмою. */
+function borrowedMax(view: View, day: Day): Min {
+  const free = dayRec(view.world, day).free ?? view.limits.freeWork
+  return Math.max(view.limits.crumbs, Math.min(free, view.limits.borrowMax, view.limits.dayAllMax - outsideOf(view, day)))
 }
 
 /** Перепрацьоване того дня: лише справжня робота, а не сміливий план. */
@@ -60,6 +113,7 @@ function pushed(view: View, day: Day): boolean {
 
 export function pushesLeft(view: View, day: Day): number {
   let used = 0
+  if (kindOf(view, day) !== 'work') return 0
   for (let i = 1; i < 7; i++) if (pushed(view, addDays(day, -i))) used++
   return Math.max(0, view.limits.pushesPer7 - used)
 }
@@ -69,7 +123,7 @@ export function capacityOf(view: View, day: Day = view.day): Capacity {
   const rec = dayRec(view.world, day)
   const kind = kindOf(view, day)
   const b = base(view, day)
-  const parts: Capacity['parts'] = [{ why: b.why, min: b.min }]
+  const parts: Capacity['parts'] = [{ why: kind === 'rest' && rec.kind === null && rec.free === null && usualFree(view, day) > 0 ? 'run' : b.why, min: b.min }]
   let min = b.min
   const cutTo = (why: CapWhy, to: Min) => {
     const t = r5(to)
@@ -82,7 +136,8 @@ export function capacityOf(view: View, day: Day = view.day): Capacity {
     const over = prev === view.day && !dayRec(view.world, prev).borrowed
       ? Math.max(overOf(view, prev), loadOf(view, prev).loadMin - base(view, prev).min)
       : overOf(view, prev)
-    if (over > 0) cutTo('yesterday', Math.max(min * L.carryFloor, min - over))
+    if (dayRec(view.world, prev).fireId) cutTo('fire', min * L.carryFloor)
+    else if (over > 0) cutTo('yesterday', Math.max(min * L.carryFloor, min - over))
   }
   if (rec.low) cutTo('low', b.min * L.lowShare)
   const endsAt = rec.endsAt ?? view.world.me.endsAt
@@ -91,8 +146,9 @@ export function capacityOf(view: View, day: Day = view.day): Capacity {
     cutTo('evening', workedOn(view, day) + Math.max(0, left) * L.share)
   }
   const left = pushesLeft(view, day)
-  const ceil = rec.borrowed ? Math.max(min, Math.min(rec.free ?? L.freeWork, L.borrowMax))
-    : kind === 'work' && !rec.low && left > 0 ? r5(min * L.ceil) : min
+  const ceil = rec.borrowed ? Math.max(min, r5(borrowedMax(view, day)))
+    : kind === 'work' && !rec.low && left > 0
+      ? Math.max(min, Math.min(r5(min * L.ceil), Math.max(L.crumbs, L.dayAllMax - outsideOf(view, day)))) : min
   return { day, kind, min, ceil, pushesLeft: left, parts }
 }
 

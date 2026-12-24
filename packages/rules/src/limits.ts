@@ -32,6 +32,18 @@ export interface Limits {
   carryFloor: number
   /** Скільки можна у вихідний без жодних питань. */
   restMin: number
+  /** Разом із роботою поза програмою: день для плану, день для винятків, тиждень для плану, червона лінія тижня. */
+  dayAll: number
+  dayAllMax: number
+  weekAll: number
+  weekRed: number
+  /** Стільки на побут лишається завжди, хоч би якою довгою була робота поза програмою. */
+  crumbs: number
+  /** Після стількох робочих днів поспіль наступний стає вихідним. */
+  workRun: number
+  /** Перепочинок між останньою й першою справою. */
+  nightRest: number
+  firesPer7: number
   lowShare: number
   nearAt: number
   heavyFree: number
@@ -83,7 +95,8 @@ export const LIMITS: Limits = {
   wSaid: 0.5, wAbout: 0.25, wFixed: 0.5, spreadStart: 0.5, blindMin: 45,
 
   freeWork: 345, share: 0.7, ceil: 1.25, pushesPer7: 2, carryFloor: 0.5,
-  restMin: 120, lowShare: 0.5, nearAt: 0.85, heavyFree: 2, heavyFactor: 1.5, cutFrom: 240,
+  restMin: 120, dayAll: 600, dayAllMax: 660, weekAll: 2880, weekRed: 3300, crumbs: 45, workRun: 6, nightRest: 660, firesPer7: 2,
+  lowShare: 0.5, nearAt: 0.85, heavyFree: 2, heavyFactor: 1.5, cutFrom: 240,
   proposeFill: 0.85, proposeCards: 5,
 
   borrowPer: 7, borrowMax: 480, borrowPayWithin: 7,

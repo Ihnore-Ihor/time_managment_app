@@ -10,15 +10,15 @@ export {
   type Stage, type View,
 } from './view.ts'
 export {
-  capacityOf, dayState, kindOf, loadOf, overOf, usualFree,
+  capacityOf, dayState, kindOf, loadOf, outsideOf, overOf, usualFree, weekHours,
   type Capacity, type CapWhy, type DayKind, type DayState, type Level, type OnDay,
 } from './capacity.ts'
 export {
-  accept, borrow, borrowDays, closeDay, dayBroke, endOf, isEasy, laterDay, lowPower, openDay, pickOne, place, placementId,
-  powerBack, proposeDay, scoreOf, swap, takeOff, type DayEnd, type Option, type Outcome, type Pick, type PlaceAsk, type Reason,
+  accept, borrow, borrowDays, canFire, closeDay, dayBroke, endOf, isEasy, laterDay, lowPower, openDay, pickOne, place, placementId,
+  powerBack, proposeDay, scoreOf, setToday, swap, takeOff, type DayEnd, type Option, type Outcome, type Pick, type PlaceAsk, type Reason,
 } from './day.ts'
 export {
-  cut, finish, fixSession, forgotten, joinBack, keep, letGo, noteDone, reopen, restore, SAID, sleep, smaller, start, started,
+  cut, finish, fixSession, forgotten, joinBack, keep, letGo, noteDone, reopen, restore, restUntil, SAID, sleep, smaller, start, started,
   STUCK_NEXT, stop, stuckBecause, timer, waitFor,
   type Cut, type CutAs, type Finished, type Part, type Said, type Started, type StuckNext, type TimerState,
 } from './timer.ts'
