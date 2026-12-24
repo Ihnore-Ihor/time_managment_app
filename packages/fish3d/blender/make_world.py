@@ -477,7 +477,7 @@ yd.box((-0.22, -2.75, 1.13), (0.09, 0.025, 0.07), "wood", (0, -0.6, 0), 0.003)
 for i in range(16):
     yd.box((-0.7 + rnd.uniform(-0.45, 0.45), -2.75 + rnd.uniform(-0.35, 0.35), shore(-0.7, -2.75) + 0.03), (0.06, 0.028, 0.012), "woodLight", (rnd.random(), rnd.random(), rnd.random() * 6))
 # казан зі смолою
-px_, py_ = -1.6, 3.1
+px_, py_ = -3.85, 1.2  # біля корми: вогонь освітлює транець
 pz = shore(px_, py_)
 for i in range(3):
     an = i * 2.09
@@ -513,7 +513,7 @@ yd.beam((1.91, 1.42, 2.08), (1.89, 1.06, 2.43), 0.026, 0.026, "woodDark", 0.003)
 yd.tube([(1.88, 0.86, 2.45), (1.88, 0.86, 2.30)], 0.008, 3, "iron", caps=False)
 lantern(yd, (1.88, 0.86, 2.13), 1.25)
 parts["yard"] = yd
-marks["yard"] = dict(lamp=(1.88, 0.86, 2.13), slope=0.19, top=0.70, topX=-2.6)
+marks["yard"] = dict(lamp=(1.88, 0.86, 2.13), slope=0.19, top=0.70, topX=-2.6, fire=(px_, py_, round(pz + 0.34, 3)))
 
 sh = Part("shores")  # підпори, які вибивають перед спуском
 for x in (-1.5, -0.35, 0.8):

@@ -12,6 +12,7 @@ precision highp float;
 uniform vec3 uSkyA, uSkyB, uAmbUp, uAmbDn, uMoonDir, uDisc, uMoon, uFog, uShal, uDeep, uWarm;
 uniform vec4 uLamp[${LAMPS}];      // xyz і дальність
 uniform vec3 uLampC[${LAMPS}];
+uniform float uLampH[${LAMPS}];    // чи світиться повітря довкола: 0 для світла без видимого вогню
 uniform float uFogD, uCut, uTime, uWave, uPixel, uHaze, uNight, uVeil;
 uniform vec3 uPal[${PAL}];
 uniform int uPalN;
@@ -30,9 +31,9 @@ vec3 haze(vec3 eye, vec3 p){
   for(int i=0;i<${LAMPS};i++){
     vec3 q = eye-uLamp[i].xyz; float b = dot(r,q); float s = 1./sqrt(max(.004, dot(q,q)-b*b));
     float g = s*(atan((d+b)*s)-atan(b*s)); // хвіст гасимо, інакше туман забарвлює весь екран
-    sum += uLampC[i]*g*g/(g+1.9);
+    sum += uLampC[i]*uLampH[i]*g*g/(g+1.9);
   }
-  return sum*uHaze;
+  return sum*uHaze*mix(1.,.42,uPixel);
 }
 // Плями замість плавних переходів, межа плями рвана, як мазок
 vec3 paint(vec3 c, vec3 p, float n){
@@ -47,7 +48,8 @@ vec4 finish(vec3 c){
   c = c/(1.+max(0.,lum(c)-.55)*.6);
   vec3 s = clamp(toS(c),0.,1.);
   if(uPixel>.5){
-    s += bayer(gl_FragCoord.xy)*.06;
+    s = clamp((s-.5*lum(s)-.04)*1.36+.5*lum(s),0.,1.); // більше контрасту, бо кольорів лише тридцять
+    s += bayer(gl_FragCoord.xy)*.034;
     float best=9.; vec3 r=s;
     for(int i=0;i<uPalN;i++){ vec3 d=(s-uPal[i])*vec3(.9,1.15,.8); float e=dot(d,d); if(e<best){best=e;r=uPal[i];} }
     s=r;
@@ -132,9 +134,9 @@ varying vec3 vP;
 void main(){
   vec3 n = normalize(cross(dFdx(vP),dFdy(vP)));
   vec3 eye = cameraPosition; vec3 v = normalize(eye-vP); float dist = distance(eye,vP);
-  if(!gl_FrontFacing){ // дивимось знизу: світла пляма неба
+  if(!gl_FrontFacing && eye.y<.1){ // дивимось знизу: світла пляма неба
     float s = pow(max(0.,-v.y),1.5); vec3 c = mix(waterAt(-1.),uShal*2.2+uMoon*.25,s);
-    gl_FragColor = finish(mix(paint(c,vP*1.4,6.),waterAt(eye.y*.6),1.-exp(-dist*.10))+haze(eye,vP)); return; }
+    gl_FragColor = finish(mix(paint(c,vP*1.4,6.),waterAt(-.25),1.-exp(-dist*dist*.012))+haze(eye,vP)); return; }
   vec3 m = normalize(mix(vec3(0,1,0),n,exp(-dist*.02)*.9+.1));
   float f = pow(1.-max(0.,dot(m,v)),3.);
   vec3 R = reflect(-v,m);
@@ -198,7 +200,8 @@ export class Shade {
       uDisc: { value: new THREE.Vector3(0, 0.3, -1).normalize() },
       uLamp: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4(0, -99, 0, 1)) },
       uLampC: { value: Array.from({ length: LAMPS }, () => new THREE.Color(0)) },
-      uFogD: { value: 0.045 }, uCut: { value: 2.2 }, uTime: { value: 0 }, uWave: { value: 0.045 }, uPixel: { value: 0 }, uHaze: { value: 0.02 }, uNight: { value: 1 }, uVeil: { value: 0 },
+      uLampH: { value: new Float32Array(LAMPS).fill(1) },
+      uFogD: { value: 0.045 }, uCut: { value: 2.2 }, uTime: { value: 0 }, uWave: { value: 0.045 }, uPixel: { value: 0 }, uHaze: { value: 0.017 }, uNight: { value: 1 }, uVeil: { value: 0 },
       uPal: { value: Array.from({ length: PAL }, () => new THREE.Vector3()) }, uPalN: { value: PAL },
       uGlow: { value: new THREE.Vector3(1, 1, 1) },
     }

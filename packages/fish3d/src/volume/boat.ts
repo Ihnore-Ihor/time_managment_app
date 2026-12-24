@@ -75,6 +75,15 @@ export function skeleton(b: Builder, p: HullPlan) {
   }
 }
 
+/** Настил над водою: без нього в човні, що пливе, видно море. */
+function deck(b: Builder, p: HullPlan) {
+  const y = 0.1, N = 24, a = p.x0 - 0.02, w = (x: number) => { const q = slice(p.kind, x), v = (y - q.cy) / (q.gy - q.cy); return Math.max(0.01, v < 0 ? q.cw * 0.9 : q.cw + (q.gw - q.cw) * v) }
+  for (let i = 0; i < N; i++) {
+    const x0 = a + ((p.x1 + 0.3 - a) * i) / N, x1 = a + ((p.x1 + 0.3 - a) * (i + 1)) / N, d = 0.004 * (i % 3)
+    b.quad([x0, y + d, w(x0)], [x1, y + d, w(x1)], [x1, y + d, -w(x1)], [x0, y + d, -w(x0)], i % 3 ? 'wood' : 'woodDark', 0.78 + 0.1 * rnd(0.3, i))
+  }
+}
+
 /** Фарба планширу: у кожної цілі своя, стала для її id. */
 const trim = (g: Goal) => { let h = 7; for (const c of g.id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return ['paint', 'rust', 'clay', 'moss'][h % 4] }
 
@@ -103,6 +112,7 @@ export class GoalBoat {
   private chips: { p: THREE.Vector3; v: THREE.Vector3; r: number; t: number }[] = []
   private chipMesh: THREE.InstancedMesh
   private sail: THREE.Group | null = null
+  private floor: THREE.Mesh | null = null
   private solid: THREE.ShaderMaterial
   private double: THREE.ShaderMaterial
   private ghost: THREE.ShaderMaterial
@@ -284,6 +294,7 @@ export class GoalBoat {
   /** Щогла з вітрилом; на вітрилі кістка. open від 0 (згорнуте) до 1. */
   setRig(on: boolean, open = 1, mark = true) {
     this.rig.visible = on
+    if (this.floor) this.floor.visible = on
     if (!on) return
     if (!this.sail) {
       const b = new Builder(), H = 2.75, x = 0.25, y0 = slice(this.plan.kind, x).keel
@@ -311,6 +322,8 @@ export class GoalBoat {
         this.sail.add(new THREE.Mesh(e.build(this.pal), this.double))
       }
       this.rig.add(mast, this.sail)
+      const f = new Builder(); deck(f, this.plan)
+      this.floor = new THREE.Mesh(f.build(this.pal), this.solid); this.hull.add(this.floor)
       this.rig.position.x = x
       this.rig.rotation.y = 0.32
     }
@@ -334,7 +347,7 @@ function split(t: [number, number][], n: number, out: (t: [number, number][]) =>
 /** Готовий човен одним шматком: для гавані, де їх багато. */
 export function finishedHull(goal: Goal, pal: Palette) {
   const p = planHull(goal), b = new Builder()
-  skeleton(b, p)
+  skeleton(b, p); deck(b, p)
   for (const s of p.sections) { for (const q of s.planks) plankGeometry(b, p, q, 'done'); cap(b, p, s.index, trim(goal)) }
   return b.build(pal)
 }

@@ -40,7 +40,7 @@ export interface SeaProps {
   data: SeaData
   station: Station
   selected?: string | null
-  /** Бажаний вигляд. Плаский вмикається сам, якщо немає WebGL або ввімкнено зменшений рух. */
+  /** Бажаний вигляд; типово за DESIGN.md вода піксельна, решта об'ємна. Плаский вмикається сам, якщо немає WebGL або ввімкнено зменшений рух. */
   look?: Look
   time?: TimeOfDay
   /** «Спокійний рух» із налаштувань програми; типово як у системі. */
@@ -61,8 +61,7 @@ const NOTE = (s: { planks: { state: string }[] }) => {
   const n = (k: string) => s.planks.filter((p) => p.state === k).length
   if (!s.planks.length) return 'порожньо'
   if (n('done') === s.planks.length) return 'обшито'
-  if (n('plan')) return 'на аркуші'
-  return n('done') ? `${n('done')} з ${s.planks.length}` : 'задумано'
+  return n('done') ? `${n('done')} з ${s.planks.length}` : n('plan') ? 'на аркуші' : 'задумано'
 }
 /** Типові підписи місця. */
 export function labelsOf(d: SeaData, s: Station): Label[] {
@@ -81,7 +80,7 @@ export function describe(d: SeaData, s: Station): string {
 }
 const KIND: Partial<Record<Station, Hit['kind']>> = { yard: 'section', bone: 'cause', harbour: 'boat', deep: 'thought' }
 
-export function Sea({ data, station, selected = null, look = 'volume', time = 'night', calm, onSelect, onBeat, onLook, labels, inset, className, children }: SeaProps) {
+export function Sea({ data, station, selected = null, look = station === 'deep' ? 'pixel' : 'volume', time = 'night', calm, onSelect, onBeat, onLook, labels, inset, className, children }: SeaProps) {
   const root = useRef<HTMLDivElement>(null)
   const reduced = useReduced()
   const still = calm ?? reduced
@@ -162,7 +161,7 @@ export function Sea({ data, station, selected = null, look = 'volume', time = 'n
           </Suspense></Guard>}
         </>}
       </div>
-      {size && kind && list.length > 0 && <Labels list={list} marks={marks} side={side} col={col} size={size} pad={pad} right={iR} selected={selected} onPick={(id) => onSelect?.(id === selected ? null : { kind, id })} />}
+      {size && kind && list.length > 0 && <Labels list={list} marks={marks} side={side} across={!tall && station === 'bone'} col={col} size={size} pad={pad} right={iR} selected={selected} onPick={(id) => onSelect?.(id === selected ? null : { kind, id })} />}
       {children}
     </div>
   )
@@ -181,19 +180,37 @@ class Guard extends Component<{ onError(): void; children: ReactNode }, { bad: b
   render() { return this.state.bad ? null : this.props.children }
 }
 
-function Labels({ list, marks, side, col, size, pad, right, selected, onPick }: { list: Label[]; marks: { id: string; x: number; y: number }[] | null; side: boolean; col: number; size: { w: number; h: number }; pad: Inset; right: number; selected: string | null; onPick(id: string): void }) {
+function Labels({ list, marks, side, across, col, size, pad, right, selected, onPick }: { list: Label[]; marks: { id: string; x: number; y: number }[] | null; side: boolean; across: boolean; col: number; size: { w: number; h: number }; pad: Inset; right: number; selected: string | null; onPick(id: string): void }) {
   const H = 48
-  if (!side) return <ul className="sea-labels" data-free>{list.map((l) => {
-    const m = marks?.find((q) => q.id === l.id)
-    return <li key={l.id} style={m ? { transform: `translate(${Math.round(Math.min(size.w - 60, Math.max(60, m.x)))}px, ${Math.round(Math.min(size.h - 30, m.y))}px) translate(-50%, 0)` } : { opacity: 0, pointerEvents: 'none' }}><button type="button" aria-pressed={selected === l.id} onClick={() => onPick(l.id)}><b>{l.name}</b>{l.note && <span>{l.note}</span>}</button></li>
-  })}</ul>
+  if (!side) { // підписи-вимпели над предметами; де тісно, підіймаються один над одним
+    const put: { l: Label; x: number; y: number; w: number; m: { x: number; y: number } }[] = []
+    for (const l of [...list].sort((a, b) => (marks?.find((q) => q.id === b.id)?.y ?? 0) - (marks?.find((q) => q.id === a.id)?.y ?? 0))) {
+      const m = marks?.find((q) => q.id === l.id)
+      if (!m) continue
+      const w = Math.min(200, Math.max(56, l.name.length * 9.2 + 28)), top = pad.top + H + 6, low = size.h - pad.bottom - 8
+      const lx = pad.left + w / 2 + 6, rx = size.w - right - w / 2 - 6, x0 = Math.min(rx, Math.max(lx, m.x)), y0 = Math.max(top, Math.min(low, m.y - 14))
+      let x = x0, y = y0, best = Infinity // найближче вільне місце довкола щогли
+      for (const cx of [x0, lx, rx, (lx + rx) / 2]) for (let cy = top; cy <= low; cy += 6) {
+        const cost = Math.abs(cx - x0) * 0.8 + Math.abs(cy - y0) * (cy > y0 ? 1.5 : 1)
+        if (cost < best && !put.some((o) => Math.abs(o.x - cx) < (o.w + w) / 2 + 4 && Math.abs(o.y - cy) < H + 4)) { best = cost; x = cx; y = cy }
+      }
+      put.push({ l, x, y, w, m })
+    }
+    return <>
+      <svg className="sea-lines" width={size.w} height={size.h} aria-hidden="true">{put.map(({ l, x, y, m }) => <polyline key={l.id} data-on={selected === l.id || undefined} points={`${m.x},${m.y} ${Math.min(x + 20, Math.max(x - 20, m.x))},${y - 4}`} />)}</svg>
+      <ul className="sea-labels" data-free>{list.map((l) => {
+        const p = put.find((q) => q.l.id === l.id)
+        return <li key={l.id} style={p ? { transform: `translate(${Math.round(p.x)}px, ${Math.round(p.y - H)}px) translate(-50%)` } : { opacity: 0, pointerEvents: 'none' }}><button type="button" aria-pressed={selected === l.id} onClick={() => onPick(l.id)}><b>{l.name}</b>{l.note && <span>{l.note}</span>}</button></li>
+      })}</ul>
+    </>
+  }
   // стовпчик праворуч у порядку згори вниз, з лінією до предмета
   const ys = new Map(marks?.map((m) => [m.id, m]) ?? [])
   const order = [...list].sort((a, b) => (ys.get(a.id)?.y ?? 0) - (ys.get(b.id)?.y ?? 0))
-  const sorted = marks ? order : list, top = pad.top + 10, free = size.h - pad.bottom - top - 10, step = Math.min(free / sorted.length, 104), y0 = top + (free - step * sorted.length) / 2
+  const sorted = marks && !across ? order : list, top = pad.top + 10, free = size.h - pad.bottom - top - 10, step = Math.min(free / sorted.length, 104), y0 = across ? top : top + (free - step * sorted.length) / 2
   const x = size.w - right - col + 6
   return <>
     {marks && <svg className="sea-lines" width={size.w} height={size.h} aria-hidden="true">{sorted.map((l, i) => { const m = ys.get(l.id); if (!m) return null; const y = y0 + step * (i + 0.5); return <g key={l.id} data-on={selected === l.id || undefined}><polyline points={`${m.x},${m.y} ${x - 14},${y} ${x},${y}`} /><rect x={m.x - 3} y={m.y - 3} width={6} height={6} /></g> })}</svg>}
-    <ul className="sea-labels" data-side>{sorted.map((l, i) => <li key={l.id} style={{ left: x, top: y0 + step * i, width: col - 12, height: Math.max(step, 24) }}><button type="button" style={{ minHeight: Math.min(H, step - 2) }} aria-pressed={selected === l.id} onClick={() => onPick(l.id)}><b>{l.name}</b>{l.note && <span>{l.note}</span>}</button></li>)}</ul>
+    <ul className="sea-labels" data-side>{sorted.map((l, i) => <li key={l.id} style={{ left: x, top: y0 + step * i, width: col - 12, height: step }}><button type="button" style={{ minHeight: Math.min(H, step - 2), maxHeight: step - 2 }} data-lines={step >= 67 || (!l.note && step >= 54) ? 2 : 1} title={step < 104 ? l.name : undefined} aria-pressed={selected === l.id} onClick={() => onPick(l.id)}><b>{l.name}</b>{l.note && <span hidden={step < 54}>{l.note}</span>}</button></li>)}</ul>
   </>
 }

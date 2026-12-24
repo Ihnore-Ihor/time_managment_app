@@ -3,8 +3,8 @@ import { memo, type ReactNode } from 'react'
 import type { Goal, SeaData, Station } from '../types.ts'
 import type { Palette } from '../theme.ts'
 import { HEAD2D, SIGN_EYE, SIGN_POLYS, TAIL, ribs, spine, wedge, type P2 } from '../bone.ts'
-import { ends, planHull, slice, type HullPlan, type PlankSlot } from '../hull.ts'
-import { CELL, FLAT_MOORING, bonePoint, clumps, frameOf, isBoneUp, rnd } from './layout.ts'
+import { ends, planHull, side, slice, type HullPlan, type PlankSlot } from '../hull.ts'
+import { CELL, FLAT_MOORING, bonePoint, clumps, frameOf, isBoneUp, isStern, rnd, sternPoint } from './layout.ts'
 
 const n = (x: number) => +x.toFixed(3)
 const d = (p: readonly (readonly number[])[]) => 'M' + p.map(([x, y]) => `${n(x)} ${n(-y)}`).join('L') + 'Z'
@@ -97,6 +97,43 @@ export function BoatFlat({ goal, p, selected, sail }: { goal: Goal; p: Palette; 
   </g>
 }
 
+/** Човен на стапелі очима того, хто стоїть за кормою. Далеке малюється першим. */
+function SternFlat({ goal, p, f, selected }: { goal: Goal; p: Palette; f: ReturnType<typeof frameOf>; selected?: string | null }) {
+  const h = planHull(goal), m = p.mats, k = h.kind, low = f.y - f.h, x1 = f.x + f.w, P = (x: number, y: number, z: number) => sternPoint([x, y, z]), [a] = ends(k), base = -0.86
+  const inner = (x0: number, xe: number, v0: number, v1: number, z: 1 | -1): P2[] => [[x0, v0], [(x0 + xe) / 2, v0], [xe, v0], [xe, v1], [(x0 + xe) / 2, v1], [x0, v1]].map(([x, v]) => sternPoint(side(k, x, v, z)))
+  const floor = (x0: number, xe: number): P2[] => { const u = slice(k, x0), w = slice(k, xe); return [P(x0, u.cy, -u.cw), P(x0, u.keel, 0), P(x0, u.cy, u.cw), P(xe, w.cy, w.cw), P(xe, w.keel, 0), P(xe, w.cy, -w.cw)] }
+  const post = (x: number, z: 1 | -1, w: number, top: number): P2[] => { const [bx, by, bz] = side(k, x, 0, z), [tx, ty, tz] = side(k, x, 1, z), o = z * top * 0.3; return [P(bx, by, bz - w), P(bx, by, bz + w), P(tx, ty + top, tz + o + w), P(tx, ty + top, tz + o - w)] }
+  const bow = slice(k, h.x1 + 0.3), tip = ends(k)[1], q = slice(k, a + 0.02), rim = m[['paint', 'rust', 'clay', 'moss'][[...goal.id].reduce((o, c) => (o * 31 + c.charCodeAt(0)) >>> 0, 7) % 4]]
+  const L = P(2.45, 1.75, -1.0), lampX = Math.max(f.x + 0.2, L[0])
+  return <g>
+    <Box x={f.x} y={low} w={f.w} h={f.h} f={p.shallow} />{[0.2, 0.42, 0.62].map((t) => <Box key={t} x={f.x} y={f.y - f.h * (0.5 - t * 0.6)} w={f.w} h={f.h * (0.5 - t * 0.6)} f={p.skyLow} o={0.35} />)}
+    {[2.1, 1.75, 1.3].map((y, i) => <Box key={y} x={-1.1 + i * 0.7} y={y} w={1.1 + i * 0.3} h={0.02} f={p.moon} o={0.22} />)}
+    <Poly p={[[f.x, low], [f.x, 0.5], [-1.5, 0.32], [-0.9, 0.62], [0.2, 0.5], [1.1, 0.7], [1.7, 0.4], [x1, 0.55], [x1, low]]} f={m.rockDark} />
+    <Poly p={[[f.x, low], [f.x, -0.2], [-1.3, -0.5], [-0.7, -0.35], [0.9, -0.55], [1.5, -0.25], [x1, -0.45], [x1, low]]} f={m.rock} o={0.6} />
+    {[-3.4, -2.95, -2.5, -2.05, -1.6].map((x) => <Poly key={x} p={[P(x, base - 0.05, -0.95), P(x, base - 0.05, 0.95), P(x + 0.17, base - 0.05, 0.95), P(x + 0.17, base - 0.05, -0.95)]} f={m.wood} />)}
+    {[-0.42, 0.42].map((z) => <Poly key={z} p={[P(-3.7, base + 0.06, z - 0.07), P(-3.7, base + 0.06, z + 0.07), P(0, base + 0.06, z + 0.07), P(0, base + 0.06, z - 0.07)]} f={m.woodLight} />)}
+    <Glow x={lampX} y={L[1]} r={1.5} c={p.lamp} /><Poly p={[[lampX - 0.36, L[1] - 1.7], [lampX - 0.29, L[1] - 1.7], [lampX - 0.31, L[1] + 0.26], [lampX - 0.36, L[1] + 0.26]]} f={m.woodDark} /><Box x={lampX - 0.36} y={L[1] + 0.2} w={0.44} h={0.05} f={m.woodDark} /><Lamp x={lampX} y={L[1]} m={m} k={1.15} />
+    <g className="sea-hull">
+      <Poly p={[P(tip - 0.35, bow.keel - 0.1, -0.05), P(tip - 0.35, bow.keel - 0.1, 0.05), P(tip + 0.08, slice(k, tip).gy + 0.2, 0.045), P(tip + 0.08, slice(k, tip).gy + 0.2, -0.045)]} f={m.woodLight} />
+      <Poly p={floor(h.x1, tip - 0.05)} f={m.woodDark} />
+      {[...h.sections].reverse().map((s) => <g key={s.id} data-section={s.id} className="sea-section" opacity={selected && selected !== s.id ? 0.42 : 1}>
+        <Poly p={floor(s.x0, s.x1)} f={m.woodDark} /><Poly p={floor(s.x1 - 0.04, s.x1)} f={m.wood} />
+        {([-1, 1] as const).map((z) => <g key={z}>
+          {s.planks.map((o) => {
+            const st = o.plank.state, dv = (o.v1 - o.v0) / o.strips
+            if (st === 'idea') return <g key={o.id + st} className="sea-idea">{Array.from({ length: 5 }, (_, i) => { const x = o.x0 + ((i + 0.5 + (rnd(o.seed * 99 + i) - 0.5) * 0.7) / 5) * (o.x1 - o.x0), c = sternPoint(side(k, x, o.v0 + (o.v1 - o.v0) * (0.15 + 0.7 * rnd(o.seed * 77 + i)), z)), w = 0.06 + 0.03 * rnd(o.seed * 55 + i); return <Box key={i} x={c[0] - w / 2} y={c[1] - w / 2} w={w} h={w} f={m.idea} /> })}</g>
+            if (st === 'plan') return <path key={o.id + st} d={d(inner(o.x0 + 0.04, o.x1 - 0.04, o.v0 + dv * 0.1, o.v1 - dv * 0.1, z))} fill={m.paper} fillOpacity={0.6} stroke={m.paper} strokeWidth={0.014} strokeDasharray="0.06 0.035" />
+            return <g key={o.id + st} className="sea-plank">{Array.from({ length: o.strips }, (_, i) => <g key={i}><Poly p={inner(o.x0, o.x1, o.v0 + dv * i, o.v0 + dv * (i + 1), z)} f={Math.abs((Math.sin(o.seed * 9301.7 + (i + 3) * 49.297) * 43758.5453) % 1) > 0.45 ? m.woodLight : m.wood} /><Poly p={inner(o.x0, o.x1, o.v0 + dv * i, o.v0 + dv * (i + 0.16), z)} f={m.woodDark} /></g>)}</g>
+          })}
+          {h.frames.filter((x) => x > s.x0 - 1e-6 && x < s.x1 - 1e-6).map((x) => { const main = Math.abs(x - s.x0) < 1e-6; return <Poly key={x} p={post(x, z, main ? 0.034 : 0.022, main ? 0.12 : 0.05)} f={main ? m.woodLight : m.wood} /> })}
+          {s.done && <Poly c="sea-plank" p={[side(k, s.x0, 1, z), side(k, (s.x0 + s.x1) / 2, 1, z), side(k, s.x1, 1, z), side(k, s.x1, 1.05, z, 0.07), side(k, (s.x0 + s.x1) / 2, 1.05, z, 0.07), side(k, s.x0, 1.05, z, 0.07)].map(sternPoint)} f={rim} />}
+        </g>)}
+      </g>)}
+      {k !== 'chaika' && <g><Poly p={[P(a, q.gy, -q.gw), P(a, q.cy, -q.cw), P(a, q.keel, 0), P(a, q.cy, q.cw), P(a, q.gy, q.gw)]} f={m.wood} />{[0.28, 0.55, 0.8].map((v) => { const w = q.cw + (q.gw - q.cw) * v, y = q.cy + (q.gy - q.cy) * v; return <Poly key={v} p={[P(a, y, -w), P(a, y, w), P(a, y - 0.03, w), P(a, y - 0.03, -w)]} f={m.woodDark} /> })}<Poly p={[P(a, q.gy + 0.07, -q.gw - 0.05), P(a, q.gy + 0.07, q.gw + 0.05), P(a, q.gy - 0.04, q.gw + 0.05), P(a, q.gy - 0.04, -q.gw - 0.05)]} f={m.woodLight} /></g>}
+    </g>
+  </g>
+}
+
 function PierFlat({ m, x = 0 }: { m: Palette['mats']; x?: number }) {
   const D = 0.62, X = (v: number) => x + v, roof = D + 0.95
   return <g>
@@ -141,10 +178,11 @@ export interface FlatProps { data: SeaData; station: Station; selected?: string 
   inner?: { x: number; y: number; w: number; h: number } }
 
 export const FlatSea = memo(function FlatSea({ data, station, selected, palette: p, width: FW, height: FH, inner }: FlatProps) {
-  const q0 = inner ?? { x: 0, y: 0, w: FW, h: FH }, W = q0.w, H = q0.h, g0 = frameOf(station, W, H)
+  const q0 = inner ?? { x: 0, y: 0, w: FW, h: FH }, W = q0.w, H = q0.h, stern = isStern(station, data, W, H), g0 = frameOf(stern ? 'stern' : station, W, H)
   const f = { k: g0.k, x: g0.x - q0.x / g0.k, y: g0.y + q0.y / g0.k, w: FW / g0.k, h: FH / g0.k }, m = p.mats, low = f.y - f.h
   let body: ReactNode = null
-  if (station === 'yard') {
+  if (stern) body = <SternFlat goal={data.goal!} p={p} f={f} selected={selected} />
+  else if (station === 'yard') {
     const on = !!data.goal?.launched
     body = <g>
       <Sky f={f} p={p} horizon={-0.1} />

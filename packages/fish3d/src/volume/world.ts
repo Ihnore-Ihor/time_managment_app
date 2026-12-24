@@ -17,6 +17,7 @@ const LAUNCH = 3.9
 const MOORING: [number, number, number, number][] = [ // x, z, поворот, масштаб
   [-7.2, 0.4, 0.16, 0.74], [-10.9, -0.9, -0.12, 0.74], [-7.6, -3.2, 0.08, 0.74], [-11.6, -4.6, 0.2, 0.74], [-8.0, -6.9, -0.1, 0.74], [-14.6, -2.8, 0.1, 0.74], [-12.2, -8.4, 0.05, 0.74], [-15.8, -6.6, -0.2, 0.74], [-8.6, -10.6, 0.1, 0.74],
 ]
+const MAST = { shalanda: 2.7, chaika: 2.9, barkas: 2.5 } as const
 export const HARBOUR_MAX = MOORING.length
 export const THOUGHTS_MAX = 28
 
@@ -66,6 +67,8 @@ export class World {
   private lampTo = [new THREE.Vector4(0, 2, 0, 2), new THREE.Vector4(0, 2, 0, 2)]
   private lampOn = [0, 0]
   private lampOnTo = [0, 0]
+  private glow = [1, 1] // сяйво в повітрі; світло без видимого вогню його не має
+  private glowTo = [1, 1]
   private warm = new THREE.Color()
   private draft = 0
   private beats = new Set<string>()
@@ -150,7 +153,12 @@ export class World {
   }
 
   // ---------- дані ----------
-  setLook(look: Look) { this.shade.u.uPixel.value = look === 'pixel' ? 1 : 0; this.poke() }
+  /** Вигляд міняється в тумані посеред перельоту, а без перельоту одразу. */
+  setLook(look: Look) { this.wantPixel = look === 'pixel'; if (!(this.fly < 0.5 && this.far)) this.turnLook(); this.poke() }
+  private wantPixel = false
+  private turnLook() { this.shade.u.uPixel.value = this.wantPixel ? 1 : 0 }
+  /** Чи малюємо зараз пікселями: від цього залежить роздільність полотна. */
+  get pixel() { return this.shade.u.uPixel.value > 0 }
 
   set(data: SeaData, pose: Pose, still: boolean) {
     const first = this.fly === 1 && this.lively === CALM && !this.data.goal && !this.boat
@@ -198,7 +206,7 @@ export class World {
   }
   /** Щогла зі згорнутим вітрилом для гавані. */
   private furled(goal: Goal) {
-    const b = new Builder(), kind = goal.kind ?? 'shalanda', x = 0.25, y0 = slice(kind, x).keel, H = kind === 'chaika' ? 2.9 : kind === 'barkas' ? 2.5 : 2.7
+    const b = new Builder(), kind = goal.kind ?? 'shalanda', x = 0.25, y0 = slice(kind, x).keel, H = MAST[kind]
     b.tube([[x, y0, 0], [x, H * 0.6, 0], [x - 0.04, H, 0]], [0.055, 0.045, 0.026], 6, 'woodLight')
     b.tube([[x + 1.05, 1.15, 0.08], [x, 1.9, 0.08], [x - 1.35, H - 0.02, 0.08]], [0.022, 0.03, 0.018], 5, 'wood')
     b.tube([[x + 0.8, 1.27, 0.08], [x + 0.1, 1.76, 0.08], [x - 0.6, 2.13, 0.08], [x - 1.15, H - 0.2, 0.08]], [0.03, 0.10, 0.09, 0.03], 6, 'cloth', () => 0.95)
@@ -277,7 +285,7 @@ export class World {
   /** Дотик під час видовища: одразу кінець. */
   skip() {
     if (this.launch >= 0) { this.launch = -1; this.slide = 1; this.placeBoat(); this.aim(); this.poke() }
-    if (this.fly < 1) { this.fly = 1; this.poke() }
+    if (this.fly < 1) { this.snap(); this.poke() }
   }
 
   // ---------- камера й ліхтарі ----------
@@ -296,21 +304,21 @@ export class World {
     const v: View = viewOf(this.station, this.aspect), g = this.goalCam, tall = isTall(this.aspect)
     g.at.set(...v.at); g.turn = v.turn; g.tilt = v.tilt; const [fw, fh] = this.free; g.dist = distance({ w: v.w / fw, h: v.h / fh }, this.aspect); g.edge = v.edge; g.slice = v.slice; g.dir = v.dir
     const [a, b] = this.lampTo
-    this.lampOnTo = [1, 0.8]
+    this.lampOnTo = [1, 0.8]; this.glowTo = [1, 1]
     if (this.station === 'yard' && this.boat) {
-      const M = MARKS.yard.lamp
-      a.set(YARD.x - M[2], M[1], YARD.z + M[0], 2.5); b.set(YARD.x + 3.1, 1.0, YARD.z - 1.6, 2.1); this.lampOnTo = [1, 0.55] // вогонь під казаном
+      const M = MARKS.yard.lamp, F = MARKS.yard.fire
+      a.set(YARD.x - M[2], M[1], YARD.z + M[0], 2.5); b.set(YARD.x - F[2], F[1], YARD.z + F[0], 1.7); this.lampOnTo = [1, 0.6] // вогонь під казаном
       const s = this.boat.plan.sections.find((q) => q.id === this.selected)
       const p = this.boat.group.position
       if (this.launch >= 0 || this.launched) {
         const k = easeInOut(this.slide)
-        g.at.set(YARD.x, 0.95 + 0.75 * k, YARD.z + 0.3 + 5.7 * k); g.tilt = v.tilt + (15 - v.tilt) * k; g.turn = v.turn + (tall ? 10 : 12) * k; g.dist *= 1 + 0.12 * k
-        b.set(p.x + 1.3, p.y + 1.7, p.z - 2.6, 3.0); this.lampOnTo[1] = k
+        g.at.set(YARD.x, 0.95 + 0.75 * k, YARD.z + 0.3 + 5.7 * k); g.tilt = v.tilt + (15 - v.tilt) * k; g.turn = v.turn + (tall ? 10 : 58) * k; g.dist *= 1 + (tall ? 0.12 : 0.3) * k // з боку, де нічого не затуляє
+        b.set(p.x + 1.3, p.y + 1.7, p.z - 2.6, 3.0); this.lampOnTo[1] = k; this.glowTo[1] = 0
       } else if (s) {
         const q = this.boat.group.localToWorld(new THREE.Vector3((s.x0 + s.x1) / 2, 0.35, 0))
         g.at.lerp(q, 0.6); g.dist *= tall ? 0.8 : 0.74
         const e = this.boat.group.localToWorld(new THREE.Vector3((s.x0 + s.x1) / 2 - 0.3, 1.75, 0))
-        b.set(e.x, e.y, e.z, 1.1); this.lampOnTo = [0.55, 0.85]
+        b.set(e.x, e.y, e.z, 1.1); this.lampOnTo = [0.55, 0.85]; this.glowTo[1] = 0.12
       }
     } else if (this.station === 'bone' && this.bone) {
       this.bone.group.rotation.z = tall ? -Math.PI / 2 : 0
@@ -338,8 +346,8 @@ export class World {
   private snap() {
     const c = this.cam, g = this.goalCam
     c.at.copy(g.at); c.turn = g.turn; c.tilt = g.tilt; c.dist = g.dist; c.edge = g.edge; c.slice = g.slice; c.dir = g.dir
-    this.fly = 1; this.veil = 0
-    this.lampTo.forEach((l, i) => { this.lampAt[i].copy(l); this.lampOn[i] = this.lampOnTo[i] })
+    this.fly = 1; this.veil = 0; this.turnLook()
+    this.lampTo.forEach((l, i) => { this.lampAt[i].copy(l); this.lampOn[i] = this.lampOnTo[i]; this.glow[i] = this.glowTo[i] })
     this.yaw = this.yawTo = this.yawV = 0
     this.applyCamera(); this.applyLamps()
   }
@@ -357,7 +365,7 @@ export class World {
   }
   private applyLamps() {
     const u = this.shade.u, P = u.uLamp.value as THREE.Vector4[], C = u.uLampC.value as THREE.Color[]
-    this.lampAt.forEach((l, i) => { P[i].copy(l); C[i].copy(this.warm).multiplyScalar(this.lampOn[i] * (3.1 + this.lampPulse * 1.4)) })
+    this.lampAt.forEach((l, i) => { P[i].copy(l); C[i].copy(this.warm).multiplyScalar(this.lampOn[i] * (3.1 + this.lampPulse * 1.4)); (u.uLampH.value as Float32Array)[i] = this.glow[i] })
     ;(u.uGlow.value as THREE.Vector3).x = this.dark
     const hand = this.station === 'bone' || (this.station === 'harbour' && this.fleet.length > 0)
     this.handLamp.visible = hand && this.fly > 0.4
@@ -388,6 +396,7 @@ export class World {
       const f = this.from, g = this.goalCam, c = this.cam, e = this.far ? easeInOut(this.fly) : easeOut(this.fly)
       c.at.lerpVectors(f.at, g.at, e)
       for (const k of ['turn', 'tilt', 'dist'] as const) c[k] = f[k] + (g[k] - f[k]) * e
+      if (this.fly >= 0.5) this.turnLook()
       const q = this.fly < 0.5 && this.far ? f : g; c.edge = q.edge; c.slice = q.slice; c.dir = q.dir
       this.veil = this.far && f.edge !== g.edge ? Math.sin(Math.PI * this.fly) ** 0.8 : 0
     } else this.veil = 0
@@ -398,7 +407,7 @@ export class World {
     this.lampAt.forEach((l, i) => {
       const k = 1 - Math.exp(-dt * 7), t = this.lampTo[i]
       if (Math.abs(l.x - t.x) + Math.abs(l.y - t.y) + Math.abs(l.z - t.z) + Math.abs(this.lampOn[i] - this.lampOnTo[i]) > 0.01) busy = true
-      l.lerp(t, k); this.lampOn[i] += (this.lampOnTo[i] - this.lampOn[i]) * k
+      l.lerp(t, k); this.glow[i] += (this.glowTo[i] - this.glow[i]) * k; this.lampOn[i] += (this.lampOnTo[i] - this.lampOn[i]) * k
     })
     if (this.lampPulse > 0) { this.lampPulse = Math.max(0, this.lampPulse - dt * 2.6); busy = true }
     if (this.boat?.update(dt)) { busy = true; this.poke() }
@@ -449,9 +458,13 @@ export class World {
   anchors(): { id: string; x: number; y: number }[] {
     const P = (o: THREE.Object3D, p: V3) => this.project(o.localToWorld(new THREE.Vector3(...p)))
     this.scene.updateMatrixWorld()
-    if (this.station === 'yard' && this.boat && !this.launched) return this.boat.plan.sections.map((s) => { const [x, y] = P(this.boat!.hull, side(this.boat!.plan.kind, (s.x0 + s.x1) / 2, 0.8, -1, 0)); return { id: s.id, x, y } })
+    if (this.station === 'yard' && this.boat && !this.launched) return this.boat.plan.sections.map((s) => { // той борт, що ближчий до підписів
+      const [a, b] = [1, -1].map((q) => P(this.boat!.hull, side(this.boat!.plan.kind, (s.x0 + s.x1) / 2, 0.8, q as 1 | -1, 0)))
+      const [x, y] = a[0] > b[0] ? a : b
+      return { id: s.id, x, y }
+    })
     if (this.station === 'bone' && this.bone) return this.bone.layout.slice(0, this.bone.stuck.causes.length).map((r, i) => { const p = r.up[6], [x, y] = P(this.bone!.fish, [p[0], p[1], 0]); return { id: this.bone!.stuck.causes[i].id, x, y } })
-    if (this.station === 'harbour') return this.fleet.map((f) => { const [x, y] = P(f.group, [0, -0.35, 0.7]); return { id: f.goal.id, x, y } })
+    if (this.station === 'harbour') return this.fleet.map((f) => { const [x, y] = P(f.group, [0.21, MAST[f.goal.kind ?? 'shalanda'], 0]); return { id: f.goal.id, x, y } })
     return []
   }
 

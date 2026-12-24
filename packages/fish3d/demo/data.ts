@@ -22,3 +22,11 @@ export const SEA: SeaData = {
   stuck: { id: 'k1', name: 'Записатись до стоматолога', causes: [{ id: 'c1', name: 'Не знаю, куди' }, { id: 'c2', name: 'Страшно' }, { id: 'c3', name: 'Завелика справа' }, { id: 'c4', name: 'Немає вільної години' }, { id: 'c5', name: 'Чекаю на когось' }] },
 }
 export const finished = (g: Goal): Goal => ({ ...g, launched: true, sections: g.sections.map((s) => ({ ...s, planks: s.planks.map((p) => ({ ...p, state: 'done' as const })) })) })
+
+/** Найгірший випадок для підписів: вісім напрямків із довгими назвами, дев'ять човнів у гавані. */
+export const MANY: SeaData = {
+  ...SEA,
+  goal: { id: 'g8', name: 'Відкрити невеличку майстерню керамічного посуду', kind: 'barkas', sections: ['Приміщення й оренда', 'Обладнання', 'Дозволи та податки', 'Глина, полива, постачальники', 'Перша колекція', 'Крамниця в мережі', 'Гроші', 'Люди, які допоможуть'].map((name, i) => ({ id: `m${i}`, name, planks: planks(`m${i}`, ['dddddddd', 'ddppiii', 'dp', 'ppiiiiiiiii', 'i', '', 'ddd', 'dpii'][i]) })) },
+  harbour: [...HARBOUR, done('h6', 'Город на балконі', 'chaika', 2), done('h7', 'Водійські права', 'barkas', 5), done('h8', 'Книжкова полиця', 'shalanda', 1), done('h9', 'Подорож до Карпат', 'chaika', 8)],
+  stuck: { id: 'k8', name: 'Подати декларацію', causes: ['Не знаю, з чого почати', 'Страшно помилитися', 'Завелика справа', 'Немає вільної години', 'Чекаю на бухгалтера', 'Нудно', 'Не бачу сенсу', 'Забуваю'].map((name, i) => ({ id: `q${i}`, name })) },
+}

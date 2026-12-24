@@ -3,7 +3,7 @@ import type { Goal } from '../types.ts'
 
 /** section позначає відсік, якому належить картка. Стан видно заповненням, а не лише кольором. */
 export function BoatIcon({ goal, section, size = 24, title }: { goal: Pick<Goal, 'sections'>; section?: string; size?: number; title?: string }) {
-  const n = Math.max(1, goal.sections.length), w = (t: number) => 7.4 * Math.min(1, 0.72 + t * 0.7) * Math.max(0, 1 - Math.max(0, t - 0.45) ** 1.7 / 0.36) // t від корми до носа
+  const n = Math.max(1, goal.sections.length), w = (t: number) => 7.6 * (t < 0.4 ? 1 - 0.3 * ((0.4 - t) / 0.4) ** 2 : 1 - ((t - 0.4) / 0.6) ** 2) // t від корми до носа
   const y = (t: number) => 22.5 - t * 21, N = 18
   const edge = (a: number, b: number) => { const p: string[] = []; for (let i = 0; i <= N; i++) { const t = a + ((b - a) * i) / N; p.push(`${(12 - w(t)).toFixed(2)} ${y(t).toFixed(2)}`) } for (let i = N; i >= 0; i--) { const t = a + ((b - a) * i) / N; p.push(`${(12 + w(t)).toFixed(2)} ${y(t).toFixed(2)}`) } return `M${p.join('L')}Z` }
   return <svg width={size} height={size} viewBox="0 0 24 24" role={title ? 'img' : undefined} aria-label={title} aria-hidden={title ? undefined : true}>

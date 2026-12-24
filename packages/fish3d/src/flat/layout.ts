@@ -1,23 +1,32 @@
 // Плаский двійник: ті самі дані й місця, вид збоку. Тут лише геометрія, без React.
 import type { Hit, SeaData, Station, Thought } from '../types.ts'
 import { LEN, ribs, type P2 } from '../bone.ts'
-import { ends, planHull, slice } from '../hull.ts'
+import { ends, planHull, side, slice } from '../hull.ts'
 import type { Shape } from '../stations.ts'
 
 export interface Frame { x: number; y: number; w: number; h: number; k: number }
-const BOX: Record<Station, { tall: [number, number, number, number]; wide: [number, number, number, number] }> = {
+const BOX: Record<Station | 'stern', { tall: [number, number, number, number]; wide: [number, number, number, number] }> = {
   // середина x, y, скільки світу має влізти
   yard: { tall: [0.12, 0.75, 5.5, 5.2], wide: [0.1, 0.85, 7.5, 4.4] },
+  stern: { tall: [0, 0.15, 2.7, 4.9], wide: [0, 0.15, 2.7, 4.9] },
   harbour: { tall: [0, 1.0, 6.2, 7.4], wide: [0, 1.0, 10.5, 5.6] },
-  pier: { tall: [2.0, 0.55, 4.5, 6.6], wide: [1.3, 0.75, 8.6, 4.9] },
+  pier: { tall: [0.15, 0.75, 5.4, 6.6], wide: [0.8, 0.75, 8.6, 4.9] },
   deep: { tall: [-1.6, -3.75, 4.2, 8.0], wide: [-1.6, -3.3, 9.0, 6.0] },
   bone: { tall: [0, 0, 2.3, 4.0], wide: [0, 0, 4.3, 2.4] },
 }
 /** Вікно у світ: ліва межа, верх, розмір і пікселів на одиницю. */
-export function frameOf(s: Station, W: number, H: number): Frame {
+export function frameOf(s: Station | 'stern', W: number, H: number): Frame {
   const [cx, cy, w, h] = W / H < 1 ? BOX[s].tall : BOX[s].wide
   const k = Math.min(W / w, H / h)
   return { x: cx - W / k / 2, y: cy + H / k / 2, w: W / k, h: H / k, k }
+}
+/** На високому екрані човен на стапелі видно з корми, як у 3D: відсіки лежать смугами. */
+export const isStern = (s: Station, d: SeaData, W: number, H: number) => s === 'yard' && !!d.goal && !d.goal.launched && W / H < 1
+const TILT = (35 * Math.PI) / 180, FAR = 9.8, C = Math.cos(TILT), S = Math.sin(TILT)
+/** Точка корпусу (уздовж, угору, до борту) очима того, хто стоїть за кормою. */
+export function sternPoint([x, y, z]: readonly [number, number, number]): P2 {
+  const a = x - 0.1, b = y - 0.35, q = FAR / (FAR + a * C - b * S)
+  return [z * q, (a * S + b * C) * q]
 }
 export const isBoneUp = (W: number, H: number) => W / H < 1
 /** Кістка в координатах кадру: голова ліворуч, на високому екрані вгору. */
@@ -45,11 +54,17 @@ export function clumps(list: Thought[], max: number): Clump[] {
 export interface Anchor { id: string; x: number; y: number }
 /** Предмети й місця підписів у пікселях. */
 export function flatShapes(s: Station, d: SeaData, W: number, H: number): { shapes: Shape<Hit>[]; anchors: Anchor[] } {
-  const f = frameOf(s, W, H), px = (x: number, y: number): [number, number] => [(x - f.x) * f.k, (f.y - y) * f.k]
+  const stern = isStern(s, d, W, H), f = frameOf(stern ? 'stern' : s, W, H), px = (x: number, y: number): [number, number] => [(x - f.x) * f.k, (f.y - y) * f.k]
   const shapes: Shape<Hit>[] = [], anchors: Anchor[] = []
   if (s === 'yard' && d.goal && !d.goal.launched) {
     const p = planHull(d.goal)
-    for (const q of p.sections) { const x = (q.x0 + q.x1) / 2, h = slice(p.kind, x); shapes.push({ hit: { kind: 'section', id: q.id }, pts: [px(x, h.gy), px(x, h.keel)] }); const a = px(x, h.gy + 0.3); anchors.push({ id: q.id, x: a[0], y: a[1] }) }
+    for (const q of p.sections) { const x = (q.x0 + q.x1) / 2
+      if (stern) {
+        const at = (v: number, z: 1 | -1) => { const [a, b] = sternPoint(side(p.kind, x, v, z)); return px(a, b) }, a = at(0.8, 1)
+        shapes.push({ hit: { kind: 'section', id: q.id }, pts: [at(1, 1), at(0, 1), at(0, -1), at(1, -1)] }); anchors.push({ id: q.id, x: a[0], y: a[1] })
+        continue
+      }
+      const h = slice(p.kind, x); shapes.push({ hit: { kind: 'section', id: q.id }, pts: [px(x, h.gy), px(x, h.keel)] }); const a = px(x, h.gy + 0.3); anchors.push({ id: q.id, x: a[0], y: a[1] }) }
   }
   if (s === 'bone' && d.stuck) {
     const up = isBoneUp(W, H)
@@ -64,7 +79,7 @@ export function flatShapes(s: Station, d: SeaData, W: number, H: number): { shap
   if (s === 'harbour') (d.harbour ?? []).slice(-FLAT_MOORING.length).reverse().forEach((g, i) => {
     const [x, y, k] = FLAT_MOORING[i], [a, b] = ends(g.kind ?? 'shalanda')
     shapes.push({ hit: { kind: 'boat', id: g.id }, pts: [px(x + a * k * 0.8, y + 0.15), px(x + b * k * 0.8, y + 0.15)] })
-    const q = px(x, y - 0.42 * k); anchors.push({ id: g.id, x: q[0], y: q[1] })
+    const q = px(x + 0.22 * k, y + 2.72 * k); anchors.push({ id: g.id, x: q[0], y: q[1] })
   })
   if (s === 'deep') for (const c of clumps(d.thoughts ?? [], 28)) shapes.push({ hit: { kind: 'thought', id: c.id }, pts: [px(c.x, c.y)] })
   return { shapes, anchors }

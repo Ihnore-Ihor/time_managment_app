@@ -3,8 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Риба-ціль: об'ємний скелет, плаский двійник у SVG, значок і зала завершених риб",
-  "sideEffects": ["*.css"],
+  "description": "Світ програми: верф, гавань, причал, вода, «кістка в горлі». Об'єм, пікселі або плаский SVG з тих самих даних.",
+  "sideEffects": [
+    "*.css"
+  ],
   "exports": {
     ".": "./src/index.ts",
     "./volume": "./src/volume/index.ts",
@@ -13,10 +15,11 @@
   "scripts": {
     "check": "tsc --noEmit",
     "test": "vitest run",
-    "heads": "python blender/make_heads.py --out src/volume/heads.ts --flat src/svg/heads2d.ts",
+    "models": "python blender/make_world.py --out src/volume/models.ts",
     "demo": "node scripts/build-demo.mjs",
-    "e2e": "node test/e2e.mjs",
-    "size": "node scripts/size.mjs"
+    "e2e": "node scripts/build-demo.mjs && node test/e2e.mjs",
+    "size": "node scripts/size.mjs",
+    "shots": "node scripts/build-demo.mjs && node scripts/shots.mjs"
   },
   "peerDependencies": {
     "react": ">=19 <19.4",
