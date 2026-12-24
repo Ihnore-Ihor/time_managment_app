@@ -103,7 +103,7 @@
 
 **Перевірка ideas.md.** Правильно, числа годин чернетка не називає, і це добре.
 
-**Що беремо.** Позначку «важка» на картці й обмеження: типово до двох важких карток або до 3-4 годин важкої роботи на день. Це обережна умовність, про що програма чесно каже, а далі підлаштовує за власними даними людини.
+**Що беремо.** Позначку «важка» на картці й обмеження: типово до двох важких карток на день; третя не заборонена, але займає в півтора раза більше місця (4.10). Це обережна умовність, про що програма чесно каже, а далі підлаштовує за власними даними людини.
 
 **Джерела.** [Knowledge at Wharton](https://knowledge.wharton.upenn.edu/article/can-deep-work-really-work/) *(переказ)* · [LessWrong, epistemic spot check](https://www.lesswrong.com/posts/8EmPhoxgSXGSdq4Cb/epistemic-spot-check-the-role-of-deliberate-practice-in-the) · [Macnamara & Maitra 2019](https://pmc.ncbi.nlm.nih.gov/articles/PMC6731745) · [Leroy 2009](https://doi.org/10.1016/j.obhdp.2009.04.002) *(запис у базі)* · [Rubinstein, Meyer, Evans 2001](https://doi.org/10.1037/0096-1523.27.4.763) *(анотація)*
 
@@ -183,7 +183,7 @@
 **Джерела.** [TU Darmstadt](https://www.owl.tu-darmstadt.de/media/owl/schreibtechniken_und__uebungen/ALPEN-Methode.pdf) · [Karrierebibel](https://karrierebibel.de/alpen-methode/)
 
 ### M-043 · Буфер 40% часу (правило 60:40)
-**Рішення: брати.** Денний бюджет для запланованих карток дорівнює 60% доступного часу.
+**Рішення: брати сам запас, але 70 % замість 60 %.** Денний бюджет для запланованих карток дорівнює 70 % вільного часу.
 
 **Як працює.** Планують не більше 60% дня, 40% лишають на несподіване й паузи.
 
@@ -193,6 +193,6 @@
 
 **Перевірка ideas.md.** Число 40 % правильне за джерелами ALPEN, але це порада, а не виміряний оптимум.
 
-**Що беремо.** Типово 60/40. Коли накопичено статистику факту, буфер звужується або ширшає за реальним розкидом саме цієї людини, але ніколи не менше 20%.
+**Що беремо.** Узгоджене правило програми: 70 % вільного часу (4.9 ігрової половини). Воно м’якше за 60/40, бо програма ще й виправляє самі оцінки, а в симуляції 70 % із поправкою тримали день. Коли накопичено статистику факту, буфер звужується або ширшає за реальним розкидом саме цієї людини, але ніколи не менше 20%.
 
 **Джерела.** [TU Darmstadt](https://www.owl.tu-darmstadt.de/media/owl/schreibtechniken_und__uebungen/ALPEN-Methode.pdf) · [Halkjelsvik & Jørgensen 2018, відкрита книжка](https://rd.springer.com/content/pdf/10.1007/978-3-319-74953-2.pdf) · [Buehler, Griffin, Ross 1994](https://bear.warrington.ufl.edu/brenner/mar7588/Papers/buehler-et-al-1994.pdf) · [Agile Business Consortium](https://www.agilebusiness.org/resource/what-is-moscow-prioritization/)
