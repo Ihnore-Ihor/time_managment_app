@@ -200,7 +200,42 @@ describe("пристрої", () => {
     expect(phone.engine.status().phase).toBe("signed-out");
     expect(phone.titles()).toEqual(["До відключення"]);
     expect(await refusal(phone.account.createLinkCode())).toBe("revoked");
+    // Повернутися можна одразу, і зроблене без зв'язку не губиться.
+    await phone.store.mutate((tx) => tx.create("cards", { title: "Поки відключений" }));
+    const { code: link } = await pal.account.createLinkCode();
+    await phone.account.link({ code: link, deviceName: "iPhone знову" });
+    await settle(phone, pal);
+    for (const client of [pal, phone]) {
+      expect(client.titles()).toEqual(["До відключення", "Поки відключений", "Після відключення"].sort());
+    }
+    await pal.account.revokeDevice(keyOf(phone).device);
     expect(await refusal(phone.account.replaceWords())).toBe("revoked");
+  });
+
+  test("код, виданий пристроєм перед відключенням, гасне разом із ним", async () => {
+    const pal = await friend(server, host, { ip: "10.3.0.20" });
+    const thief = await second(server, pal, { ip: "10.3.0.21" });
+    const { code: link } = await thief.account.createLinkCode();
+    await pal.account.revokeDevice(keyOf(thief).device);
+    const helper = await makeClient(server, { ip: "10.3.0.22" });
+    expect(await refusal(helper.account.link({ code: link, deviceName: "?" }))).toBe("bad-code");
+  });
+
+  test("запис стерто з іншого пристрою: дані лишаються тут і переходять у новий", async () => {
+    const pal = await friend(server, host, { ip: "10.3.0.23" });
+    const phone = await second(server, pal, { ip: "10.3.0.24" });
+    await phone.store.mutate((tx) => tx.create("cards", { title: "Моє" }));
+    await settle(phone, pal);
+    await pal.account.deleteAccount();
+    await phone.sync();
+    expect(phone.engine.status().phase).toBe("signed-out");
+    expect(phone.titles()).toEqual(["Моє"]);
+    const { code: invite } = await host.account.createInvite();
+    expect(String(await phone.account.join({ code: invite, name: "Я", deviceName: "?" }).catch((e: Error) => e.message))).toBe("other-person");
+    await phone.account.join({ code: invite, name: "Я знову", deviceName: "iPhone", keepData: true });
+    await phone.sync();
+    const next = await second(server, phone, { ip: "10.3.0.25" });
+    expect(next.titles()).toEqual(["Моє"]);
   });
 
   test("загублений телефон: відключити зі стиранням", async () => {
