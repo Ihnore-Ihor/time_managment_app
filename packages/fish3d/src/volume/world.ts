@@ -399,7 +399,7 @@ export class World {
 
   // ---------- кадр ----------
   update(dt: number): boolean {
-    const passed = Math.min(dt, 0.5) // повільний пристрій теж має затихнути за три секунди, а не за десять
+    const passed = Math.min(dt, 0.5) // спуск, переліт і затихання йдуть за справжнім часом і на повільному пристрої
     dt = Math.min(dt, 1 / 20)
     let busy = false
     const u = this.shade.u
@@ -409,10 +409,10 @@ export class World {
       busy = this.lively > 0
     }
     if (u.uWave.value > 0.0451) { u.uWave.value += (0.045 - u.uWave.value) * (1 - Math.exp(-dt * 0.9)); busy = true; this.poke() }
-    if (this.stepLaunch(dt)) { busy = true; const c = this.cam, g = this.goalCam, k = 1 - Math.exp(-dt * 3.2); c.at.lerp(g.at, k); c.turn += (g.turn - c.turn) * k; c.tilt += (g.tilt - c.tilt) * k; c.dist += (g.dist - c.dist) * k; this.poke() }
+    if (this.stepLaunch(passed)) { busy = true; const c = this.cam, g = this.goalCam, k = 1 - Math.exp(-passed * 3.2); c.at.lerp(g.at, k); c.turn += (g.turn - c.turn) * k; c.tilt += (g.tilt - c.tilt) * k; c.dist += (g.dist - c.dist) * k; this.poke() }
     else if (this.fly < 1) {
       busy = true
-      this.fly = Math.min(1, this.fly + dt / (this.far ? 0.8 : 0.5))
+      this.fly = Math.min(1, this.fly + passed / (this.far ? 0.8 : 0.5))
       const f = this.from, g = this.goalCam, c = this.cam, e = this.far ? easeInOut(this.fly) : easeOut(this.fly)
       c.at.lerpVectors(f.at, g.at, e)
       for (const k of ['turn', 'tilt', 'dist'] as const) c[k] = f[k] + (g[k] - f[k]) * e
