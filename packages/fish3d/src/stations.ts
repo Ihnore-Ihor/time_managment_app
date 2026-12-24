@@ -19,15 +19,15 @@ export const YARD = { x: 10.2, y: 0, z: -1.2 }
 export const BONE = { x: -15, y: -5.2, z: 0 }
 
 const TALL: Record<Station, View> = {
-  yard: { at: [10.2, 1.25, -1.0], turn: -24, tilt: 27, w: 3.7, h: 6.3, cut: 24 },
-  harbour: { at: [-9.0, 0.9, -2.6], turn: 12, tilt: 17, w: 5.4, h: 8.2, cut: 24 },
+  yard: { at: [10.1, 1.2, -1.1], turn: -40, tilt: 21, w: 4.3, h: 6.0, cut: 24 },
+  harbour: { at: [-8.6, 0.9, -2.6], turn: 12, tilt: 17, w: 5.4, h: 8.2, cut: 24 },
   pier: { at: [2.0, 0.55, 0], turn: 0, tilt: 5, w: 4.5, h: 6.6, cut: 2.2 },
-  deep: { at: [-1.6, -4.1, 0], turn: 0, tilt: 0, w: 4.2, h: 7.6, cut: 2.2 },
+  deep: { at: [-1.6, -3.75, 0], turn: 0, tilt: 0, w: 4.2, h: 8.0, cut: 2.2 },
   bone: { at: [BONE.x, BONE.y, 0], turn: 0, tilt: 0, w: 2.35, h: 4.1, cut: 2.2 },
 }
 const WIDE: Record<Station, View> = {
   yard: { at: [10.0, 1.2, -1.0], turn: -52, tilt: 17, w: 7.4, h: 4.2, cut: 24 },
-  harbour: { at: [-9.6, 1.0, -2.2], turn: 8, tilt: 12, w: 9.5, h: 5.2, cut: 24 },
+  harbour: { at: [-8.9, 1.0, -2.2], turn: 8, tilt: 12, w: 9.5, h: 5.2, cut: 24 },
   pier: { at: [1.3, 0.75, 0], turn: 0, tilt: 4, w: 8.6, h: 4.9, cut: 2.2 },
   deep: { at: [-1.6, -3.3, 0], turn: 0, tilt: 0, w: 9.0, h: 6.0, cut: 2.2 },
   bone: { at: [BONE.x, BONE.y, 0], turn: 0, tilt: 0, w: 4.4, h: 2.5, cut: 2.2 },

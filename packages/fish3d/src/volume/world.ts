@@ -270,6 +270,8 @@ export class World {
     this.aim(); // камера веде човен
     return true
   }
+  /** Камера стоїть: підписи можна показувати. */
+  get steady() { return this.fly >= 1 && this.launch < 0 && Math.abs(this.yaw) < 0.01 && !this.held }
   get launching() { return this.launch >= 0 }
   /** Дотик під час видовища: одразу кінець. */
   skip() {

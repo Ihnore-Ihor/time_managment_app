@@ -75,12 +75,15 @@ export function skeleton(b: Builder, p: HullPlan) {
   }
 }
 
+/** Фарба планширу: у кожної цілі своя, стала для її id. */
+const trim = (g: Goal) => { let h = 7; for (const c of g.id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return ['paint', 'rust', 'clay', 'moss'][h % 4] }
+
 /** Планшир відсіку: з'являється, коли в ньому не лишилось незробленого. */
-function cap(b: Builder, p: HullPlan, i: number) {
+function cap(b: Builder, p: HullPlan, i: number, mat: string) {
   const s = p.sections[i], N = 4
   for (const q of [1, -1] as const) for (let k = 0; k < N; k++) {
     const A = side(p.kind, s.x0 + ((s.x1 - s.x0) * k) / N, 1, q, 0.015), B = side(p.kind, s.x0 + ((s.x1 - s.x0) * (k + 1)) / N, 1, q, 0.015)
-    b.beam([A[0], A[1] + 0.03, A[2]], [B[0], B[1] + 0.03, B[2]], 0.13, 0.05, 'paint')
+    b.beam([A[0], A[1] + 0.03, A[2]], [B[0], B[1] + 0.03, B[2]], 0.13, 0.05, mat)
   }
   const mid = (s.x0 + s.x1) / 2, m = slice(p.kind, mid)
   b.beam([mid, m.gy - 0.12, -m.gw + 0.02], [mid, m.gy - 0.12, m.gw - 0.02], 0.16, 0.035, 'woodLight')
@@ -150,7 +153,7 @@ export class GoalBoat {
     this.base = this.mesh(b)
     for (const s of this.plan.sections) {
       for (const slot of s.planks) { const l: Live = { slot, state: slot.plank.state, mesh: null, t: 1, from: null, delay: 0 }; this.live.set(slot.id, l); this.skin(l) }
-      const c = new Builder(); cap(c, this.plan, s.index)
+      const c = new Builder(); cap(c, this.plan, s.index, trim(this.goal))
       const m = this.mesh(c); m.visible = s.done; this.caps.push(m); this.capT.push(1)
     }
     this.ideas = new THREE.InstancedMesh(this.cube('idea'), this.ghost, Math.max(1, this.live.size * CUBES * 2))
@@ -331,6 +334,6 @@ function split(t: [number, number][], n: number, out: (t: [number, number][]) =>
 export function finishedHull(goal: Goal, pal: Palette) {
   const p = planHull(goal), b = new Builder()
   skeleton(b, p)
-  for (const s of p.sections) { for (const q of s.planks) plankGeometry(b, p, q, 'done'); cap(b, p, s.index) }
+  for (const s of p.sections) { for (const q of s.planks) plankGeometry(b, p, q, 'done'); cap(b, p, s.index, trim(goal)) }
   return b.build(pal)
 }

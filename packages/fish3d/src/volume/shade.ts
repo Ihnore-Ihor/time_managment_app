@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import type { Palette } from '../theme.ts'
 
 export const LAMPS = 2
-const PAL = 28
+const PAL = 32
 
 const COMMON = /* glsl */ `
 precision highp float;
@@ -143,7 +143,7 @@ void main(){
   for(int i=0;i<${LAMPS};i++){
     if(uLamp[i].y<0.) continue;
     vec3 d = uLamp[i].xyz-vP; float r = length(d); d/=r;
-    vec3 h = normalize(vec3(R.x*1.0,max(R.y,.02)*.38,R.z)); vec3 g = normalize(vec3(d.x,d.y*.38,d.z)); // відблиск витягнуто до ока
+    float k = mix(.34,1.,clamp(R.y*1.4,0.,1.)); vec3 h = normalize(vec3(R.x,max(R.y,.02)*k,R.z)); vec3 g = normalize(vec3(d.x,d.y*k,d.z)); // відблиск витягнуто до ока
     col += uLampC[i]*(pow(max(0.,dot(h,g)),110.)*.85/(1.+r*.16)+.05*max(0.,d.y)/(1.+r*r*.25));
   }
   col = paint(col, vec3(vP.x*.55,dist*.02,vP.z*1.3), 9.);
