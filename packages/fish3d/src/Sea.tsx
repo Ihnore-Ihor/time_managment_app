@@ -156,7 +156,7 @@ export function Sea({ data, station, selected = null, look = station === 'deep' 
         {size && flatBox && size.w > 0 && size.h > 0 && <>
           {showFlat && <div className="sea-pad" style={{ background: palette.shallow }}><FlatFull data={data} station={station} selected={selected} palette={palette} size={size} pad={pad} /></div>}
           {real !== 'flat' && <Guard onError={() => setBroken('error')}><Suspense fallback={null}>
-            <SeaCanvas data={data} station={station} selected={selected} look={real} palette={palette} still={still} inset={pad} pixel={size.w < 700 ? 3 : 4}
+            <SeaCanvas data={data} station={station} selected={selected} look={real} palette={palette} still={still} inset={pad} width={size.w} height={size.h} pixel={size.w < 700 ? 3 : 4}
               onHandle={setHandle} onAnchors={setSpots} onBeat={onB} onLost={() => setBroken('lost')} onReady={() => setReady(true)} />
           </Suspense></Guard>}
         </>}

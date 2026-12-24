@@ -9,7 +9,7 @@ for (const [p, o] of Object.entries(r.metafile.outputs)) if (o.entryPoint?.endsW
 const sum = (list) => list.reduce((a, f) => { const b = Buffer.from(f.contents); return [a[0] + b.length, a[1] + gzipSync(b, { level: 9 }).length, a[2] + brotliCompressSync(b).length] }, [0, 0, 0])
 const show = (n, l) => { const [a, b, c] = sum(l); console.log(`${n}: ${kb(a)}, gzip ${kb(b)}, brotli ${kb(c)}`) }
 show('Легка частина (плаский вигляд, підписи, значок)', r.outputFiles.filter((f) => eager.has(f.path)))
-show("Об'ємна частина (three, r3f, моделі), окремо", r.outputFiles.filter((f) => !eager.has(f.path)))
+show("Об'ємна частина (three і моделі), окремо", r.outputFiles.filter((f) => !eager.has(f.path)))
 const by = {}
 for (const o of Object.values(r.metafile.outputs)) for (const [p, i] of Object.entries(o.inputs)) { const k = /models\.ts/.test(p) ? 'моделі' : /node_modules\/three\//.test(p) ? 'three' : /node_modules/.test(p) ? 'r3f та його залежності' : 'свій код'; by[k] = (by[k] ?? 0) + i.bytesInOutput }
 console.log(Object.entries(by).map(([k, v]) => `${k} ${kb(v)}`).join(', ') + ' (без стискання)')

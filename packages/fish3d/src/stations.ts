@@ -29,7 +29,7 @@ const TALL: Record<Station, View> = {
   // Верф: вид із корми, ніс угору, відсіки лежать смугами
   yard: { at: [10.2, 0.95, -0.75], turn: 180, tilt: 35, w: 2.65, h: 4.9, ...FJORD },
   harbour: { at: [-8.4, 0.9, -2.8], turn: 12, tilt: 25, w: 5.9, h: 8.6, ...BAY },
-  pier: { at: [0.15, 0.75, 0], turn: 0, tilt: 5, w: 5.4, h: 6.6, ...SEA },
+  pier: { at: [0.6, 0.75, 0], turn: 0, tilt: 5, w: 6.2, h: 6.6, ...SEA },
   deep: { at: [-1.6, -3.75, 0], turn: 0, tilt: 0, w: 4.2, h: 8.0, ...SEA },
   bone: { at: [BONE.x, BONE.y, 0], turn: 0, tilt: 0, w: 2.35, h: 4.1, ...SEA },
 }

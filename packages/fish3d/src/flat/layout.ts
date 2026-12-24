@@ -10,7 +10,7 @@ const BOX: Record<Station | 'stern', { tall: [number, number, number, number]; w
   yard: { tall: [0.12, 0.75, 5.5, 5.2], wide: [0.1, 0.85, 7.5, 4.4] },
   stern: { tall: [0, 0.15, 2.7, 4.9], wide: [0, 0.15, 2.7, 4.9] },
   harbour: { tall: [0, 1.0, 6.2, 7.4], wide: [0, 1.0, 10.5, 5.6] },
-  pier: { tall: [0.15, 0.75, 5.4, 6.6], wide: [0.8, 0.75, 8.6, 4.9] },
+  pier: { tall: [0.6, 0.75, 6.2, 6.6], wide: [0.8, 0.75, 8.6, 4.9] },
   deep: { tall: [-1.6, -3.75, 4.2, 8.0], wide: [-1.6, -3.3, 9.0, 6.0] },
   bone: { tall: [0, 0, 2.3, 4.0], wide: [0, 0, 4.3, 2.4] },
 }
