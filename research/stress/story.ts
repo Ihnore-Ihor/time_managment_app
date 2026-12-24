@@ -27,6 +27,8 @@ export class Story {
   readonly title: string
   readonly who: string
   notebook = ''
+  /** Довгі історії рахуємо в середньому на день. */
+  perDay = 0
   leaves = ''
   good = ''
   bad = ''
@@ -150,7 +152,10 @@ export class Story {
   }
   text(): string {
     const out = [`## ${this.title}`, '', this.who, ...this.lines, '']
-    out.push(`**Рахунок.** Дотиків ${this.touches}, з них набрано рядків ${this.typed}; запитань від програми ${this.asked}.${this.notebook ? ` ${this.notebook}` : ''}`, '')
+    out.push(this.perDay
+      ? `**Рахунок.** У середньому на день: дотиків ${(this.touches / this.perDay).toFixed(1).replace('.', ',')}, з них набрано рядків ${(this.typed / this.perDay).toFixed(1).replace('.', ',')}; запитань від програми за весь час ${this.asked}.`
+      : `**Рахунок.** Дотиків ${this.touches}, з них набрано рядків ${this.typed}; запитань від програми ${this.asked}.`, '')
+    if (this.notebook) out.push(`**У блокноті.** ${this.notebook}`, '')
     if (this.leaves) out.push(`**Де людина кине програму.** ${this.leaves}`, '')
     if (this.good) out.push(`**Що правила зробили добре.** ${this.good}`, '')
     if (this.bad) out.push(`**Що погано.** ${this.bad}`, '')

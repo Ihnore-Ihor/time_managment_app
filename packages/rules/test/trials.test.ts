@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   accept, addDays, canFire, capacityOf, closeDay, coldStart, deadlines, finish, forecastOf, goalDates, instantOf, isEasy, kindOf, lowPower, noteDone, openDay,
-  opponent, place, placeMany, proposeDay, returnsOf, reviewList, rhythm, setFree, setStrict, setToday, start, stop, STRICT, stuckToAsk, suggestTune, welcome,
+  opponent, place, placeMany, proposeDay, returnsOf, reviewList, rhythm, setCare, setFree, setStrict, setToday, start, stop, STRICT, stuckToAsk, suggestTune, weekHours, welcome,
 } from '../src/index.ts'
 import { Kit } from './kit.ts'
 
@@ -201,4 +201,48 @@ test('вечірні двері: підняти сьогоднішню межу 
     assert.ok(capacityOf(t.v).min <= was)
   }
   void place
+})
+
+test('побут не з’їдає місце цілей: межа робочих годин його не стосується, лише вільний час', () => {
+  // Офіс 8 годин, увечері вільно 5: під план 3,5 год, з них на роботу лишається менше.
+  const k = new Kit(MON, 1080, { free: [300, 300, 300, 300, 300, 0, 0], outside: [480, 480, 480, 480, 480, 0, 0] })
+  const { dirs: home } = k.goal('Дім'); const { dirs: own } = k.goal('Своє')
+  k.do([{ table: 'goals', id: k.world.directions[home[0]!]!.goalId, set: { kind: 'base' } }])
+  const cap = capacityOf(k.v)
+  assert.deepEqual([cap.min, cap.homeMin], [95, 115])
+  const wash = k.card('Прання й вечеря', { directionId: home[0]!, estimateMin: 90, timebox: true })
+  const work = k.card('Курс', { directionId: own[0]!, estimateMin: 90, timebox: true })
+  assert.ok(place(k.v, wash).ok)
+  k.do(place(k.v, wash).ok ? accept(k.v, [{ cardId: wash, portionMin: null, costMin: 90, why: 'any' }]) : [])
+  assert.equal(place(k.v, work).ok, true)
+  // Обидві зроблено: перепрацювання немає, у години тижня йде лише курс.
+  k.do(accept(k.v, [{ cardId: work, portionMin: null, costMin: 90, why: 'any' }]))
+  for (const id of [wash, work]) { k.run(id).wait(90); k.do(finish(k.v, id)!.changes) }
+  assert.equal(closeDay(k.v).end.calm, true)
+  assert.equal(weekHours(k.v).min, 5 * 480 + 90)
+  // Понад робочу межу курсу вже не можна, а посуд іще можна.
+  const more = k.card('Ще курс', { directionId: own[0]!, estimateMin: 60 })
+  const dish = k.card('Посуд', { directionId: home[0]!, estimateMin: 20, timebox: true })
+  assert.deepEqual([place(k.v, more).ok, place(k.v, dish).ok], [false, true])
+})
+
+test('прибирання в неділю: чотири години побуту без жодного запитання, роботи лише дві', () => {
+  const k = new Kit('2026-03-08')
+  const { goal, dirs } = k.goal('Дім')
+  k.do([{ table: 'goals', id: goal, set: { kind: 'base' } }])
+  for (let i = 0; i < 4; i++) k.card(`Кімната ${i}`, { directionId: dirs[0]!, estimateMin: 60, timebox: true })
+  const all = placeMany(k.v, Object.keys(k.world.cards))
+  assert.equal(all.placed.length, 4)
+  k.do(all.changes)
+  const fifth = k.card('П’ята', { directionId: dirs[0]!, estimateMin: 60, timebox: true })
+  assert.equal(place(k.v, fifth).ok, false)
+})
+
+test('багато догляду вдома: робоча стеля тижня стає сорок годин', () => {
+  const k = new Kit(MON, 540, { free: Array(7).fill(300), outside: [360, 360, 360, 360, 360, 0, 0] })
+  const was = capacityOf(k.v).min
+  k.do(setCare(k.v, true))
+  assert.ok(capacityOf(k.v).min < was)
+  k.do(setCare(k.v, false))
+  assert.equal(capacityOf(k.v).min, was)
 })

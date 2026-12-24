@@ -2,7 +2,7 @@ export * from './types.ts'
 export { LIMITS, limitsOf, STRICT, type Limits, type Strict } from './limits.ts'
 export { addDays, dayAt, daysBetween, instantOf, minuteOfDay, today, weekday, weekOf } from './time.ts'
 export {
-  apply, dayRec, emptyWorld, energyOf, goalOf, isLive, newCard, newDirection, newGoal, newMe, undo, weekRec,
+  apply, dayRec, emptyWorld, energyOf, goalOf, isHome, isLive, newCard, newDirection, newGoal, newMe, undo, weekRec,
 } from './world.ts'
 export { forecast, roundMin, similar, sumForecast, type Forecast, type History } from './forecast.ts'
 export {
@@ -10,7 +10,7 @@ export {
   type Stage, type View,
 } from './view.ts'
 export {
-  capacityOf, dayState, kindOf, loadOf, outsideOf, overOf, usualFree, weekHours,
+  capacityOf, countedOn, dayState, homeOn, kindOf, loadOf, outsideOf, overOf, usualFree, weekHours,
   type Capacity, type CapWhy, type DayKind, type DayState, type Level, type OnDay,
 } from './capacity.ts'
 export {
@@ -24,7 +24,7 @@ export {
 } from './timer.ts'
 export { canWake, deadlines, goalDates, goalState, setGoal, sharesOf, type DirectionState, type DueRisk, type GoalState } from './goals.ts'
 export {
-  cleanStart, dropDates, endOffDays, reviewList, rhythm, setFocus, setFree, setStrict, silentGoals, spanState, stuckMap, stuckToAsk, suggestTune,
+  cleanStart, dropDates, endOffDays, reviewList, rhythm, setCare, setFocus, setFree, setStrict, silentGoals, spanState, stuckMap, stuckToAsk, suggestTune,
   takeOffDays, weekState, welcome,
   type ReviewItem, type ReviewWhy, type StuckMap, type Tune, type WeekState, type Welcome,
 } from './week.ts'

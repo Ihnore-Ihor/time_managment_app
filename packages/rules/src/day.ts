@@ -1,9 +1,9 @@
 import { roundMin } from './forecast.ts'
 import {
-  capacityOf, dayState, kindOf, levelOf, loadOf, usualFree, type DayState, type Level,
+  capacityOf, countedOn, dayState, kindOf, levelOf, loadOf, usualFree, type DayState, type Level,
 } from './capacity.ts'
 import { addDays, daysBetween, weekday, weekOf } from './time.ts'
-import { apply, dayRec, energyOf, goalOf, isLive, repeatRoot, weekRec } from './world.ts'
+import { apply, dayRec, energyOf, goalOf, isHome, isLive, repeatRoot, weekRec } from './world.ts'
 import {
   dueMatters, forecastOf, leftOf, liveCards, look, returnsOf, running, spentOn, stageOf, workedOn, type View,
 } from './view.ts'
@@ -119,7 +119,7 @@ export function optionsFor(view: View, card: Card, day: Day, portionMin: Min | n
   const urgent = dueMatters(view, card) && card.due! <= addDays(day, 1)
   const swap = swapFor(view, card, day, portionMin)
   if (swap) out.push(swap)
-  const room = cap.min - loadOf(view, day).loadMin
+  const room = roomFor(view, card, day)
   if (room >= 15 && leftOf(view, card) > room) out.push({ kind: 'bite', portionMin: Math.floor(room / 5) * 5 })
   const later = laterDay(view, card, day)
   if (later) out.push({ kind: 'later', day: later })
@@ -132,6 +132,12 @@ export function optionsFor(view: View, card: Card, day: Day, portionMin: Min | n
   // Строк сьогодні чи завтра: «потім» не є виходом, тож іде останнім.
   if (urgent) out.sort((a, b) => Number(a.kind === 'later') - Number(b.kind === 'later'))
   return out
+}
+
+/** Скільки місця є саме для цієї справи: побут має ще й своє окреме. */
+function roomFor(view: View, card: Card, day: Day): Min {
+  const load = loadOf(view, day)
+  return capacityOf(view, day).min - load.loadMin + (isHome(view.world, card) ? load.homeLeft : 0)
 }
 
 function swapFor(view: View, card: Card, day: Day, portionMin: Min | null): Option | null {
@@ -173,8 +179,7 @@ export function laterDay(view: View, card: Card, from: Day): Day | null {
     const day = addDays(from, i)
     if (card.due && card.due >= from && day > card.due) return null
     if (kindOf(view, day) !== 'work') continue
-    const room = capacityOf(view, day).min - loadOf(view, day).loadMin
-    if (room >= Math.min(left, 60)) return day
+    if (roomFor(view, card, day) >= Math.min(left, 60)) return day
   }
   return null
 }
@@ -276,7 +281,9 @@ export function proposeDay(view: View, max = view.limits.proposeCards, skip: rea
   if (cap.kind !== 'work' || dayRec(view.world, view.day).closedAt !== null) return []
   const onDay = new Set(activeOn(view, view.day).map(p => p.cardId))
   const low = dayRec(view.world, view.day).low
-  let room = cap.min * L.proposeFill - loadOf(view).loadMin
+  const now = loadOf(view)
+  let work = cap.min * L.proposeFill - now.loadMin
+  let home = now.homeLeft
   const list = liveCards(view)
     .filter(c => !onDay.has(c.id) && !skip.includes(c.id) && stageOf(view, c) !== 'stale')
     .map(card => ({ card, ...scoreOf(view, card) }))
@@ -287,7 +294,10 @@ export function proposeDay(view: View, max = view.limits.proposeCards, skip: rea
   let heavy = loadOf(view).cards.filter(c => energyOf(view.world.cards[c.cardId]!) === 'heavy').length
   const strong = list.some(x => x.score >= 20)
   for (const x of list) {
-    if (out.length >= max || room < 10) break
+    const atHome = isHome(view.world, x.card)
+    const room = work + (atHome ? home : 0)
+    if (out.length >= max || work + home < 10) break
+    if (room < 10) continue
     if (strong && x.score < 5 && out.length >= 3) break // порожнє місце є нормою
     const left = leftOf(view, x.card)
     if (low && !isEasy(view, x.card)) continue
@@ -298,7 +308,9 @@ export function proposeDay(view: View, max = view.limits.proposeCards, skip: rea
     const portion = left * weight <= room + TOLERANCE ? null : biteOf(room / weight, left, x.score >= 60)
     if (portion === 0) continue
     out.push({ cardId: x.card.id, portionMin: portion, costMin: portion ?? left, why: x.why })
-    room -= (portion ?? left) * weight
+    const cost = (portion ?? left) * weight
+    const own = atHome ? Math.min(home, cost) : 0
+    home -= own; work -= cost - own
     if (isHeavy) heavy++
   }
   return out
@@ -420,7 +432,7 @@ export function powerBack(view: View): Change[] {
  */
 export function dayBroke(view: View): { changes: Change[]; keep: Id[]; back: Id[]; stillDue: Id[] } {
   const cap = capacityOf(view)
-  let room = cap.min - workedOn(view, view.day)
+  let room = cap.min - countedOn(view, view.day)
   const live = running(view.world)
   const open = loadOf(view).cards.filter(c => !c.done && view.world.placements[placementId(c.cardId, view.day)]?.offAt === null)
     .map(c => ({ ...c, s: c.cardId === live?.cardId ? 1000 : scoreOf(view, view.world.cards[c.cardId]!).score }))

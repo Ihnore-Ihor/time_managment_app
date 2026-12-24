@@ -1,5 +1,5 @@
 import { addDays, daysBetween, instantOf, weekday, weekOf } from './time.ts'
-import { dayRec, energyOf, weekRec } from './world.ts'
+import { dayRec, energyOf, isHome, weekRec } from './world.ts'
 import { leftOf, spentOn, workedOn, type View } from './view.ts'
 import type { Card, Day, Id, Min } from './types.ts'
 
@@ -16,6 +16,8 @@ export interface Capacity {
   min: Min
   /** Стеля: далі програма не допомагає. */
   ceil: Min
+  /** Окреме місце лише для побуту понад межу: 10 годин на день і 48 на тиждень стосуються роботи, а не миття посуду. */
+  homeMin: Min
   /** Скільки разів цього тижня ще можна взяти понад межу. */
   pushesLeft: number
   /** Перша частина є початком, решта поправками зі знаком. */
@@ -38,7 +40,7 @@ export function tooLongRun(view: View, day: Day): boolean {
     const rec = dayRec(view.world, d)
     if (rec.kind === 'rest' || rec.kind === 'off') return false
     if (rec.borrowed && rec.paidOn && rec.paidOn >= day) return false // відпочинок уже призначено
-    if (workedOn(view, d) <= (rec.kind === null && usualFree(view, d) <= 0 ? view.limits.restMin : 15)) return false
+    if (workedOn(view, d) - homeOn(view, d) <= (rec.kind === null && usualFree(view, d) <= 0 ? view.limits.restMin : 15)) return false
   }
   return true
 }
@@ -90,10 +92,10 @@ function squeeze(view: View, day: Day, own: Min): Min {
   return Math.min(own, Math.max(today > 0 ? L.crumbs : L.restMin, Math.min(level, fit(own, today))))
 }
 
-/** Години за сім днів до цього дня включно, разом із роботою поза програмою. */
+/** Години роботи за сім днів до цього дня включно, разом із роботою поза програмою, без побуту. */
 export function weekHours(view: View, day: Day = view.day): { min: Min; level: 'ok' | 'high' | 'red' } {
   let min = 0
-  for (let i = 0; i < 7; i++) { const d = addDays(day, -i); min += workedOn(view, d) + outsideOf(view, d) }
+  for (let i = 0; i < 7; i++) { const d = addDays(day, -i); min += workedOn(view, d) - homeOn(view, d) + outsideOf(view, d) }
   return { min, level: min > view.limits.weekRed ? 'red' : min > view.limits.weekAll ? 'high' : 'ok' }
 }
 
@@ -105,16 +107,17 @@ export function usualFree(view: View, day: Day): Min {
 }
 
 /** Межа без поправок на вчора, втому й вечір. */
-function base(view: View, day: Day): { min: Min; why: CapWhy } {
+function base(view: View, day: Day): { min: Min; why: CapWhy; home: Min } {
   const L = view.limits
   const rec = dayRec(view.world, day)
   const kind = kindOf(view, day)
-  if (kind !== 'work') return { min: L.restMin, why: kind }
-  if (rec.borrowed) return { min: r5(borrowedMax(view, day) * L.share), why: 'borrowed' }
+  // У вихідний побуту вміщається стільки ж, скільки в звичайний день; роботи лише restMin.
+  if (kind !== 'work') return { min: L.restMin, why: kind, home: kind === 'rest' ? Math.max(0, r5(L.freeWork * L.share) - L.restMin) : 0 }
+  if (rec.borrowed) return { min: r5(borrowedMax(view, day) * L.share), why: 'borrowed', home: 0 }
   const own = (rec.free ?? (usualFree(view, day) || L.freeWork)) * L.share
   const room = squeeze(view, day, own)
-  if (r5(room) < r5(own)) return { min: r5(room), why: outsideOf(view, day) > 0 ? 'outside' : 'max' }
-  return { min: r5(own), why: rec.free !== null ? 'today' : 'usual' }
+  if (r5(room) < r5(own)) return { min: r5(room), why: outsideOf(view, day) > 0 ? 'outside' : 'max', home: r5(own) - r5(room) }
+  return { min: r5(own), why: rec.free !== null ? 'today' : 'usual', home: 0 }
 }
 
 /** Позичений день не довший за 8 годин і за 11 разом із роботою поза програмою. */
@@ -123,10 +126,27 @@ function borrowedMax(view: View, day: Day): Min {
   return Math.max(view.limits.crumbs, Math.min(free, view.limits.borrowMax, view.limits.dayAllMax - outsideOf(view, day)))
 }
 
+/** Хвилини побуту того дня. */
+export function homeOn(view: View, day: Day): Min {
+  let min = 0
+  for (const [id, m] of view.spentDay.get(day) ?? []) { const c = view.world.cards[id]; if (c && isHome(view.world, c)) min += m }
+  return Math.round(min)
+}
+
+const homeRoom = (view: View, day: Day): Min => {
+  const home = base(view, day).home
+  return dayRec(view.world, day).low ? r5(home * view.limits.lowShare) : home
+}
+
+/** Зроблене, що йде в межу: робота й той побут, який не вмістився в окреме місце. */
+export function countedOn(view: View, day: Day): Min {
+  return workedOn(view, day) - Math.min(homeOn(view, day), homeRoom(view, day))
+}
+
 /** Перепрацьоване того дня: лише справжня робота, а не сміливий план. */
 export function overOf(view: View, day: Day): Min {
   if (dayRec(view.world, day).borrowed) return 0 // за позичений день платить окремий відпочинок
-  return Math.max(0, workedOn(view, day) - base(view, day).min)
+  return Math.max(0, countedOn(view, day) - base(view, day).min)
 }
 
 /** Чи пішов на цей день один із двох дозволених переборів. */
@@ -168,13 +188,13 @@ export function capacityOf(view: View, day: Day = view.day): Capacity {
   const endsAt = rec.endsAt ?? view.world.me.endsAt
   if (day === view.day && endsAt !== null) {
     const left = (instantOf(day, endsAt, view.now.zone, view.world.me.dayStartMin) - view.now.at) / 60_000
-    cutTo('evening', workedOn(view, day) + Math.max(0, left) * L.share)
+    cutTo('evening', countedOn(view, day) + Math.max(0, left) * L.share)
   }
   const left = pushesLeft(view, day)
   const ceil = rec.borrowed ? Math.max(min, r5(borrowedMax(view, day)))
     : kind === 'work' && !rec.low && left > 0
       ? Math.max(min, Math.min(r5(min * L.ceil), Math.max(L.crumbs, L.dayAllMax - outsideOf(view, day)))) : min
-  return { day, kind, min, ceil, pushesLeft: left, parts }
+  return { day, kind, min, ceil, homeMin: homeRoom(view, day), pushesLeft: left, parts }
 }
 
 export interface OnDay {
@@ -189,7 +209,15 @@ export interface OnDay {
   over: boolean
 }
 
-export interface Load { cards: OnDay[]; loadMin: Min; workedMin: Min }
+export interface Load {
+  cards: OnDay[]
+  /** Що займає межу: робота й побут, який не вмістився в окреме місце. */
+  loadMin: Min
+  /** Зроблене, що йде в межу. */
+  workedMin: Min
+  /** Скільки ще побуту лягає, не займаючи межі. */
+  homeLeft: Min
+}
 
 /** Що займає день. extra: «а якби покласти ще оце». without: «а якби зняти ось ці». */
 export function loadOf(
@@ -221,7 +249,12 @@ export function loadOf(
     c.heavyMin = r5(c.costMin * (view.limits.heavyFactor - 1))
     c.costMin += c.heavyMin
   })
-  return { cards, loadMin: cards.reduce((t, c) => t + c.costMin, 0), workedMin: workedOn(view, day) }
+  const room = homeRoom(view, day)
+  let home = 0
+  if (room > 0) for (const c of cards) { const k = view.world.cards[c.cardId]; if (k && isHome(view.world, k)) home += c.costMin }
+  return {
+    cards, loadMin: cards.reduce((t, c) => t + c.costMin, 0) - Math.min(home, room), workedMin: countedOn(view, day), homeLeft: Math.max(0, room - home),
+  }
 }
 
 function row(view: View, card: Card, day: Day, portionMin: Min | null, over: boolean): OnDay {

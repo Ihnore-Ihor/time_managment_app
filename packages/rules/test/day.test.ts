@@ -25,7 +25,7 @@ const work = (k: Kit, min: number, title = 'Робота') => {
 
 test('межа: 70 % вільних годин, вихідний окремо, усе пояснено', () => {
   const k = new Kit(MON)
-  assert.deepEqual(capacityOf(k.v), { day: MON, kind: 'work', min: 240, ceil: 300, pushesLeft: 2, parts: [{ why: 'usual', min: 240 }] })
+  assert.deepEqual(capacityOf(k.v), { day: MON, kind: 'work', min: 240, ceil: 300, homeMin: 0, pushesLeft: 2, parts: [{ why: 'usual', min: 240 }] })
   assert.equal(capacityOf(k.v, '2026-03-07').kind, 'rest')
   k.do([{ table: 'me', id: 'me', set: { free: [600, 0, 600, 600, 600, 0, 0] } }])
   assert.equal(capacityOf(k.v).min, 420)

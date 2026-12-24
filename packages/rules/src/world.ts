@@ -109,6 +109,9 @@ export const goalOf = (world: World, card: Card): Goal | null => {
   return (dir && world.goals[dir.goalId]) || null
 }
 
+/** Побут, здоров'я, гроші, догляд: справи сталої цілі. Межі робочих годин їх не стосуються (M-174). */
+export const isHome = (world: World, card: Card): boolean => goalOf(world, card)?.kind === 'base'
+
 /** Нерозрізана, незакрита, не чекає й не спить (або час чекання вже минув). */
 export function isLive(card: Card, day: Day): boolean {
   if (card.state === 'open') return true

@@ -16,9 +16,9 @@ function sane(w: World, at: number, zone: string, before: World) {
   const v = look(w, { at, zone })
   for (let i = 0; i < 3; i++) {
     const s = dayState(v, addDays(v.day, i))
-    for (const n of [s.loadMin, s.workedMin, s.freeMin, s.capacity.min, s.capacity.ceil]) assert.ok(Number.isFinite(n) && n >= 0, `число ${n}`)
+    for (const n of [s.homeLeft, s.capacity.homeMin, s.loadMin, s.workedMin, s.freeMin, s.capacity.min, s.capacity.ceil]) assert.ok(Number.isFinite(n) && n >= 0, `число ${n}`)
     assert.ok(s.capacity.ceil >= s.capacity.min)
-    assert.ok(s.capacity.min <= 600)
+    assert.ok(s.capacity.min + s.capacity.homeMin <= 1400 * 0.7 + 5 && s.capacity.min <= 600)
   }
   for (const [t, table] of Object.entries(before)) if (t !== 'me') for (const id in table as object) assert.ok((w as never)[t][id], `${t} ${id} зникло`)
   const pool = proposeDay(v)
@@ -47,7 +47,7 @@ test('200 випадкових життів по 60 дій: жодна обіц�
     let at = instantOf('2026-03-23', 540, zone, 240) // поруч перехід на літній час
     let w = emptyWorld(r() < 0.3 ? { free: [0, 60, 300, 960, 0, 480, 30], outside: [480, 480, 0, 720, 480, 0, 0] } : r() < 0.2 ? { shifts: { from: '2026-03-20', days: [{ free: 60, outside: 720 }, { free: 300, outside: 0 }, { free: 0, outside: 0 }] } } : {})
     const v0 = look(w, { at, zone })
-    w = apply(w, [newGoal(v0.now, 'g', 'Ціль', { due: '2026-04-10' }), newDirection(v0.now, 'd', 'g', 'Напрямок')])
+    w = apply(w, [newGoal(v0.now, 'g', 'Ціль', { due: '2026-04-10' }), newDirection(v0.now, 'd', 'g', 'Напрямок'), newGoal(v0.now, 'b', 'Дім', { kind: 'base' }), newDirection(v0.now, 'h', 'b', 'Побут')])
     for (let step = 0; step < 60; step++) {
       const v = look(w, { at, zone })
       const cards = Object.keys(w.cards)
@@ -57,7 +57,7 @@ test('200 випадкових життів по 60 дій: жодна обіц�
       switch (Math.floor(r() * 30)) {
         case 0: case 1: case 2: case 3: ch = [newCard(w, v.now, id(), `Справа ${ids}`, {
           estimateMin: any([null, 5, 15, 60, 240, 6000]), type: any([null, 'craft', 'routine', 'talk']), due: r() < 0.3 ? addDays(v.day, Math.floor(r() * 9) - 2) : null,
-          directionId: r() < 0.3 ? 'd' : null, repeat: r() < 0.15 ? { everyDays: any([0, 1, 7]), from: any(['done', 'calendar']) } : null, timebox: r() < 0.1,
+          directionId: any([null, null, 'd', 'h']), repeat: r() < 0.15 ? { everyDays: any([0, 1, 7]), from: any(['done', 'calendar']) } : null, timebox: r() < 0.1,
         })]; break
         case 4: case 5: { const x = place(v, c, { day: addDays(v.day, Math.floor(r() * 3)), push: r() < 0.3, portionMin: r() < 0.3 ? 30 : null }); refuse(x); if (x.ok) ch = x.changes; break }
         case 6: case 7: case 8: { const x = start(v, c, id, { fire: r() < 0.2 }); refuse(x); if (x.ok) ch = x.changes; break }

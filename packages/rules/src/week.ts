@@ -2,7 +2,7 @@ import { capacityOf, kindOf, overOf, usualFree } from './capacity.ts'
 import { activeOn, isEasy, proposeDay, scoreOf, takeOff, type Pick } from './day.ts'
 import { deadlines, goalState, sharesOf } from './goals.ts'
 import { addDays, daysBetween, weekday, weekOf } from './time.ts'
-import { STRICT, type Strict } from './limits.ts'
+import { LIMITS, STRICT, type Strict } from './limits.ts'
 import { dayRec, goalAwake, isLive, repeatRoot, weekRec } from './world.ts'
 import { ageOf, dueMatters, leftOf, liveCards, returnsOf, stageOf, workedOn, type View } from './view.ts'
 import type { Card, Change, Day, Id, Min, StuckWhy } from './types.ts'
@@ -223,6 +223,10 @@ export function setStrict(view: View, to: Strict): Change[] {
   if (looser && workedOn(view, view.day) > 0) return []
   return [{ table: 'me', id: 'me', set: { tune: { ...view.world.me.tune, ...next } } }]
 }
+
+/** Багато догляду вдома: робоча стеля тижня нижча, 40 годин замість 48 (M-174). */
+export const setCare = (view: View, much: boolean): Change[] =>
+  [{ table: 'me', id: 'me', set: { tune: { ...view.world.me.tune, weekAll: much ? LIMITS.careWeekAll : LIMITS.weekAll } } }]
 
 /** Прийняти пораду про місткість. */
 export function setFree(view: View, workFree: Min): Change[] {

@@ -1,8 +1,8 @@
-import { capacityOf, kindOf, loadOf } from './capacity.ts'
+import { capacityOf, countedOn, kindOf, loadOf } from './capacity.ts'
 import { sumForecast } from './forecast.ts'
 import { addDays, daysBetween } from './time.ts'
 import { goalAwake, isLive } from './world.ts'
-import { dueMatters, leftOf, workedOn, type View } from './view.ts'
+import { dueMatters, leftOf, type View } from './view.ts'
 import type { Card, Change, Day, Direction, Goal, Id, Min } from './types.ts'
 
 export interface DirectionState {
@@ -136,7 +136,7 @@ export function deadlines(view: View, within = 28): DueRisk[] {
     // Сам день строку не рахуємо, якщо він не сьогодні: здають зазвичай зранку.
     for (let d = view.day; d < due || d === view.day; d = addDays(d, 1)) {
       const cap = capacityOf(view, d)
-      if (cap.kind === 'work') have += Math.max(0, cap.min - (d === view.day ? workedOn(view, d) : 0))
+      if (cap.kind === 'work') have += Math.max(0, cap.min - (d === view.day ? countedOn(view, d) : 0))
     }
     const goals = new Set(mine.map(i => i.card.directionId ? view.world.directions[i.card.directionId]?.goalId : null))
     out.push({

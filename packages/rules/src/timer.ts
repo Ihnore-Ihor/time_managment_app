@@ -1,10 +1,10 @@
-import { capacityOf, loadOf } from './capacity.ts'
+import { capacityOf, countedOn, homeOn, loadOf } from './capacity.ts'
 import { borrowDays, canFire, laterDay, optionsFor, place, placementId, type Option } from './day.ts'
 import { roundMin } from './forecast.ts'
 import { addDays, daysBetween } from './time.ts'
-import { dayRec, goalOf, isLive, newCard, repeatRoot } from './world.ts'
+import { dayRec, goalOf, isHome, isLive, newCard, repeatRoot } from './world.ts'
 import {
-  forecastOf, isForgotten, leftOf, liveCards, running, sessionMin, spentOn, workedOn, type View,
+  forecastOf, isForgotten, leftOf, liveCards, running, sessionMin, spentOn, type View,
 } from './view.ts'
 import type { ActualFrom, Card, Change, Day, Id, Min, Ms, NewId, Session, StuckWhy } from './types.ts'
 
@@ -28,7 +28,8 @@ export function start(view: View, cardId: Id, newId: NewId, ask: { fire?: boolea
   if (live?.cardId === cardId) return { ok: true, changes: [], wip: null }
   const cap = capacityOf(view)
   const changes: Change[] = []
-  if (workedOn(view, view.day) >= cap.ceil * view.limits.blockAt && dayRec(view.world, view.day).fireId !== cardId) {
+  const homeStillFits = isHome(view.world, card) && homeOn(view, view.day) < cap.homeMin
+  if (countedOn(view, view.day) >= cap.ceil * view.limits.blockAt && !homeStillFits && dayRec(view.world, view.day).fireId !== cardId) {
     if (!ask.fire || !canFire(view)) return { ok: false, why: 'shut', options: shutOptions(view, card) }
     changes.push({ table: 'days', id: view.day, set: { fireId: cardId } })
   }
@@ -124,7 +125,7 @@ export function timer(view: View): TimerState | null {
     : (card ? forecastOf(view, card).min : raw) - total
   const L = view.limits
   const signal = isForgotten(view, s, raw) ? 'forgot'
-    : workedOn(view, view.day) >= capacityOf(view).ceil ? 'shut'
+    : countedOn(view, view.day) >= capacityOf(view).ceil && !(card && isHome(view.world, card) && homeOn(view, view.day) < capacityOf(view).homeMin) ? 'shut'
       : left <= 0 ? 'box' : raw >= L.hardBreak ? 'hard' : raw >= L.softBreak ? 'soft' : null
   return { session: s, min: Math.floor(raw), totalMin: Math.floor(total), leftMin: Math.round(left), signal }
 }
