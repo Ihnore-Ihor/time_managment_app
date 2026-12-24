@@ -2,7 +2,7 @@
 import { memo, type ReactNode } from 'react'
 import type { Goal, SeaData, Station } from '../types.ts'
 import type { Palette } from '../theme.ts'
-import { HEAD2D, MARK, TAIL, ribs, spine, wedge, type P2 } from '../bone.ts'
+import { HEAD2D, SIGN_EYE, SIGN_POLYS, TAIL, ribs, spine, wedge, type P2 } from '../bone.ts'
 import { ends, planHull, slice, type HullPlan, type PlankSlot } from '../hull.ts'
 import { CELL, FLAT_MOORING, bonePoint, clumps, frameOf, isBoneUp, rnd } from './layout.ts'
 
@@ -72,8 +72,8 @@ function PlankFlat({ h, s, m }: { h: HullPlan; s: PlankSlot; m: Palette['mats'] 
 
 /** Знак на вітрилі. */
 const Mark = ({ x, y, w, f }: { x: number; y: number; w: number; f: string }) => {
-  const at = (q: P2): P2 => [x + (q[0] / 24 - 0.5) * w, y - (q[1] / 24 - 0.5) * w], ring = (p: P2[]) => d(p.map(at))
-  return <path fillRule="evenodd" fill={f} d={MARK.bone.map((b, i) => ring(b) + (i ? '' : ring(MARK.eye))).join('')} />
+  const at = (q: P2): P2 => [x + (q[0] / 96 - 0.5) * w, y - (q[1] / 96 - 0.25) * w], ring = (p: P2[]) => d(p.map(at))
+  return <path fillRule="evenodd" fill={f} d={SIGN_POLYS.map((b, i) => ring(b) + (i ? '' : ring(SIGN_EYE))).join('')} />
 }
 
 export function BoatFlat({ goal, p, selected, sail }: { goal: Goal; p: Palette; selected?: string | null; sail?: 'open' | 'furled' | null }) {

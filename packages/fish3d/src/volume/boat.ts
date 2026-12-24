@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import type { Goal, PlankState } from '../types.ts'
 import type { Palette } from '../theme.ts'
 import { planHull, side, slice, ends, type HullPlan, type PlankSlot } from '../hull.ts'
-import { MARK } from '../bone.ts'
+import { SIGN_EYE, SIGN_POLYS } from '../bone.ts'
 import { Builder, type V3 } from './geo.ts'
 import type { Shade } from './shade.ts'
 
@@ -22,7 +22,7 @@ function strake(b: Builder, p: HullPlan, x0: number, x1: number, v0: number, v1:
     for (let i = 0; i < N; i++) {
       const a = x0 + ((x1 - x0) * i) / N, c = x0 + ((x1 - x0) * (i + 1)) / N
       q(P(a, v0, out + thick), P(c, v0, out + thick), P(c, v1, out + thick * 0.55), P(a, v1, out + thick * 0.55), [0.74, 0.74, 1, 1])
-      q(P(a, v1, out), P(c, v1, out), P(c, v0, out), P(a, v0, out), 0.62)
+      q(P(a, v1, out), P(c, v1, out), P(c, v0, out), P(a, v0, out), 0.86)
       q(P(a, v1, out + thick * 0.55), P(c, v1, out + thick * 0.55), P(c, v1, out), P(a, v1, out), 1)
       q(P(a, v0, out), P(c, v0, out), P(c, v0, out + thick), P(a, v0, out + thick), 0.5)
     }
@@ -179,7 +179,7 @@ export class GoalBoat {
       if (k <= 0) continue
       const s = l.slot
       for (const d of [1, -1] as const) for (let i = 0; i < CUBES; i++) {
-        const u = (i + 0.5 + (rnd(s.seed, i) - 0.5) * 0.8) / CUBES, v = 0.2 + rnd(s.seed, i + 40) * 0.6, spread = 0.03 + rnd(s.seed, i + 80) ** 2 * 0.22
+        const u = (i + 0.5 + (rnd(s.seed, i) - 0.5) * 0.8) / CUBES, v = 0.3 + rnd(s.seed, i + 40) * 0.4, spread = 0.02 + rnd(s.seed, i + 80) ** 2 * 0.09
         const at = side(this.plan.kind, s.x0 + (s.x1 - s.x0) * u, s.v0 + (s.v1 - s.v0) * v, d, spread)
         const z = 0.045 + rnd(s.seed, i + 120) * 0.045
         m.compose(p.set(snap(at[0]), snap(at[1]) + (rnd(s.seed, i + 7) - 0.4) * 0.05, snap(at[2])), q, sc.setScalar(z * k))
@@ -301,17 +301,18 @@ export class GoalBoat {
       const cloth = new THREE.Mesh(s.build(this.pal), this.double)
       this.sail.add(cloth)
       if (mark) { // знак покладено на вітрило дрібними трикутниками, щоб ішов за вигином
-        const e = new Builder(), map = (p: readonly [number, number] | number[], o: number): V3 => P(((p[0] - 12) / 12) * 0.80, 0.5 + ((p[1] - 12) / 12) * 0.62, o)
-        for (const o of [0.02, -0.02]) for (const poly of MARK.bone) {
-          const shape = THREE.ShapeUtils.triangulateShape(poly.map((q) => new THREE.Vector2(q[0], q[1])), poly === MARK.bone[0] ? [MARK.eye.map((q) => new THREE.Vector2(q[0], q[1]))] : [])
-          const all = poly === MARK.bone[0] ? [...poly, ...MARK.eye] : poly
+        const e = new Builder(), map = (p: readonly [number, number] | number[], o: number): V3 => P(((p[0] - 48) / 48) * 0.84, 0.5 + ((p[1] - 24) / 24) * 0.27, o)
+        for (const o of [0.02, -0.02]) for (const [i, poly] of SIGN_POLYS.entries()) {
+          const v2 = (p: typeof poly) => p.map((q) => new THREE.Vector2(q[0], q[1]))
+          const shape = THREE.ShapeUtils.triangulateShape(v2(poly), i ? [] : [v2(SIGN_EYE)])
+          const all = i ? poly : [...poly, ...SIGN_EYE]
           for (const t of shape) split(t.map((i) => all[i]) as [number, number][], 2, (a) => e.tri(map(a[0], o), map(a[1], o), map(a[2], o), 'cat'))
         }
         this.sail.add(new THREE.Mesh(e.build(this.pal), this.double))
       }
       this.rig.add(mast, this.sail)
       this.rig.position.x = x
-      this.rig.rotation.y = -0.5
+      this.rig.rotation.y = 0.32
     }
     this.sail.scale.set(0.35 + 0.65 * open, Math.max(0.07, open), 1)
   }

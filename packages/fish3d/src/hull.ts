@@ -5,7 +5,7 @@ import { hullFor } from './types.ts'
 
 /** Поперечні перерізи: x, низ кіля, скула (пів ширини, висота), борт (пів ширини, висота). */
 type Row = [number, number, number, number, number, number]
-export const HULLS: Record<HullKind, Row[]> = {
+const RAW: Record<HullKind, Row[]> = {
   // Шаланда: плоскодонна, широка, спокійна
   shalanda: [[-2.0, -0.28, 0.38, -0.18, 0.48, 0.43], [-1.3, -0.41, 0.53, -0.27, 0.65, 0.36], [-0.44, -0.47, 0.59, -0.32, 0.72, 0.32], [0.44, -0.47, 0.56, -0.31, 0.71, 0.345],
     [1.19, -0.41, 0.41, -0.22, 0.59, 0.43], [1.75, -0.28, 0.22, -0.06, 0.39, 0.56], [2.15, -0.05, 0.06, 0.16, 0.16, 0.71], [2.38, 0.28, 0.015, 0.45, 0.025, 0.85]],
@@ -16,6 +16,10 @@ export const HULLS: Record<HullKind, Row[]> = {
   barkas: [[-1.85, -0.38, 0.46, -0.22, 0.60, 0.62], [-1.2, -0.52, 0.62, -0.32, 0.80, 0.53], [-0.4, -0.57, 0.68, -0.36, 0.87, 0.48], [0.4, -0.57, 0.65, -0.35, 0.86, 0.50],
     [1.05, -0.51, 0.48, -0.25, 0.71, 0.59], [1.55, -0.38, 0.27, -0.08, 0.48, 0.73], [1.92, -0.14, 0.08, 0.16, 0.20, 0.90], [2.12, 0.22, 0.015, 0.48, 0.025, 1.04]],
 }
+
+/** Розхил бортів: з корми обидва мають бути видні зсередини. */
+const widen = (r: Row): Row => [r[0] * 1.12, r[1] * 1.15, r[2] * 1.2, r[3] * 1.15, r[4] * 1.5, r[5] * 1.42]
+export const HULLS = Object.fromEntries(Object.entries(RAW).map(([k, v]) => [k, v.map(widen)])) as Record<HullKind, Row[]>
 
 export interface Slice { keel: number; cw: number; cy: number; gw: number; gy: number }
 export function slice(kind: HullKind, x: number): Slice {
@@ -44,7 +48,7 @@ const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; 
 /** Розкладає справи цілі по бортах. Порядок дошок збігається з порядком справ, тому нічого не стрибає. */
 export function planHull(goal: Goal, deadline = false): HullPlan {
   const kind = hullFor(goal, deadline), [a, b] = ends(kind)
-  const x0 = a + (kind === 'chaika' ? 0.42 : 0.06), x1 = b - 0.42
+  const x0 = a + (kind === 'chaika' ? 0.46 : 0.06), x1 = b - 0.46
   const n = Math.max(1, goal.sections.length), w = (x1 - x0) / n
   const sections = goal.sections.map((s, i): SectionSlot => {
     const sx0 = x0 + w * i, sx1 = sx0 + w, m = s.planks.length

@@ -428,7 +428,7 @@ while x < 4.8:
     yd.box((x, rnd.uniform(-0.04, 0.04), slip(x) - 0.10), (0.15, 1.75 + rnd.uniform(-0.1, 0.1), 0.10), rnd.choice(["wood", "woodDark", "wood"]), (0, math.atan(0.19), rnd.uniform(-0.03, 0.03)), 0.008)
     x += 0.46
 # риштування з дальнього боку
-SY = 1.32
+SY = 1.62
 for x in (-2.0, -0.7, 0.6):
     for y in (SY, SY + 0.55):
         yd.tube([(x, y, shore(x, y) - 0.2), (x + 0.02, y, 1.95 if y > SY else 1.42)], [0.045, 0.036], 5, "woodLight", 0.06)
@@ -443,7 +443,8 @@ for s in (-0.12, 0.12):
 for i in range(6):
     t = (i + 0.5) / 6
     yd.beam((lerp(-2.45, -2.1, t), SY + 0.15, lerp(0.6, 1.6, t)), (lerp(-2.45, -2.1, t), SY + 0.41, lerp(0.6, 1.6, t)), 0.028, 0.028, "woodLight", 0.003)
-# кран: дві жердини, блок, дошка на линві
+# кран стоїть збоку від човна, щоб не затуляти відсіки з корми
+k0 = len(yd.bm.verts)
 TOP = Vector((-2.35, 0.1, 4.05))
 for s in (-1, 1):
     yd.tube([(-3.1, 0.1 + s * 1.35, 0.55), Vector((-2.75, 0.1 + s * 0.68, 2.3)), TOP + Vector((0, -s * 0.07, 0.14))], [0.075, 0.066, 0.045], 6, "wood", 0.06)
@@ -457,6 +458,10 @@ yd.tube([TOP + Vector((0.10, 0, -0.38)), TOP + Vector((0.12, 0, -1.02))], 0.011,
 for s in (-1, 1):
     yd.tube([TOP + Vector((0.12, 0, -1.02)), TOP + Vector((0.12 + s * 0.42, 0, -1.32))], 0.010, 3, "rope", caps=False)
 yd.box(TOP + Vector((0.12, 0, -1.35)), (1.45, 0.14, 0.045), "woodLight", (0, 0.05, 0), 0.005)
+yd.bm.verts.ensure_lookup_table()
+for v in yd.bm.verts[k0:]:  # поворот на бік і зсув ліворуч від борту
+    x, y, z = v.co
+    v.co = (0.9 + (y - 0.1) * 0.9, 3.0 - (x + 2.35) * 0.62, z + 0.03)
 # стос дощок, козли з недопиляною дошкою, тирса
 for lay in range(5):
     for i in range(4 - lay // 2):
@@ -472,7 +477,7 @@ yd.box((-0.22, -2.75, 1.13), (0.09, 0.025, 0.07), "wood", (0, -0.6, 0), 0.003)
 for i in range(16):
     yd.box((-0.7 + rnd.uniform(-0.45, 0.45), -2.75 + rnd.uniform(-0.35, 0.35), shore(-0.7, -2.75) + 0.03), (0.06, 0.028, 0.012), "woodLight", (rnd.random(), rnd.random(), rnd.random() * 6))
 # казан зі смолою
-px_, py_ = -0.55, 2.75
+px_, py_ = -1.6, 3.1
 pz = shore(px_, py_)
 for i in range(3):
     an = i * 2.09
@@ -483,10 +488,10 @@ for i in range(5):
     an = i * 1.26
     yd.lathe((px_ + 0.05 * math.cos(an), py_ + 0.05 * math.sin(an), pz + 0.02), [(0.035, 0), (0.028, 0.08), (0.004, 0.17 + 0.03 * (i % 2))], 4, "lamp")
     yd.beam((px_ + 0.17 * math.cos(an), py_ + 0.17 * math.sin(an), pz + 0.02), (px_ - 0.03 * math.cos(an), py_ - 0.03 * math.sin(an), pz + 0.06), 0.035, 0.035, "woodDark", 0.004)
-for (bx, by, bs) in ((-2.55, 2.55, 1.15), (-2.2, 2.78, 1.0), (1.05, 2.45, 0.95)):
+for (bx, by, bs) in ((-3.1, 3.1, 1.15), (-2.8, 3.36, 1.0), (0.2, -2.5, 0.95)):
     barrel(yd, (bx, by, shore(bx, by) - 0.02), bs)
 # повітка для інструментів
-hx, hy = -4.35, 2.6
+hx, hy = -2.9, 4.9
 hz = shore(hx, hy) - 0.05
 for sx in (-0.8, 0.8):
     for sy in (-0.55, 0.55):
@@ -513,8 +518,8 @@ marks["yard"] = dict(lamp=(1.88, 0.86, 2.13), slope=0.19, top=0.70, topX=-2.6)
 sh = Part("shores")  # підпори, які вибивають перед спуском
 for x in (-1.5, -0.35, 0.8):
     for s in (-1, 1):
-        sh.beam((x + rnd.uniform(-0.05, 0.05), s * 1.05, slip(x) - 0.08), (x, s * 0.60, slip(x) + 0.62), 0.065, 0.07, "woodLight", 0.005, up=(1, 0, 0))
-        sh.box((x, s * 1.06, slip(x) - 0.06), (0.18, 0.12, 0.06), "woodDark", j=0.005)
+        sh.beam((x + rnd.uniform(-0.05, 0.05), s * 1.38, slip(x) - 0.08), (x, s * 0.80, slip(x) + 0.72), 0.065, 0.07, "woodLight", 0.005, up=(1, 0, 0))
+        sh.box((x, s * 1.39, slip(x) - 0.06), (0.18, 0.12, 0.06), "woodDark", j=0.005)
 parts["shores"] = sh
 
 pn = Part("pine")

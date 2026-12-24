@@ -44,6 +44,8 @@ export interface SeaData {
   stuck?: Stuck | null
   /** Повнота дня, 1 дорівнює денній межі. Човен біля причалу сідає глибше. */
   load?: number
+  /** День закрито: на причалі гаснуть ліхтарі, світиться лише вікно. */
+  closed?: boolean
 }
 
 export type Station = 'yard' | 'harbour' | 'pier' | 'deep' | 'bone'

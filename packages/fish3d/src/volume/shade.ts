@@ -9,7 +9,7 @@ const PAL = 32
 
 const COMMON = /* glsl */ `
 precision highp float;
-uniform vec3 uSkyA, uSkyB, uAmbUp, uAmbDn, uMoonDir, uMoon, uFog, uShal, uDeep, uWarm;
+uniform vec3 uSkyA, uSkyB, uAmbUp, uAmbDn, uMoonDir, uDisc, uMoon, uFog, uShal, uDeep, uWarm;
 uniform vec4 uLamp[${LAMPS}];      // xyz і дальність
 uniform vec3 uLampC[${LAMPS}];
 uniform float uFogD, uCut, uTime, uWave, uPixel, uHaze, uNight, uVeil;
@@ -168,7 +168,7 @@ void main(){
   vec2 o=fract(g)-.5-(vec2(hash(vec3(id,7.)),hash(vec3(id,9.)))-.5)*.6; float star=step(abs(o.x)+abs(o.y),.035+.05*fract(s*77.));
   col += uMoon*star*step(.80,s)*smoothstep(.10,.4,h)*uNight*(1.-cl)*1.3;
   // місяць восьмикутний, з відкушеним краєм
-  vec3 md=normalize(uMoonDir*vec3(1.,.62,1.)); vec3 mx=normalize(cross(vec3(0,1,0),md)); vec3 my=cross(md,mx); vec2 mp=vec2(dot(r,mx),dot(r,my));
+  vec3 md=uDisc; vec3 mx=normalize(cross(vec3(0,1,0),md)); vec3 my=cross(md,mx); vec2 mp=vec2(dot(r,mx),dot(r,my));
   if(dot(r,md)>0.){ float m=step(oct(mp),.043)*step(.036,oct(mp-vec2(.026,.016)));
     col=mix(col,uMoon*1.9+.12,m*(1.-cl*.7)); col+=uMoon*.10*step(oct(mp),.105)+uMoon*.05*step(oct(mp),.19); }
   gl_FragColor = finish(col+haze(eye,eye+r*40.));
@@ -195,6 +195,7 @@ export class Shade {
     this.u = {
       uSkyA: c(), uSkyB: c(), uAmbUp: c(), uAmbDn: c(), uMoon: c(), uFog: c(), uShal: c(), uDeep: c(), uWarm: c(),
       uMoonDir: { value: new THREE.Vector3(-0.45, 0.62, 0.35).normalize() },
+      uDisc: { value: new THREE.Vector3(0, 0.3, -1).normalize() },
       uLamp: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4(0, -99, 0, 1)) },
       uLampC: { value: Array.from({ length: LAMPS }, () => new THREE.Color(0)) },
       uFogD: { value: 0.045 }, uCut: { value: 2.2 }, uTime: { value: 0 }, uWave: { value: 0.045 }, uPixel: { value: 0 }, uHaze: { value: 0.02 }, uNight: { value: 1 }, uVeil: { value: 0 },
