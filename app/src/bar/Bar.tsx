@@ -5,27 +5,24 @@ import {
 } from '@app/rules'
 import { app, isToday, placeOf, shownDay, useApp, type Bar as BarState } from '../data/app.ts'
 import { about, cap, capReason, count, date, DAYS_SHORT, dur, lower, master, nextDays, onDay, tillDay, toDay, where, whyOf } from '../text.ts'
+import { ActionBar } from '@app/cards'
 import { Act, cx, Master } from '../ui/bits.tsx'
-import { EASE, SPRING, anim, calm } from '../ui/motion.ts'
+import { SPRING, anim, calm } from '../ui/motion.ts'
 import { sound } from '../ui/sound.ts'
 
 const LIVES: Partial<Record<BarState['k'], number>> = { measure: 9000, note: 9000 }
 
 /** Смужка дій: одне речення й кілька рівних кнопок, до великого пальця. Нічого не блокує. */
 export function Bar({ inert }: { inert: boolean }) {
-  const { ui } = useApp(), box = useRef<HTMLDivElement>(null)
-  const last = useRef<BarState | null>(null)
-  if (ui.bar) last.current = ui.bar
-  const bar = ui.bar ?? last.current
+  const { ui } = useApp(), bar = inert ? null : ui.bar
   const key = bar ? `${bar.k}:${'id' in bar ? bar.id : ''}:${bar.k === 'over' && bar.open}` : ''
 
   useEffect(() => {
     if (!ui.bar) return
-    void anim(box.current, [{ opacity: 0.4 }, { opacity: 1 }], { duration: 140, easing: EASE })
     const ms = ui.bar.k === 'done' ? (ui.bar.asked ? 6000 : 14000) : ui.bar.k === 'over' && !ui.bar.open ? 9000 : LIVES[ui.bar.k]
     if (!ms) return
     let left = ms
-    const mine = ui.bar, el = box.current!
+    const mine = ui.bar, el = document.querySelector('.tc-bar')!
     // Підказка зникає сама, але не з-під руки чи фокуса.
     const t = setInterval(() => {
       if (el.matches(':hover') || el.contains(document.activeElement)) return
@@ -35,11 +32,7 @@ export function Bar({ inert }: { inert: boolean }) {
     return () => clearInterval(t)
   }, [ui.bar])
 
-  return (
-    <div className={cx('bar', ui.bar && 'open')} role="region" aria-label="Дії" inert={inert || !ui.bar}>
-      <div className="bar-in" ref={box}>{bar && <div className="bar-col" key={key}><Body bar={bar} /></div>}</div>
-    </div>
-  )
+  return <ActionBar topic={key} cardId={bar && 'id' in bar ? bar.id : null} onClose={shut}>{bar && <Body bar={bar} />}</ActionBar>
 }
 
 const T = ({ children, warn }: { children: ReactNode; warn?: boolean }) => <p className={cx('bar-t', warn && 'warn')}>{children}</p>
@@ -132,7 +125,7 @@ const repeatWord = (n: number) => (n === 1 ? 'щодня' : n === 7 ? 'щоти�
 const SIZES = [15, 30, 60, 120, 240, 480]
 export function Sizes({ value, onPick, unknown = true }: { value?: number | null; onPick: (m: number | null) => void; unknown?: boolean }) {
   return <div className="sizes">
-    {SIZES.map(m => <button key={m} type="button" aria-pressed={value === m} style={{ '--w': Math.sqrt(Math.min(m, 240) / 240) }} onClick={() => { sound.link(SIZES.indexOf(m)); onPick(m) }}>{m === 480 ? 'Більше' : dur(m)}</button>)}
+    {SIZES.map(m => <button key={m} type="button" aria-pressed={value === m} style={{ '--w': Math.sqrt(Math.min(m, 240) / 240) }} onClick={() => { sound.play('count', { step: SIZES.indexOf(m) }); onPick(m) }}>{m === 480 ? 'Більше' : dur(m)}</button>)}
     {unknown && <button type="button" className="unknown" onClick={() => onPick(null)}>Не знаю</button>}
   </div>
 }
@@ -285,7 +278,7 @@ function Done({ bar, card }: { bar: Extract<BarState, { k: 'done' }>; card: Card
     if (calm()) return
     ;[...(chain.current?.children ?? [])].forEach((li, i) => {
       void anim(li, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 200, delay: 260 + i * 150, easing: SPRING, fill: 'backwards' })
-      setTimeout(() => sound.link(i), 260 + i * 150)
+      setTimeout(() => sound.play('count', { step: i }), 260 + i * 150)
     })
   }, [r])
   const said = r.playerWon ? `Вийшло ${dur(r.actualMin!)}. Твоя міра була точніша за мою.`

@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import '@promysel/fish3d/fish3d.css'
+import '@app/cards/cards.css'
 import './styles.css'
 import { App } from './App.tsx'
 import { app } from './data/app.ts'

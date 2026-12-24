@@ -68,7 +68,6 @@ export interface Ui {
   small: boolean
   /** Розпочато багато: одна м'яка підказка за день. */
   wip: Id | null
-  drag: Id | null
   mode: Mode
   w: number
   h: number
@@ -76,7 +75,8 @@ export interface Ui {
 
 export interface Snap { world: World; view: View; ui: Ui; demo: boolean; ready: boolean; trouble: Error | null; volatile: boolean; canUndo: boolean }
 interface Undo { before: World; changes: Change[]; label: string; ui?: Partial<Ui> }
-type Event = { t: 'splash'; n?: number } | { t: 'landed'; id: Id } | { t: 'nailed'; id: Id } | { t: 'focus-input' } | { t: 'say'; text: string }
+/** Події для показу. nailed, gone, sawn звучать до зміни даних: сцена ще бачить картку на старому місці. */
+type Event = { t: 'caught' } | { t: 'landed'; id: Id } | { t: 'nailed'; id: Id; goal: boolean } | { t: 'gone'; id: Id } | { t: 'sawn'; id: Id; into: Id[] } | { t: 'refused'; id: Id } | { t: 'undo' } | { t: 'focus-input' } | { t: 'say'; text: string }
 
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 const KEEP_MS = 10_000
@@ -95,7 +95,7 @@ export class App {
   private slipTimer: ReturnType<typeof setTimeout> | null = null
   private slips = 0
   private day: Day = ''
-  ui: Ui = { place: 'day', day: null, sel: null, bar: null, over: null, slip: null, boat: null, sec: null, small: false, wip: null, drag: null, mode: 'phone', w: 390, h: 844 }
+  ui: Ui = { place: 'day', day: null, sel: null, bar: null, over: null, slip: null, boat: null, sec: null, small: false, wip: null, mode: 'phone', w: 390, h: 844 }
 
   /* ---------- життя програми ---------- */
 
@@ -220,11 +220,12 @@ export class App {
   undoLast(): void {
     const u = this.undos.pop()
     if (!u) return
+    this.ring({ t: 'undo' })
     this.db.apply(undo(u.before, u.changes))
     this.seen = null
     this.set({ slip: null, bar: null, sel: null, ...u.ui })
     this.slip('Повернуто', false)
-    sound.paper()
+    sound.play('turn')
   }
 
   /* ---------- місця, вибір ---------- */
@@ -270,8 +271,8 @@ export class App {
       if (r.ok) { changes.push(...r.changes); laid = t.on } else if (t.on > view.day) changes.push(...sleep(view, ids[i]!, t.on))
     })
     this.act(changes, list.length > 1 ? `${count(list.length, 'думка', 'думки', 'думок')} у воді` : laid ? `Покладено ${toDay(laid, this.view.day)}` : 'Думка у воді')
-    sound.drop()
-    this.ring({ t: 'splash', n: 16 })
+    sound.play('splash')
+    this.ring({ t: 'caught' })
     return ids
   }
 
@@ -283,7 +284,7 @@ export class App {
   /** Записати вже зроблене: «зробив щойно». */
   noteDone(title: string, min: Min | null, directionId: Id | null = null): void {
     this.act(noteDone(this.view, title, min, newId, { directionId }), 'Записано на верф')
-    sound.nail(1)
+    sound.play('nail', { step: 1 })
   }
 
   /* ---------- на аркуш ---------- */
@@ -299,7 +300,7 @@ export class App {
     if (!r.ok) {
       this.toDay()
       if (r.why === 'gone') { this.bar(null); return }
-      sound.low()
+      this.ring({ t: 'refused', id })
       this.bar({ k: 'over', id, at, day, why: r.why, options: r.options, open: false, more: false })
       this.say('Не влазить. Справа лишається у воді.')
       return
@@ -317,7 +318,7 @@ export class App {
   }
 
   private toDay(): void { if (this.ui.place !== 'day') Object.assign(this.ui, { place: 'day', sec: null }) }
-  private landed(id: Id): void { sound.paper(); this.ring({ t: 'landed', id }) }
+  private landed(id: Id): void { this.ring({ t: 'landed', id }) }
 
   /** Відповідь на «скільки забере?». null: не знаю. */
   measureCard(id: Id, min: Min | null): void {
@@ -375,7 +376,6 @@ export class App {
     if (day !== view.day) { this.act([{ table: 'placements', id: placementId(id, day), set: { offAt: view.now.at, offWhy: 'back' } }], 'Справа знов у воді'); this.bar(null); return }
     const r = another(view, id)
     this.act(r.changes, 'Справа знов у воді')
-    this.ring({ t: 'splash', n: 10 })
     if (r.ask) { this.bar({ k: 'ask', id }); return }
     this.bar(null)
     if (r.next && !dayRec(view.world, view.day).closedAt) {
@@ -413,13 +413,13 @@ export class App {
 
   startCard(id: Id, fire = false): void {
     const r = start(this.view, id, newId, { fire })
-    if (!r.ok) { this.toDay(); sound.low(); this.bar(r.why === 'gone' ? null : { k: 'shut', id, options: r.options }); return }
+    if (!r.ok) { this.toDay(); this.ring({ t: 'refused', id }); this.bar(r.why === 'gone' ? null : { k: 'shut', id, options: r.options }); return }
     this.act(r.changes)
     const key = `wip:${this.view.day}`
     const wip = r.wip && !local.get(key) ? r.wip : null
     if (wip) local.set(key, '1')
     this.set({ over: null, bar: null, sel: null, small: false, place: 'day', day: null, wip })
-    sound.paper()
+    sound.play('lamp')
     this.tick()
   }
   stopTimer(): void { this.act(stop(this.view)); this.set({ small: false }) }
@@ -428,7 +428,7 @@ export class App {
     const view = this.view, r = finish(view, id, how)
     if (!r) return
     const before = view.world, title = view.world.cards[id]!.title
-    this.ring({ t: 'nailed', id })
+    this.ring({ t: 'nailed', id, goal: goalOf(view.world, view.world.cards[id]!) !== null })
     this.act(r.changes, 'Зроблено')
     this.set({ over: null, small: false })
     this.bar({ k: 'done', id, result: r, before, at: view.now.at, asked: r.actualMin !== null })
@@ -469,14 +469,14 @@ export class App {
     const r = cut(view, id, parts, newId)
     if (!r) return
     const changes = r.changes.map(c => (c.table === 'placements' && c.id !== old?.id && had && old ? { ...c, set: { ...c.set, at: old.at } } as Change : c))
+    if (r.partIds.length) this.ring({ t: 'sawn', id, into: r.partIds })
     this.act(changes, r.as === 'checks' ? 'Кроки записано в картку' : r.as === 'direction' ? 'Справа стала новим відсіком' : 'Розпиляно')
-    sound.saw()
     this.bar(null)
     const first = r.partIds[0] ?? (r.as === 'checks' ? id : null)
     if (put && !had && first) this.putOn(first, { sure: true })
   }
 
-  letGo(id: Id): void { this.act(letGo(this.view, id), 'Відпущено'); this.bar(null); this.ring({ t: 'splash', n: 22 }) }
+  letGo(id: Id): void { this.ring({ t: 'gone', id }); this.act(letGo(this.view, id), 'Відпущено'); this.bar(null) }
   restore(id: Id): void { this.act(restore(this.view, id), 'Справа знов у воді'); this.bar(null) }
   wait(id: Id, until: Day): void { this.act(waitFor(this.view, id, until), `Чекає ${toDay(until, this.view.day)}`); this.bar(null) }
   rest(id: Id, until: Day | null): void { this.act(sleep(this.view, id, until), 'Справа спить'); this.bar(null) }
@@ -517,7 +517,7 @@ export class App {
   endDay(): void {
     const { changes } = closeDay(this.view)
     this.act(changes)
-    sound.dusk()
+    sound.play('dusk')
     this.set({ over: { k: 'evening' }, bar: null, sel: null, slip: null, small: false, day: null, place: 'day' })
   }
   /** Розгорнути аркуш знову: те, що зняв вечір, повертається. */
@@ -585,7 +585,7 @@ export class App {
   launch(id: Id): void {
     this.act([{ table: 'goals', id, set: { state: 'done' } }], undefined)
     this.set({ over: { k: 'launch', id }, bar: null, sel: null, boat: id, sec: null, slip: null })
-    sound.sail()
+    sound.play('sail')
   }
 }
 

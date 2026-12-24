@@ -69,13 +69,21 @@
 .tc-link:nth-child(even)::after { transform: translateX(3px); }
 .tc-link b { position: absolute; left: 14px; bottom: 5px; font: 700 15px/1 var(--font-head); color: #17272d; }
 .tc-link:nth-child(even) b { left: 17px; }
-.tc-link[data-folded] { opacity: 0.32; }
-.tc-link[data-folded]::before { transform: translateX(7px) rotate(3deg); transform-origin: 0 0; }
+.tc-link[data-short]::after { display: none; }
+.tc-link[data-short] b { bottom: 50%; transform: translateY(50%); }
+.tc-link[data-kind="folded"] { opacity: 0.32; }
+.tc-link[data-kind="folded"]::before { transform: translateX(7px) rotate(3deg); transform-origin: 0 0; }
+/* Місце для дому: метр довшає ланкою іншого металу. */
+.tc-link[data-kind="home"]::before { background: linear-gradient(90deg, #7fa39a 55%, #587a73 55%); }
 .tc-line { position: absolute; left: 0; right: 0; top: -1px; height: 3px; background: var(--on-sheet); pointer-events: none; }
 .tc-sheet:is([data-over], [data-bad]) .tc-line { background: linear-gradient(90deg, var(--rust) var(--tc-ruler), var(--on-sheet) 0); }
 
 .tc-free { position: absolute; left: var(--tc-ruler); right: 0; display: grid; place-items: center; width: calc(100% - var(--tc-ruler)); padding: 0 10px; border: 2px dashed var(--line-strong); font-weight: 600; text-align: center; color: var(--on-sheet-2); transition: background-color 140ms, color 140ms; }
 .tc-free[data-hint] { color: var(--on-sheet); }
+.tc-offer { position: relative; margin-left: var(--tc-ruler); padding-bottom: 12px; }
+/* Запитання просто на картці. */
+.tc-stage .tc-ask { position: absolute; right: 12px; bottom: 12px; min-height: 44px; padding: 0 12px; background: var(--ink); color: var(--paper); font-weight: 600; font-size: 16px; clip-path: polygon(0 0, 100% 3px, calc(100% - 7px) 100%, 4px calc(100% - 2px)); }
+.tc-stage .tc-ask:focus-visible { outline-offset: -5px; }
 /* Куди ляже й скільки займе. */
 .tc-place { position: absolute; left: 0; top: 0; pointer-events: none; border: 2px dashed var(--on-sheet); transition: transform 170ms var(--ease-out), height 170ms var(--ease-out); }
 .tc-place[data-held] { border: 3px solid var(--lamp); background: color-mix(in srgb, var(--lamp) 14%, transparent); }

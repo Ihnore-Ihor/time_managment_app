@@ -1,20 +1,10 @@
-/** Дрібні спільні частини: кнопка дії, силует човна, метр Майстра, діалог. */
+/** Дрібні спільні частини: кнопка дії, метр Майстра, діалог. */
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { sound } from './sound.ts'
 import { app, useApp } from '../data/app.ts'
 
 export function Act({ children, note, main, onClick, disabled, autoFocus, type = 'button' }: { children: ReactNode; note?: ReactNode; main?: boolean; onClick?: () => void; disabled?: boolean; autoFocus?: boolean; type?: 'button' | 'submit' }) {
   return <button type={type} className={main ? 'act main' : 'act'} onClick={onClick} disabled={disabled} autoFocus={autoFocus}><span>{children}</span>{note && <small>{note}</small>}</button>
-}
-
-const hull = (t: number) => (t < 0.55 ? Math.sin(((t / 0.55) * Math.PI) / 2) ** 0.72 : 1 - 0.32 * ((t - 0.55) / 0.45) ** 2)
-/** Силует човна згори: ніс угорі, перший відсік біля корми. on: який відсік позначити; fill: наскільки обшито. */
-export function Hull({ n, on = -1, fill, w = 18, h = 30 }: { n: number; on?: number; fill?: number[]; w?: number; h?: number }) {
-  const x = (t: number, s: number) => (10 + s * 9 * hull(t)).toFixed(2), y = (t: number) => (1 + t * 32).toFixed(2), g = 0.012
-  return <span className="hull" aria-hidden="true"><svg viewBox="0 0 20 34" width={w} height={h}>{Array.from({ length: Math.max(1, n) }, (_, i) => {
-    const a = 1 - (i + 1) / n + g, b = 1 - i / n - g, m = (a + b) / 2
-    return <path key={i} className={i === on ? 'on' : undefined} style={{ '--f': fill?.[i] ?? 0 }} d={`M${x(a, -1)} ${y(a)}L${x(a, 1)} ${y(a)}L${x(m, 1)} ${y(m)}L${x(b, 1)} ${y(b)}L${x(b, -1)} ${y(b)}L${x(m, -1)} ${y(m)}Z`} />
-  })}</svg></span>
 }
 
 /** Складаний метр: знак Майстра. */
@@ -54,7 +44,7 @@ export function Dialog({ title, onClose, children, wide, foot, className = '' }:
 export function Choice<T extends string | number>({ label, value, options, onPick, hideLabel }: { label: string; value: T | null; options: readonly (readonly [T, string])[]; onPick: (v: T) => void; hideLabel?: boolean }) {
   return (
     <fieldset className="choice"><legend className={hideLabel ? 'sr' : undefined}>{label}</legend>
-      <div>{options.map(([v, name]) => <button key={v} type="button" className="chip" aria-pressed={v === value} onClick={() => { sound.paper(); onPick(v) }}>{name}</button>)}</div>
+      <div>{options.map(([v, name]) => <button key={v} type="button" className="chip" aria-pressed={v === value} onClick={() => { sound.play('pick'); onPick(v) }}>{name}</button>)}</div>
     </fieldset>
   )
 }

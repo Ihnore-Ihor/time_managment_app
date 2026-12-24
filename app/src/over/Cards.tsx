@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { canWake, forecastOf, goalState, joinBack, keep, similar, type Card, type Direction, type Energy, type Goal, type Id, type WorkType } from '@app/rules'
 import { app, dirsOf, goalsOf, HOUSE, looksHome, rawThoughts, useApp } from '../data/app.ts'
 import { count, dur, onDay } from '../text.ts'
-import { Act, Choice, Dialog, Hull } from '../ui/bits.tsx'
+import { Hull } from '@app/cards'
+import { Act, Choice, Dialog } from '../ui/bits.tsx'
 import { Sizes } from '../bar/Bar.tsx'
 
 const TYPES: [WorkType, string][] = [['routine', 'Рутина'], ['assembly', 'Збирання'], ['scout', 'Розвідка'], ['repair', 'Лагодження'], ['craft', 'Творення'], ['talk', 'Розмова']]
@@ -19,7 +20,7 @@ export function WherePicker({ value, onPick }: { value: Id | null; onPick: (id: 
         <button type="button" className="chip" aria-pressed={!goal} onClick={() => { setGoal(null); onPick(null) }}>Вільна</button>
         {goals.map(g => <button key={g.id} type="button" className="chip" aria-pressed={goal === g.id} onClick={() => { const d = dirsOf(world, g.id); setGoal(g.id); if (d.length === 1) onPick(d[0]!.id) }}>{g.title}</button>)}
       </div>
-      {goal && <div className="dirs"><Hull n={dirs.length} on={dirs.findIndex(d => d.id === value)} w={30} h={50} /><div>{dirs.map((d: Direction) => <button key={d.id} type="button" className="chip" aria-pressed={d.id === value} onClick={() => onPick(d.id)}>{d.title}</button>)}{!dirs.length && <p className="hint">У цієї цілі ще немає відсіків. Додай їх на верфі.</p>}</div></div>}
+      {goal && <div className="dirs"><Hull className="hull mid" of={dirs.length} on={dirs.findIndex(d => d.id === value)} /><div>{dirs.map((d: Direction) => <button key={d.id} type="button" className="chip" aria-pressed={d.id === value} onClick={() => onPick(d.id)}>{d.title}</button>)}{!dirs.length && <p className="hint">У цієї цілі ще немає відсіків. Додай їх на верфі.</p>}</div></div>}
     </fieldset>
   )
 }
@@ -130,7 +131,7 @@ export function GoalSheet({ id }: { id: Id | null }) {
       <label className="line-field"><span>Назва</span><input type="text" value={title} onChange={e => setTitle(e.target.value)} placeholder={kind === 'base' ? 'Наприклад: Дім і здоровʼя' : 'Наприклад: Диплом'} /></label>
       {kind === 'goal' && <label className="line-field"><span>Готово, коли</span><input type="text" value={doneWhen} onChange={e => setDoneWhen(e.target.value)} placeholder="захищено перед комісією" /></label>}
       <fieldset className="choice"><legend>{kind === 'base' ? 'З чого вона складається' : 'Відсіки: що має бути на місці'}</legend>
-        <div className="dirs-edit"><Hull n={Math.max(1, named)} w={58} h={98} fill={Array(Math.max(1, named)).fill(0.5)} />
+        <div className="dirs-edit"><Hull className="hull big" of={Math.max(1, named)} fill={Array(Math.max(1, named)).fill(0.5)} />
           <ol>{dirs.map((d, i) => <li key={d.id ?? `n${i}`}><input type="text" value={d.title} onChange={e => setDir(i, e.target.value)} placeholder={['Перший відсік', 'Другий', 'Третій'][i] ?? 'Ще один'} aria-label={`Відсік ${i + 1}`} />{d.title && i > 0 && <button type="button" className="x" aria-label={`Вище: ${d.title}`} onClick={() => move(i, -1)}>Вище</button>}</li>)}</ol></div>
         <p className="hint">Вистачить двох-пʼяти. Їх можна міняти будь-коли, справи не зникнуть.</p>
       </fieldset>

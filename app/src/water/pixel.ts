@@ -6,9 +6,10 @@ const NIGHT: Tones = { tones: ['#234d52', '#1b4047', '#15343c', '#102a32', '#0c2
 const DAY: Tones = { tones: ['#8fb3a8', '#76a19a', '#5f8e8a', '#4b7a79', '#3a6668', '#2c5257'], foam: '#f4f0dc', foam2: '#c6d8c8', ray: '#a5c6b6', bark: ['#3a2a20', '#54402f', '#6b5340', '#8b6f54'], cut: ['#d9bb8b', '#a98a60'], moss: ['#9fbf63', '#6e9150', '#4b6b3e'], shell: '#f1ead4', rock: ['#24444a', '#2f5257', '#3d6063'], weed: ['#3d6f55', '#4f8a66'] }
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16)
 
-export interface Log { x: number; y: number; w: number; h: number; age: number; seed: string; big: boolean }
+/** Далека колода на згорнутій смужці води. Справжні картки малює packages/cards. */
+export interface Log { x: number; y: number; w: number; h: number; age: 'fresh' | 'faded' | 'stale'; seed: string }
 
-function drawLog(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, { age, seed, big }: Log, P: Tones): void {
+function drawLog(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, { age, seed }: Log, P: Tones): void {
   const r = rng(seed)
   const px = (c: string, a: number, b: number, ww = 1, hh = 1) => { g.fillStyle = c; g.fillRect(x + a, y + b, ww, hh) }
   const [b0, b1, b2, b3] = P.bark as [string, string, string, string], [c0, c1] = P.cut as [string, string]
@@ -19,28 +20,22 @@ function drawLog(g: CanvasRenderingContext2D, x: number, y: number, w: number, h
   }
   const c = w - 6 // зріз праворуч
   px(c0, c, 2, 5, h - 4); px(c0, c - 1, 4, 7, h - 8); px(c1, c + 1, 4, 3, 1); px(c1, c + 1, h - 5, 3, 1); px(c1, c, 5, 1, h - 10); px(c1, c + 4, 5, 1, h - 10); px(b1, c + 2, Math.floor(h / 2) - 1, 1, 2)
-  if (big) { px(b1, 8, -2, 3, 3); px(b2, 8, -2, 2, 1); px(b1, Math.floor(w * 0.6), h - 1, 3, 3) }
-  if (age >= 14) for (let i = 0; i < w - 8; i++) {
-    if (r() <= (age >= 30 ? 0.12 : 0.42)) continue
-    const k = 1 + Math.floor(r() * (age >= 30 ? 4 : 2))
+  if (age !== 'fresh') for (let i = 0; i < w - 8; i++) {
+    if (r() <= (age === 'stale' ? 0.12 : 0.42)) continue
+    const k = 1 + Math.floor(r() * (age === 'stale' ? 4 : 2))
     px(P.moss[1]!, i, 0, 1, k)
     if (r() > 0.5) px(P.moss[0]!, i, 0)
     if (k > 2 && r() > 0.6) px(P.moss[2]!, i, k, 1, 2)
   }
-  if (age >= 30) for (let i = 0; i < 4; i++) { const a = 4 + Math.floor(r() * (w - 16)); px(P.shell, a, h - 3, 2, 2); px(b0, a + 1, h - 2) }
 }
 
 const rgb = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)) as [number, number, number]
 export interface SeaPicture { day: boolean; scroll: number; total: number; items: Log[]; strip: boolean; surface: number }
-interface Drop { x: number; y: number; vx: number; vy: number; s: number; t: number }
 
 export class PixelSea {
   private g: CanvasRenderingContext2D
   private W = 0
   private H = 0
-  private drops: Drop[] = []
-  private raf = 0
-  private last: SeaPicture | null = null
   constructor(private canvas: HTMLCanvasElement, readonly S = 3) { this.g = canvas.getContext('2d')! }
 
   size(w: number, h: number): void {
@@ -52,7 +47,6 @@ export class PixelSea {
   }
 
   draw(o: SeaPicture): void {
-    this.last = o
     const { g, W, H, S } = this, P = o.day ? DAY : NIGHT, r = rng('sea'), { strip } = o
     g.imageSmoothingEnabled = false
     const s0 = Math.round(o.scroll / S), T = Math.max(H, o.total / S), n = P.tones.length - 1
@@ -86,21 +80,5 @@ export class PixelSea {
       if (y <= H + 4 && y >= -40) drawLog(g, Math.round(it.x / S), y, Math.round(it.w / S), Math.round(it.h / S), it, P)
     }
     if (!strip) { g.fillStyle = P.foam2; for (let i = 0; i < 26; i++) { const x = Math.floor(r() * W), y = Math.floor(r() * T) - s0; if (y > sf + 8 && y < H) g.fillRect(x, y, 1, 1) } }
-    g.fillStyle = P.foam
-    for (const b of this.drops) g.fillRect(Math.round(b.x), Math.round(b.y), b.s, b.s)
   }
-
-  /** Бризки: єдиний рух у воді, і лише у відповідь на дію. */
-  splash(x: number, y: number, n = 16, up = true): void {
-    for (let i = 0; i < n; i++) this.drops.push({ x: x / this.S + (Math.random() - 0.5) * 14, y: y / this.S, vx: (Math.random() - 0.5) * 1.1, vy: up ? -0.6 - Math.random() * 1.4 : 0.3 + Math.random() * 0.6, s: Math.random() > 0.7 ? 2 : 1, t: 16 + Math.random() * 14 })
-    this.raf ||= requestAnimationFrame(this.step)
-  }
-  private step = (): void => {
-    this.raf = 0
-    this.drops = this.drops.filter(b => (b.t -= 1) > 0)
-    for (const b of this.drops) { b.x += b.vx; b.y += b.vy; b.vy += 0.07 }
-    if (this.last) this.draw(this.last)
-    if (this.drops.length) this.raf = requestAnimationFrame(this.step)
-  }
-  stop(): void { cancelAnimationFrame(this.raf); this.raf = 0; this.drops = [] }
 }

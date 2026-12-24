@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { dayState, forecastOf, goalDates, goalState, type Card, type Goal, type Id, type View } from '@app/rules'
 import { Sea, preloadVolume, type Beat, type Goal as Boat, type Hit, type Label, type SeaData, type Station } from '@promysel/fish3d'
+import { Hull, useStage, useTarget } from '@app/cards'
 import { app, dirsOf, goalsOf, placeOf, useApp } from '../data/app.ts'
 import { boatOf, currentBoat, harbourOf } from '../data/sea.ts'
 import { count, date, dur } from '../text.ts'
-import { Hull } from '../ui/bits.tsx'
 import { calm } from '../ui/motion.ts'
 import { sound } from '../ui/sound.ts'
 import { useTheme } from '../ui/theme.ts'
@@ -16,7 +16,7 @@ export const CAUSES: { id: 'big' | 'unclear' | 'waiting' | 'unwanted' | 'needles
   { id: 'needless', name: 'Уже не треба', act: 'Відпустити' },
 ]
 
-const beat = (b: Beat) => { if (b === 'sail') sound.sail(); else if (b === 'splash') sound.drop(); else if (b === 'knock' || b === 'section') sound.plank() }
+const beat = (b: Beat) => { if (b === 'sail' || b === 'splash') sound.play(b); else if (b === 'section') sound.play('stack') }
 
 /** Ширина води й аркуша на комп'ютері. */
 export const sides = (w: number) => ({ sx: Math.min(350, Math.max(268, Math.round(w * 0.235))), dw: Math.min(580, Math.max(430, Math.round(w * 0.385))) })
@@ -50,7 +50,7 @@ export function Yard({ inert }: { inert: boolean }) {
   const labels: Label[] | null | undefined = full === 'stuck' ? CAUSES.map(c => ({ id: c.id, name: c.name, note: c.act })) : full || !open || ui.sec ? null : station === 'yard' && goal ? sections(view, goal) : station === 'harbour' ? undefined : null
 
   const onSelect = (hit: Hit | null) => {
-    if (full === 'stuck' && over?.k === 'stuck' && hit?.kind === 'cause') { sound.nail(2); app.stuck(over.id, hit.id as (typeof CAUSES)[number]['id']); return }
+    if (full === 'stuck' && over?.k === 'stuck' && hit?.kind === 'cause') { sound.play('nail', { step: 1 }); app.stuck(over.id, hit.id as (typeof CAUSES)[number]['id']); return }
     if (full || !open) return
     if (hit?.kind === 'section') app.set({ sec: hit.id, bar: null, sel: null, ...(desk ? {} : { place: 'yard' as const }) })
     else if (hit?.kind === 'boat') app.over({ k: 'goal', id: hit.id })
@@ -75,14 +75,16 @@ function useSame<T>(value: T): T {
 }
 /** Нова дошка лягає тоді, коли до човна долетіла картка. */
 function useFlight(data: SeaData): SeaData {
-  const [shown, set] = useState(data), late = useRef(false)
-  useEffect(() => app.on(e => { if (e.t === 'nailed') late.current = true }), [])
+  const stage = useStage(), [shown, set] = useState(data), last = useRef(data), held = useRef(false)
+  if (last.current !== data && stage.closing.size) held.current = true
+  last.current = data
+  useEffect(() => stage.onEvent(e => { if (e.type === 'stacked' && held.current) { held.current = false; set(last.current) } }), [stage])
   useEffect(() => {
-    if (!late.current || calm()) { set(data); return }
-    const t = setTimeout(() => { late.current = false; set(data) }, 520)
+    if (!held.current) { set(data); return }
+    const t = setTimeout(() => { held.current = false; set(last.current) }, 1600)
     return () => clearTimeout(t)
   }, [data])
-  return late.current ? shown : data
+  return held.current ? shown : data
 }
 const steady = (b: Boat | null): Boat | null => (b && !b.sections.length ? { ...b, sections: [{ id: 'keel', name: b.name, planks: [] }] } : b)
 
@@ -93,8 +95,11 @@ function noteOf(view: View, id: Id): string {
 }
 const sections = (view: View, goal: Goal): Label[] => dirsOf(view.world, goal.id).map(d => ({ id: d.id, name: d.title, note: noteOf(view, d.id) }))
 
+/** Сюди летить зроблена дошка. */
+const Aim = () => <span className="yard-aim" ref={useTarget<HTMLSpanElement>('yard')} aria-hidden="true" />
+
 function YardUi({ goal, harbour, open }: { goal: Goal | null; harbour: boolean; open: boolean }) {
-  const { view, ui, world } = useApp(), aim = <span className="yard-aim" aria-hidden="true" />
+  const { view, ui, world } = useApp(), aim = <Aim />
   if (!open) return <div className="yard-ui"><button type="button" className="strip" onClick={() => app.go('yard')} aria-label={`Верф${goal ? `: ${goal.title}` : ''}. Розгорнути`}><span>Верф</span>{aim}<small>{goal?.title ?? (harbour ? 'Гавань' : 'Порожній стапель')}</small></button></div>
   const goals = goalsOf(world), pick = (boat: Id) => app.set({ boat, sec: null, bar: null, sel: null })
   const dir = ui.sec ? world.directions[ui.sec] : null
@@ -110,7 +115,7 @@ function YardUi({ goal, harbour, open }: { goal: Goal | null; harbour: boolean; 
         : <nav className="tabs" aria-label="Човни">
           {goals.map(g => {
             const dirs = dirsOf(world, g.id), fill = dirs.map(d => { const l = inDirection(view, d.id); return l.length ? l.filter(c => c.state === 'done').length / Math.max(3, l.length) : 0 })
-            return <button key={g.id} type="button" aria-current={!harbour && goal?.id === g.id ? 'true' : undefined} onClick={() => pick(g.id)}>{g.kind === 'base' ? <span className="pier" aria-hidden="true" /> : <Hull n={dirs.length} fill={fill} w={24} h={40} />}<span>{g.title}</span></button>
+            return <button key={g.id} type="button" aria-current={!harbour && goal?.id === g.id ? 'true' : undefined} onClick={() => pick(g.id)}>{g.kind === 'base' ? <span className="pier" aria-hidden="true" /> : <Hull className="hull" of={dirs.length} fill={fill} />}<span>{g.title}</span></button>
           })}
           {(moored > 0 || goals.length > 0) && <button type="button" aria-current={harbour ? 'true' : undefined} onClick={() => pick('harbour')}><span className="sailmark" aria-hidden="true"><svg viewBox="0 0 34 40" width="34" height="40"><path fill="currentColor" d="M6 5 28 3 30 23 5 25Z" /><path fill="#6b5340" d="M16 1h2.500v28H16zM3 29h28l-4 8H7z" /></svg></span><span>Гавань</span></button>}
           <button type="button" onClick={() => app.over({ k: 'goal', id: null })}><span className="keel" aria-hidden="true"><svg viewBox="0 0 34 40" width="34" height="40"><path fill="none" stroke="currentColor" strokeWidth="2.500" d="M17 6V26M7 16H27M5 35H29" /></svg></span><span>Нова ціль</span></button>

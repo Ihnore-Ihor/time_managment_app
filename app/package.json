@@ -15,9 +15,11 @@
     "icons": "node scripts/icons.mjs"
   },
   "dependencies": {
+    "@app/cards": "*",
     "@app/rules": "*",
     "@app/sync": "*",
     "@promysel/fish3d": "*",
+    "motion": "^15.0.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

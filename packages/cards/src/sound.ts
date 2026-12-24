@@ -1,8 +1,9 @@
 /**
  * Власні звуки, зібрані з синусів і шуму. Жодних записів чи чужих файлів.
- * Типово вимкнено. Кожен звук до 200 мс, жоден не несе інформації, якої немає на екрані.
+ * Типово вимкнено. Кожен звук до 200 мс, крім двох рідкісних: вечір (dusk) і спуск човна (sail).
+ * Жоден не несе інформації, якої немає на екрані.
  */
-export type SoundName = "pick" | "land" | "refuse" | "count" | "nail" | "stack" | "saw" | "splash" | "water" | "turn" | "lamp" | "swap" | "tick";
+export type SoundName = "pick" | "land" | "refuse" | "count" | "nail" | "stack" | "saw" | "splash" | "water" | "turn" | "lamp" | "swap" | "tick" | "dusk" | "sail";
 
 export interface SoundOptions {
   /** 0…1: важче звучить нижче й глухіше. */
@@ -114,6 +115,14 @@ export function renderSound(ctx: Ctx, out: AudioNode, name: SoundName, t: number
     case "lamp":
       noise(ctx, out, t, "bandpass", 3400, 1500, 0.09, 0.26, 0.6);
       tone(ctx, out, t + 0.05, 330, 392, 0.14, 0.12);
+      break;
+    case "dusk":
+      tone(ctx, out, t, 147, 98, 0.8, 0.22);
+      tone(ctx, out, t + 0.06, 220, 147, 0.62, 0.08);
+      break;
+    case "sail":
+      noise(ctx, out, t, "bandpass", 420, 1500, 0.24, 0.24, 0.6);
+      [196, 294, 392].forEach((f, i) => tone(ctx, out, t + 0.1 + i * 0.09, f, f, 0.3, 0.13, "triangle"));
       break;
     case "swap":
       tone(ctx, out, t, 250, 170, 0.07, 0.3, "triangle");

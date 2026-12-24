@@ -38,6 +38,17 @@ export interface CardView {
   timer?: { startedAt: number | null; spentMs: number } | null;
   /** Готовий короткий текст строку: «завтра», «до пʼятниці». */
   due?: string | null;
+  /**
+   * Скільки написати на картці, якщо це не те саме, що місце: третя важка справа займає більше, ніж триває.
+   * null: не писати нічого.
+   */
+  faceMin?: number | null;
+  /** Коротке слово перед ціллю: «Шматок», коли на день узято лише частину справи. */
+  tag?: string | null;
+  /** Готове слово про справу у воді замість власного: «спить до 3 січня», «ціль спить». */
+  word?: string | null;
+  /** Одне запитання від програми просто на картці: «Поверталась тричі. Чому?». Дотик віддає дію `ask`. */
+  ask?: string | null;
 }
 
 export type FitVerdict = "fits" | "tight" | "over" | "refused";
@@ -63,7 +74,7 @@ export interface MoveIntent {
   via: MoveVia;
 }
 
-export type ActionId = "today" | "takeoff" | "done" | "reopen" | "start" | "stop" | "measure" | "cut" | "letgo" | "open" | "up" | "down";
+export type ActionId = "today" | "takeoff" | "done" | "reopen" | "start" | "stop" | "measure" | "cut" | "letgo" | "open" | "up" | "down" | "ask";
 
 /** Що показати, коли справу закрито. */
 export interface CloseStory {

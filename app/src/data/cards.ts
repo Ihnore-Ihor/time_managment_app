@@ -1,0 +1,105 @@
+/** Картки для показу: правила рахують числа, тут вони стають тим, що вміє малювати packages/cards. */
+import {
+  ageOf, capacityOf, dayState, daysBetween, forecastOf, isLive, loadOf, place, placementId, returnsOf, stageOf, timer,
+  type Capacity, type Card, type Day, type DayState, type Id, type View, type World,
+} from '@app/rules'
+import type { CardView, Fit, GoalRef } from '@app/cards'
+import { useRef } from 'react'
+import { lower, onDay, tillDay, whereOf } from '../text.ts'
+import { dirsOf, shownDay, type Bar, type Snap } from './app.ts'
+import { atFor, rowsOf, type Row } from './sheet.ts'
+
+function goalRef(world: World, card: Card): GoalRef | null {
+  const w = whereOf(world, card)
+  if (!w) return null
+  const dirs = w.goal.kind === 'base' ? [] : dirsOf(world, w.goal.id), index = dirs.findIndex(d => d.id === w.direction.id)
+  return { id: w.goal.id, name: w.goal.title, part: w.direction.title, index: index < 0 ? null : index, of: dirs.length || null }
+}
+const soon = (view: View, card: Card): string | null => (card.due && daysBetween(view.day, card.due) < 14 ? lower(tillDay(card.due, view.day)) : null)
+
+/* ---------- аркуш ---------- */
+
+type Pending = Extract<Bar, { k: 'over' }>
+export interface SheetView { day: Day; state: DayState; cap: Capacity; load: ReturnType<typeof loadOf>; rows: Row[]; pend: Pending | null; /** Скільки окремого місця вже зайняв побут. */ home: number; cards: CardView[] }
+
+const seen = new WeakMap<Snap, SheetView>()
+/** Аркуш, який зараз видно. Те, що не влізло, стоїть під рискою, доки людина вибирає. */
+export function sheetOf(s: Snap): SheetView {
+  const old = seen.get(s)
+  if (old) return old
+  const { view, ui } = s, day = shownDay(s), state = dayState(view, day), cap = capacityOf(view, day)
+  const pend = ui.bar?.k === 'over' && ui.bar.open && ui.bar.day === day ? ui.bar : null, card = pend ? view.world.cards[pend.id] : null
+  const load = card ? loadOf(view, day, { card, portionMin: null }) : state, own = rowsOf(view, state)
+  const rows = card && pend ? rowsOf(view, { day, cards: load.cards }, { id: card.id, at: pend.at !== null ? atFor(own, card.id, pend.at, view.now.at) : Infinity }) : own
+  const t = day === view.day ? timer(view) : null
+  const cards = rows.map((r): CardView => {
+    const c = r.card, done = c.state === 'done', live = t?.session.cardId === c.id, worked = Math.round(r.workedMin * 60) * 1000
+    return {
+      id: c.id, title: c.title, minutes: r.costMin, faceMin: done ? c.actualMin : r.costMin - r.heavyMin,
+      state: done ? 'done' : live ? 'running' : worked >= 60_000 ? 'paused' : 'open',
+      goal: goalRef(view.world, c), blind: !done && c.estimateMin === null && r.portionMin === null, guessMin: c.estimateMin, firstStep: c.firstStep || null,
+      timer: live ? { startedAt: t.session.start, spentMs: Math.max(0, worked - Math.round((view.now.at - t.session.start) / 1000) * 1000) } : worked >= 60_000 ? { startedAt: null, spentMs: worked } : null,
+      due: soon(view, c), tag: r.portionMin !== null && !done ? 'Шматок' : null,
+      ask: !done && returnsOf(view, c) >= view.limits.returnsToAsk ? 'Поверталась тричі. Чому?' : null,
+    }
+  })
+  const out = { day, state, cap, load, rows, pend, home: Math.max(0, cap.homeMin - load.homeLeft), cards }
+  seen.set(s, out)
+  return out
+}
+
+/** Чи влізе справа в день: та сама відповідь, яку дадуть правила, коли її покладуть. */
+export function fitOf(view: View, id: Id, day: Day): Fit | null {
+  const card = view.world.cards[id]
+  if (!card) return null
+  const r = place(view, id, { day }), load = loadOf(view, day, { card, portionMin: null }).loadMin, left = capacityOf(view, day).min - load
+  return r.ok ? { verdict: left < 30 ? 'tight' : 'fits', afterMin: load, leftMin: Math.max(0, left) }
+    : { verdict: r.why === 'over' ? 'over' : 'refused', afterMin: load, leftMin: Math.min(-5, left) }
+}
+
+/* ---------- вода ---------- */
+
+const ZONES = ['Під поверхнею', 'Глибше', 'Дно', 'На інші дні', 'Чекають свого дня', 'Сплять разом із ціллю'] as const
+export interface Afloat { zone: string; /** Чи можна взяти на аркуш просто звідси. */ free: boolean; view: CardView }
+
+const goalAwake = (view: View, card: Card): boolean => {
+  const d = card.directionId ? view.world.directions[card.directionId] : undefined
+  return !d || (d.state === 'active' && (view.world.goals[d.goalId]?.state ?? 'active') === 'active')
+}
+
+/** Справи поза аркушем: ті, що плавають, і ті, що чекають свого дня. Довго не займані лежать глибше. */
+export function afloat(view: View, onSheet: ReadonlySet<Id>): Afloat[] {
+  const out: (Afloat & { rank: number; card: Card })[] = []
+  for (const id in view.world.cards) {
+    const card = view.world.cards[id]!
+    if (card.state === 'done' || card.state === 'released' || card.state === 'split' || onSheet.has(id)) continue
+    if (view.world.placements[placementId(id, view.day)]?.offAt === null) continue
+    const live = isLive(card, view.day), awake = goalAwake(view, card), stage = stageOf(view, card)
+    const planned = (view.byCard.get(id) ?? []).filter(p => p.offAt === null && p.day > view.day).map(p => p.day).sort()[0]
+    const fresh = live && card.touchedAt <= card.createdAt && view.now.at - card.createdAt < 12 * 3600_000
+    const rank = !live ? 4 : planned ? 3 : !awake ? 5 : stage === 'stale' ? 2 : stage === 'faded' ? 1 : 0
+    const word = !live ? (card.until ? `${card.state === 'waiting' ? 'чекає' : 'спить'} ${tillDay(card.until, view.day)}` : 'спить') : planned ? onDay(planned, view.day) : !awake ? 'ціль спить' : fresh && card.directionId ? 'щойно' : null
+    out.push({
+      rank, card, zone: ZONES[rank]!, free: rank < 4,
+      view: {
+        id, title: card.title, minutes: forecastOf(view, card).min, state: live ? 'open' : 'waiting', goal: goalRef(view.world, card), blind: card.estimateMin === null, guessMin: card.estimateMin,
+        firstStep: card.firstStep || null, age: rank === 1 || rank === 2 ? { days: ageOf(view, card), stage } : null, due: soon(view, card), word,
+      },
+    })
+  }
+  return out.sort((a, b) => a.rank - b.rank || (a.rank === 3 ? 0 : b.card.touchedAt - a.card.touchedAt) || (a.card.id < b.card.id ? -1 : 1))
+}
+
+/** Ті самі дані лишаються тими самими об'єктами, щоб картки не перемальовувались від кожного годинника. */
+export function useSteady(list: CardView[]): CardView[] {
+  const old = useRef<{ map: Map<Id, { key: string; v: CardView }>; list: CardView[] }>({ map: new Map(), list: [] })
+  const map = new Map<Id, { key: string; v: CardView }>()
+  const next = list.map(v => {
+    const key = JSON.stringify(v), was = old.current.map.get(v.id), keep = was?.key === key ? was : { key, v }
+    map.set(v.id, keep)
+    return keep.v
+  })
+  const same = next.length === old.current.list.length && next.every((v, i) => v === old.current.list[i])
+  old.current = { map, list: same ? old.current.list : next }
+  return old.current.list
+}

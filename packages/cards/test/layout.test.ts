@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { layoutDay, textRoom } from "../src/layout";
+import { layoutDay, rulerLinks, textRoom } from "../src/layout";
 import { logNeed, logShare, lookOf, seedOf } from "../src/looks";
 import { MASKS, STEPS, meltMask } from "../src/masks";
 
@@ -52,6 +52,21 @@ describe("аркуш дня", () => {
     expect(textRoom(80).small).toBe(false);
     expect(textRoom(400).lines).toBe(3);
   });
+});
+
+describe("складаний метр", () => {
+  const at = (m: number) => m * 2;
+  const see = (o: Parameters<typeof rulerLinks>[1]) => rulerLinks(at, o).map((l) => [l.kind, l.n, l.y, l.h]);
+  it("ціла година за ланкою, остання коротша, кінець рівно на межі", () => {
+    expect(see({ limitMin: 150 })).toEqual([["hour", 1, 0, 120], ["hour", 2, 120, 120], ["hour", 3, 240, 60]]);
+  });
+  it("частково складена година ділиться: видно, скільки забрано", () => {
+    expect(see({ limitMin: 150, debtMin: 90 })).toEqual([["hour", 1, 0, 120], ["hour", 2, 120, 120], ["hour", 3, 240, 60], ["folded", 0, 300, 60], ["folded", 4, 360, 120]]);
+  });
+  it("побут додає окрему ланку між межею роботи і складеним", () => {
+    expect(see({ limitMin: 120, debtMin: 60, homeMin: 30 })).toEqual([["hour", 1, 0, 120], ["hour", 2, 120, 120], ["home", 0, 240, 60], ["folded", 3, 300, 120]]);
+  });
+  it("порожній день не має жодної ланки", () => expect(see({ limitMin: 0 })).toEqual([]));
 });
 
 describe("колода", () => {

@@ -43,6 +43,36 @@ describe("картка лише показує дані й віддає поді
   });
 });
 
+describe("слова з правил", () => {
+  it("шматок, інша міра й запитання на високій картці", () => {
+    const act = vi.fn();
+    stage(<DaySheet cards={[card("a", { minutes: 90, faceMin: 60, tag: "Шматок", goal: { id: "g", name: "Диплом", part: "Текст" }, ask: "Чому?" })]} limitMin={240} onAction={act} />);
+    expect(screen.getByRole("button", { name: /зазвичай 1 година, Шматок\. Диплом, текст/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Чому? Справа a" }));
+    expect(act).toHaveBeenCalledWith("ask", "a");
+  });
+  it("на низькій картці запитання не тулиться", () => {
+    stage(<DaySheet cards={[card("a", { minutes: 30, ask: "Чому?" })]} limitMin={240} />);
+    expect(screen.queryByRole("button", { name: /^Чому/ })).toBeNull();
+  });
+  it("у воді своє слово й строк", () => {
+    stage(<CardList zone="water" label="Вода" cards={[card("a", { state: "waiting", word: "спить до 3 січня", due: "до 5 січня" })]} />);
+    const text = screen.getByRole("listitem").textContent!;
+    expect(text).toMatch(/спить до 3 січня/);
+    expect(text).toMatch(/до 5 січня/);
+  });
+  it("місце для дому не рахується перебором", () => {
+    const { container } = stage(<DaySheet cards={[card("a", { minutes: 240 }), card("b", { minutes: 30 })]} limitMin={240} homeMin={30} />);
+    expect(container.querySelector(".tc-sheet")!.hasAttribute("data-over")).toBe(false);
+    expect(container.querySelectorAll('[data-kind="home"]')).toHaveLength(1);
+  });
+  it("порожній аркуш показує пропозицію замість підпису", () => {
+    stage(<DaySheet cards={[]} limitMin={240} free={<p>Ось що ляже</p>} />);
+    expect(screen.getByText("Ось що ляже")).toBeTruthy();
+    expect(screen.queryByText("Покласти ще щось")).toBeNull();
+  });
+});
+
 describe("смужка дій", () => {
   it("не більше чотирьох дій, головна одна, Esc закриває", () => {
     const close = vi.fn();

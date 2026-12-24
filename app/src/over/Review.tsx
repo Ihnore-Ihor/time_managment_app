@@ -6,7 +6,8 @@ import {
 } from '@app/rules'
 import { app, dirsOf, goalsOf, reviewWeek, useApp } from '../data/app.ts'
 import { about, cap, count, date, dur, hours, tillDay, where } from '../text.ts'
-import { Act, Dialog, Hull } from '../ui/bits.tsx'
+import { Hull } from '@app/cards'
+import { Act, Dialog } from '../ui/bits.tsx'
 import { CAUSES } from '../yard/Yard.tsx'
 
 /** Одна порада про самі правила. Нічого не міняє, доки людина не погодиться. */
@@ -61,7 +62,7 @@ export function Review() {
       </>}
       {at === 'focus' && <>
         <p className="lead">Вибери до трьох напрямків. Їхні справи проситимуться на аркуш першими.</p>
-        {goalsOf(world).map(g => { const dirs = dirsOf(world, g.id); return dirs.length > 0 && <fieldset key={g.id} className="choice where"><legend>{g.title}</legend><div className="dirs"><Hull n={dirs.length} fill={dirs.map(d => Number(focus.includes(d.id)))} w={30} h={50} /><div>{dirs.map(d => { const on = focus.includes(d.id); return <button key={d.id} type="button" className="chip" aria-pressed={on} disabled={!on && focus.length >= 3} onClick={() => app.act(setFocus(view, on ? focus.filter(x => x !== d.id) : [...focus, d.id], week))}>{d.title}</button> })}</div></div></fieldset> })}
+        {goalsOf(world).map(g => { const dirs = dirsOf(world, g.id); return dirs.length > 0 && <fieldset key={g.id} className="choice where"><legend>{g.title}</legend><div className="dirs"><Hull className="hull mid" of={dirs.length} fill={dirs.map(d => Number(focus.includes(d.id)))} /><div>{dirs.map(d => { const on = focus.includes(d.id); return <button key={d.id} type="button" className="chip" aria-pressed={on} disabled={!on && focus.length >= 3} onClick={() => app.act(setFocus(view, on ? focus.filter(x => x !== d.id) : [...focus, d.id], week))}>{d.title}</button> })}</div></div></fieldset> })}
         {!goalsOf(world).length && <p className="hint">Цілей ще немає. Їх закладають на верфі.</p>}
       </>}
     </Dialog>

@@ -31,8 +31,10 @@ export interface Zone {
   id: string;
   el: HTMLElement;
   look: Look;
-  /** Лише приймає картку, без вибору місця: смужка сусіднього місця. */
+  /** Лише приймає картку, без вибору місця: смужка сусіднього місця або вода, де порядок вирішують правила. */
   endOnly?: boolean;
+  /** Поле навколо точнішої зони з тим самим id: приймає, коли влучили поруч. */
+  around?: boolean;
   /** Якою картка стане тут. */
   size?: (e: { title: string; minutes: number }) => { w: number; h: number };
   /** Де лежатимуть картки за такого порядку, відносно елемента зони. Без цього вони просто зсуваються вниз. */
@@ -240,6 +242,9 @@ export class Stage {
     this.viewSubs.forEach((f) => f());
   }
 
+  /** Картка, яку зараз тримають у руці. */
+  get held(): string | null { return this.grab?.active ? this.grab.e.id : null; }
+
   /** Показати наслідок, ще нічого не роблячи: наведення або фокус на «На сьогодні». */
   setPeek(id: string | null): void {
     const e = id ? this.cards.get(id) : null;
@@ -265,9 +270,18 @@ export class Stage {
   /** Показати картку, якщо вона за краєм екрана або під смужкою дій. */
   bring(id: string, smooth = false): void {
     const el = this.elementOf(id);
-    if (!el?.scrollIntoView) return;
-    el.style.scrollMarginBottom = `${this.bar + 12}px`;
-    el.scrollIntoView({ block: "nearest", behavior: smooth && this.opts.level === "full" ? "smooth" : "auto" });
+    if (!el?.isConnected) return;
+    // Гортаємо лише власний список: scrollIntoView зрушив би й ті місця, що сховані за краєм екрана.
+    const sc = scrollerOf(el);
+    const page = isPage(sc);
+    const box = page ? { top: 0, bottom: innerHeight } : sc.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    // Липку шапку оголошує scroll-padding-top списку або scroll-margin-top картки.
+    const head = parseFloat(page ? getComputedStyle(el).scrollMarginTop : getComputedStyle(sc).scrollPaddingTop) || 4;
+    const top = Math.max(0, box.top) + head;
+    const bottom = Math.min(box.bottom, innerHeight - this.bar) - 12;
+    const by = r.bottom > bottom ? Math.min(r.bottom - bottom, r.top - top) : r.top < top ? r.top - top : 0;
+    if (Math.abs(by) >= 1) sc.scrollBy?.({ top: by, behavior: smooth && this.opts.level === "full" ? "smooth" : "auto" });
   }
 
   focusCard(id: string): void {
@@ -785,7 +799,7 @@ export class Stage {
 
   private autoScroll(g: Grab, dt: number): void {
     const m = this.zoneAt(g, g.x, g.y);
-    if (m?.z.endOnly) return;
+    if (m && this.whole(m.z)) return;
     const page = (document.scrollingElement ?? document.documentElement) as HTMLElement;
     const sc = m?.scroller ?? page;
     const r = isPage(sc) ? { y: 0, h: innerHeight } : boxOf(sc.getBoundingClientRect());
@@ -802,7 +816,7 @@ export class Stage {
       return {
         z, scroller, s0: scroller.scrollTop,
         r: boxOf(z.el.getBoundingClientRect()),
-        cards: z.endOnly ? [] : this.entriesIn(z.el).map((e) => {
+        cards: this.whole(z) ? [] : this.entriesIn(z.el).map((e) => {
           const c = e.li.getBoundingClientRect();
           return { e, r: { x: c.left + PAD, y: c.top + PAD, w: c.width - PAD * 2, h: c.height - PAD * 2 } };
         }),
@@ -818,21 +832,24 @@ export class Stage {
         this.clearShift(false);
         this.chart(g);
         const v = this.view!;
-        if (v.index !== null) this.gap(g, g.map.find((x) => x.z.id === v.over && !x.z.endOnly) ?? null, v.index);
+        if (v.index !== null) this.gap(g, g.map.find((x) => x.z.id === v.over && !this.whole(x.z)) ?? null, v.index);
         return;
       }
     }
   }
 
   private scrolled = (m: Chart): number => m.scroller.scrollTop - m.s0;
+  /** Зона без вибору місця: стоїть на екрані, не гортається. */
+  private whole = (z: Zone): boolean => !!(z.endOnly || z.around);
 
   private zoneAt(g: Grab, x: number, y: number): Chart | null {
     let best: Chart | null = null;
     for (const m of g.map) {
-      const r = { ...m.r, y: m.r.y - (m.z.endOnly ? 0 : this.scrolled(m)) };
+      if (m.z.around && best) continue;
+      const r = { ...m.r, y: m.r.y - (this.whole(m.z) ? 0 : this.scrolled(m)) };
       if (!inside(r, x, y, 6)) continue;
       if (!isPage(m.scroller) && !inside(boxOf(m.scroller.getBoundingClientRect()), x, y, 6)) continue;
-      if (!best || m.z.endOnly) best = m;
+      if (!best || best.z.around || m.z.endOnly) best = m;
     }
     return best;
   }
@@ -840,7 +857,7 @@ export class Stage {
   private aim(g: Grab): Chart | null {
     const m = this.zoneAt(g, g.x, g.y);
     let index: number | null = null;
-    if (m && !m.z.endOnly) {
+    if (m && !this.whole(m.z)) {
       const y = g.y - g.fy * g.h + g.h / 2 + this.scrolled(m);
       index = 0;
       for (const c of m.cards) {
@@ -853,7 +870,7 @@ export class Stage {
     const prev = this.view!;
     const over = m?.z.id ?? null;
     if (prev.over !== over || prev.index !== index) {
-      this.gap(g, m && !m.z.endOnly ? m : null, index);
+      this.gap(g, m && !this.whole(m.z) ? m : null, index);
       this.setView({ ...prev, over, index });
     }
     return m;
@@ -949,7 +966,7 @@ export class Stage {
       const z = this.zoneAt(g, g.x + clamp(vx * 190, -420, 420), g.y + clamp(vy * 260, -620, 620))?.z;
       if (z && z.id !== g.e.zone) { over = z.id; index = null; }
     }
-    const own = g.map.find((m) => !m.z.endOnly && m.z.id === g.e.zone)?.cards.findIndex((c) => c.e.id === g.e.id) ?? -1;
+    const own = g.map.find((m) => !this.whole(m.z) && m.z.id === g.e.zone)?.cards.findIndex((c) => c.e.id === g.e.id) ?? -1;
     const stay = over === null || (over === g.e.zone && (index === null || index === own));
     if (!stay) {
       const fit = over === this.opts.dayZone && g.e.zone !== over ? this.opts.fitOf?.(g.e.id, over) ?? null : null;

@@ -34,7 +34,8 @@
 [data-look="idea"] .tc-info { position: absolute; top: calc(100% + 3px); left: 0; display: flex; gap: 4px 10px; width: max-content; max-width: 100cqw; padding: 0 3px; font-size: 16px; line-height: 21px; color: var(--tc-under); white-space: nowrap; }
 [data-look="idea"] .tc-time { flex: none; font-weight: 600; color: var(--pixel-text); }
 [data-look="idea"] .tc-time:empty { display: none; }
-[data-look="idea"] .tc-word { flex: none; }
+[data-look="idea"] :is(.tc-word, .tc-due) { flex: none; }
+[data-look="idea"] .tc-due { color: var(--tc-soon); }
 :is([data-theme="day"] [data-look="idea"], [data-theme="day"][data-look="idea"]) .tc-info { background: rgb(20 44 48 / 0.72); padding: 0 8px; }
 .tc-fly [data-look="idea"] .tc-info { display: none; }
 

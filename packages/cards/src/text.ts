@@ -50,10 +50,17 @@ export function dayLine(usedMin: number, limitMin: number): string {
 const low = (s: string) => (s.slice(0, 2) === s.slice(0, 2).toUpperCase() && s.length > 1 ? s : s.charAt(0).toLowerCase() + s.slice(1));
 
 /** «Диплом, текст». */
-export const goalLine = (c: Pick<CardView, "goal">): string => (c.goal ? [c.goal.name, c.goal.part ? low(c.goal.part) : ""].filter(Boolean).join(", ") : "");
+export const goalLine = (c: Pick<CardView, "goal" | "tag">): string => {
+  const goal = c.goal ? [c.goal.name, c.goal.part ? low(c.goal.part) : ""].filter(Boolean).join(", ") : "";
+  return [c.tag, goal].filter(Boolean).join(". ");
+};
+
+/** Скільки писати на картці. null: нічого. */
+export const faceMin = (c: Pick<CardView, "minutes" | "faceMin">): number | null => (c.faceMin === undefined ? c.minutes : c.faceMin);
 
 /** Одне слово про справу у воді. */
 export function waterWord(c: CardView): string {
+  if (c.word != null) return c.word;
   if (c.state === "waiting") return "чекає";
   if (c.age?.stage === "stale") return "лежить на дні";
   if (c.age?.stage === "faded") return "обросло мохом";
@@ -61,7 +68,7 @@ export function waterWord(c: CardView): string {
 }
 
 /** Увесь рядок під колодою, щоб колода була не коротша за нього. */
-export const waterLine = (c: CardView): string => [c.blind ? "" : short(c.minutes), goalLine(c), waterWord(c)].filter(Boolean).join("  ");
+export const waterLine = (c: CardView): string => [c.blind ? "" : short(c.minutes), goalLine(c), waterWord(c), c.due].filter(Boolean).join("  ");
 
 /** Час угору: скільки вже йде. */
 export const timerLine = (spentMs: number, running: boolean): string => {
@@ -73,14 +80,16 @@ export const timerLine = (spentMs: number, running: boolean): string => {
 /** Повний опис картки для читача екрана, одним реченням. */
 export function describe(c: CardView): string {
   const out: string[] = [];
-  if (c.state === "done") out.push(`зроблено, вийшло ${spoken(c.minutes)}`);
-  else out.push(c.blind ? `ще не міряли, поки ${spoken(c.minutes)}` : `зазвичай ${spoken(c.minutes)}`);
+  const min = faceMin(c);
+  if (c.state === "done") out.push(min === null ? "зроблено" : `зроблено, вийшло ${spoken(min)}`);
+  else out.push(c.blind ? `ще не міряли, поки ${spoken(min ?? c.minutes)}` : `зазвичай ${spoken(min ?? c.minutes)}`);
   out.push(goalLine(c) || "вільна справа");
   if (c.due) out.push(c.due);
   if (c.age && c.age.stage !== "fresh") out.push(`не чіпали ${days(c.age.days).replace(NB, " ")}`);
   if (c.state === "running") out.push("час іде");
   if (c.state === "paused") out.push("відкладено");
-  if (c.state === "waiting") out.push("чекає");
+  if (c.word) out.push(c.word);
+  else if (c.state === "waiting") out.push("чекає");
   return out.join(", ");
 }
 
@@ -97,5 +106,6 @@ export const T = {
   open: "Докладніше",
   up: "Вище",
   down: "Нижче",
+  ask: "Чому?",
   undo: "Повернути",
 } as const;

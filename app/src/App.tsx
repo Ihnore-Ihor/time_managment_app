@@ -1,6 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { running } from '@app/rules'
+import { CardStage } from '@app/cards'
 import { app, useApp, type Over } from './data/app.ts'
+import { fitOf } from './data/cards.ts'
 import { Bar } from './bar/Bar.tsx'
 import { CardSheet, Forgot, GoalSheet, Sort } from './over/Cards.tsx'
 import { Evening, Focus, Launch, Low, Stuck, Welcome } from './over/Full.tsx'
@@ -9,6 +11,8 @@ import { Help, Settings } from './over/Settings.tsx'
 import { Start } from './over/Start.tsx'
 import { Sheet, tops } from './sheet/Sheet.tsx'
 import { Slip } from './ui/bits.tsx'
+import { useTheme } from './ui/theme.ts'
+import { onMove, Wire } from './ui/Wire.tsx'
 import { Water } from './water/Water.tsx'
 import { sides, Yard } from './yard/Yard.tsx'
 
@@ -35,7 +39,12 @@ function Overlay({ over }: { over: Over }) {
 }
 
 export function App() {
-  const { view, ui, trouble, volatile, demo } = useApp(), root = useRef<HTMLDivElement>(null)
+  const look = useTheme(), fit = useCallback((id: string, zone: string) => (zone === 'day' ? fitOf(app.view, id, app.target) : null), [])
+  return <CardStage motion={look.motion === 'auto' ? 'system' : look.motion} sound={{ enabled: look.sound }} fitOf={fit} onMove={onMove}><Wire /><Screens /></CardStage>
+}
+
+function Screens() {
+  const { view, ui, trouble, volatile, demo } = useApp()
   const over = ui.over, focus = !over && !ui.small && running(view.world) !== null
   const full = focus || (!!over && FULL.has(over.k)), t = tops(ui), { sx, dw } = sides(ui.w)
   const [said, setSaid] = useState('')
@@ -43,19 +52,9 @@ export function App() {
   useEffect(() => { if (ui.slip) setSaid(ui.slip.text) }, [ui.slip])
   useKeys()
 
-  // Клаптик «Повернути» стоїть над смужкою дій, хоч яка вона заввишки.
-  useLayoutEffect(() => {
-    const bar = root.current?.querySelector<HTMLElement>('.bar')
-    if (!bar) return
-    const f = () => root.current?.style.setProperty('--bar', ui.bar ? `${bar.offsetHeight}px` : '0px')
-    f()
-    const r = new ResizeObserver(f); r.observe(bar)
-    return () => r.disconnect()
-  }, [ui.bar])
-
   return (
     <div
-      id="app" ref={root} data-mode={ui.mode} data-place={ui.place} data-over={over && SCENE.has(over.k) ? over.k : undefined}
+      id="app" data-mode={ui.mode} data-place={ui.place} data-over={over && SCENE.has(over.k) ? over.k : undefined}
       style={{ '--top': `${t.yard}px`, '--wat': `${t.water}px`, '--peek': ui.mode === 'desk' ? '0px' : '62px', '--sx': `${sx}px`, '--dw': `${dw}px` }}
     >
       <Yard inert={full && over?.k !== 'stuck'} />
@@ -88,7 +87,8 @@ function useKeys(): void {
     const key = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement, typing = el.matches?.('input, textarea, select, [contenteditable]')
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === 'KeyZ' && !typing) { e.preventDefault(); app.undoLast(); return }
-      if (e.key === 'Escape') { if (!document.querySelector('dialog[open]') && app.back()) e.preventDefault(); return }
+      // Відкриту смужку дій закриває вона сама й повертає фокус на картку.
+      if (e.key === 'Escape') { if (!e.defaultPrevented && !app.ui.bar && !document.querySelector('dialog[open]') && app.back()) e.preventDefault(); return }
       if (typing || e.ctrlKey || e.metaKey || e.altKey || app.ui.over || document.querySelector('.focus')) return
       // За місцем на клавіатурі, а не за літерою: розкладка може бути українська.
       const go = { KeyN: () => { if (app.ui.mode !== 'desk') app.go('sea'); app.ring({ t: 'focus-input' }) }, Digit1: () => app.go('sea'), Digit2: () => app.go('day'), Digit3: () => app.go('yard') }[e.code]

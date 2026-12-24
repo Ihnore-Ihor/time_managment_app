@@ -7,9 +7,9 @@ export { ActionBar, CardActions, type ActionBarProps, type CardActionsProps } fr
 export { Bargain, CutPanel, RoomOffer, CloseChain, Notice, Refusal, SoundSwitch, SIZES, type BargainProps, type CutDraft, type CutPanelProps, type RoomOfferProps, type CloseChainProps, type NoticeProps, type RefusalProps } from "./panels";
 export { FocusCard, type FocusCardProps } from "./FocusCard";
 export { Hull } from "./Hull";
-export { layoutDay, type DayBox, type DayItem, type DayLayout, type DayScale } from "./layout";
+export { layoutDay, rulerLinks, type RulerLink, type DayBox, type DayItem, type DayLayout, type DayScale } from "./layout";
 export { FEEL, lookOf, logShare, seedOf, type LookFeel } from "./looks";
 export { isBrief, weightOf } from "./motion";
 export { short, spoken, plural, days, describe, fitLine, dayLine, goalLine } from "./text";
-export { renderSound, type SoundName } from "./sound";
+export { renderSound, type CardSound, type SoundName, type SoundOptions } from "./sound";
 export type { Stage, DragView, StageEvent, Zone } from "./stage";

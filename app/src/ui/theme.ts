@@ -5,7 +5,7 @@ import { sound } from './sound.ts'
 
 export type ThemeWish = 'night' | 'day' | 'auto'
 export type MotionWish = 'auto' | 'calm' | 'full'
-interface Look { theme: 'night' | 'day'; wish: ThemeWish; motion: MotionWish; sound: boolean }
+export interface Look { theme: 'night' | 'day'; wish: ThemeWish; motion: MotionWish; sound: boolean }
 
 const light = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: light)') : null
 const subs = new Set<() => void>()
@@ -21,11 +21,10 @@ export function applyLook(): void {
   root.dataset.theme = look.theme
   if (look.motion === 'auto') delete root.dataset.motion; else root.dataset.motion = look.motion
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', look.theme === 'day' ? '#2c5257' : '#0c1a20')
-  sound.set(look.sound)
   subs.forEach(f => f())
 }
 export const setTheme = (v: ThemeWish) => { local.set('theme', v); applyLook() }
 export const setMotion = (v: MotionWish) => { local.set('motion', v === 'auto' ? null : v); applyLook() }
-export const setSound = (v: boolean) => { local.set('sound', v ? '1' : null); applyLook(); if (v) sound.link(2) }
+export const setSound = (v: boolean) => { local.set('sound', v ? '1' : null); applyLook(); if (v) setTimeout(() => sound.play('count', { step: 2 }), 60) }
 light?.addEventListener('change', applyLook)
 export const useTheme = (): Look => useSyncExternalStore(f => { subs.add(f); return () => void subs.delete(f) }, () => look)

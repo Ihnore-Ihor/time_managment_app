@@ -41,35 +41,6 @@ export function paintTextures(): void {
       g.fill()
     }
   })
-  // Маска, за якою папір понад межею розсипається: що нижче, то менше його лишається.
-  const melt = paint(480, 240, 'melt', (g, r) => {
-    for (let y = 0; y < 30; y++) for (let x = 0; x < 60; x++) if (r() < 0.12 + (y / 30) ** 0.7 * 0.8) g.fillRect(x * 8, y * 8, 8, 8)
-  })
   const s = document.documentElement.style
-  s.setProperty('--wood-tex', wood); s.setProperty('--fibre', fibre); s.setProperty('--blot', blot); s.setProperty('--melt', melt)
-}
-
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16)
-let masks: [string, string][] | null = null
-/** Дев'ять масок упорядкованого розсипу для переходу «пікселі ↔ папір». */
-export function ditherMasks(): [string, string][] {
-  return (masks ??= Array.from({ length: 9 }, (_, k) => {
-    const mk = (inv: boolean) => paint(24, 24, 'm', g => { for (let i = 0; i < 16; i++) if ((BAYER[i]! < k / 8) !== inv) g.fillRect((i % 4) * 6, Math.floor(i / 4) * 6, 6, 6) })
-    return [mk(false), mk(true)] as [string, string]
-  }))
-}
-
-/** Папір розпадається на пікселі (або навпаки) за ms. */
-export function dissolve(el: HTMLElement | null, appear: boolean, ms = 240): Promise<void> {
-  const own = document.documentElement.dataset.motion
-  if (!el || own === 'calm' || (own !== 'full' && matchMedia('(prefers-reduced-motion: reduce)').matches)) return Promise.resolve()
-  const m = ditherMasks()
-  return new Promise(res => {
-    let k = 0
-    const step = () => {
-      el.style.maskImage = m[appear ? k : 8 - k]![0]
-      if (++k > 8) { if (appear) el.style.maskImage = ''; res() } else setTimeout(step, ms / 9)
-    }
-    step()
-  })
+  s.setProperty('--wood-tex', wood); s.setProperty('--fibre', fibre); s.setProperty('--blot', blot)
 }

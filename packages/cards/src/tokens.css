@@ -36,6 +36,8 @@
   --tc-foam: #a9c9b8; --tc-foam-2: #5f938c;
   /* Рядок під колодою, просто на воді. */
   --tc-under: #a8c4b8;
+  /* Близький строк під колодою. */
+  --tc-soon: #ffc9a0;
 }
 :where([data-theme="day"]) {
   --tc-shade: rgb(60 60 44 / 0.3);

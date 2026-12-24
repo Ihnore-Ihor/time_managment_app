@@ -1,6 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import type { ActionId, CardView } from "./types";
-import { T, describe, goalLine, short, timerLine, waterWord } from "./text";
+import { T, describe, faceMin, goalLine, short, timerLine, waterWord } from "./text";
 import { lookOf, seedOf } from "./looks";
 import { meltMask } from "./masks";
 import { Hull } from "./Hull";
@@ -20,6 +20,8 @@ export interface TaskCardProps {
   /** Місце й розмір, які порахував аркуш або вода. */
   box?: CSSProperties;
   small?: boolean;
+  /** Картка досить висока, щоб унизу вмістилось запитання. */
+  roomy?: boolean;
   lines?: number;
   /** Скільки пікселів знизу вже за межею дня. */
   melt?: number;
@@ -56,7 +58,7 @@ const same = (a: TaskCardProps, b: TaskCardProps) => {
   return true;
 };
 
-export const TaskCard = memo(function TaskCard({ card, zone, place, quick = null, selected = false, onToggle, onAction, box, small, lines, melt = 0, dream, fixed, tabbable = true }: TaskCardProps) {
+export const TaskCard = memo(function TaskCard({ card, zone, place, quick = null, selected = false, onToggle, onAction, box, small, roomy, lines, melt = 0, dream, fixed, tabbable = true }: TaskCardProps) {
   const stage = useStage();
   const li = useRef<HTMLLIElement>(null);
   const shift = useRef<HTMLDivElement>(null);
@@ -81,7 +83,9 @@ export const TaskCard = memo(function TaskCard({ card, zone, place, quick = null
   const seed = seedOf(card.id);
   const goal = goalLine(card);
   const word = look === "idea" ? waterWord(card) : "";
-  const time = timed ? timerLine(spent, card.state === "running") : card.blind ? (look === "idea" ? "" : `${short(card.minutes)}?`) : short(card.minutes);
+  const min = faceMin(card);
+  const time = timed ? timerLine(spent, card.state === "running") : min === null ? "" : card.blind ? (look === "idea" ? "" : `${short(min)}?`) : short(min);
+  const ask = card.ask && look === "plan" && roomy && !timed && !dream ? card.ask : null;
   // Під час на папері лишаємо рівно стільки місця, скільки він займає.
   const style = { ...box, "--lines": lines } as CSSProperties;
   // Ці числа їдуть разом із дошкою, коли вона летить.
@@ -97,8 +101,9 @@ export const TaskCard = memo(function TaskCard({ card, zone, place, quick = null
       <span className="tc-title">{card.title}</span>
       <span className="tc-info" aria-hidden="true">
         <span className="tc-time" data-over={(timed && spent > total) || undefined}>{time}</span>
-        {goal && <span className="tc-goal">{card.goal!.of ? <Hull of={card.goal!.of} on={card.goal!.index ?? null} /> : null}<span>{goal}</span></span>}
+        {goal && <span className="tc-goal">{card.goal?.of ? <Hull of={card.goal!.of} on={card.goal.index ?? null} /> : null}<span>{goal}</span></span>}
         {word && <span className="tc-word">{word}</span>}
+        {look === "idea" && card.due && <span className="tc-due">{card.due}</span>}
       </span>
       <span className="tc-sr">. {describe(card)}{dream || melt > 2 ? ", не влазить у день" : ""}</span>
     </button>
@@ -133,6 +138,7 @@ export const TaskCard = memo(function TaskCard({ card, zone, place, quick = null
             )}
             {look === "idea" ? [face, button] : [button, face]}
           </div>
+          {ask && <button type="button" className="tc-ask" data-no-drag="" tabIndex={tabbable ? 0 : -1} aria-label={`${ask} ${card.title}`} onClick={() => act("ask")}>{ask}</button>}
           {card.age && card.age.stage !== "fresh" && <span className="tc-moss" data-age={card.age.stage} aria-hidden="true" />}
           {m && <span className="tc-melt" aria-hidden="true" style={{ height: m.h, WebkitMask: `${m.url} 0 0/${m.w}px ${m.h}px`, mask: `${m.url} 0 0/${m.w}px ${m.h}px` }} />}
           <span className="tc-light" aria-hidden="true" />

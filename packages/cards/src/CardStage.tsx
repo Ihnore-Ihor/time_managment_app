@@ -26,11 +26,14 @@ export function useTarget<E extends HTMLElement = HTMLDivElement>(id: string) {
   return ref;
 }
 
-/** Смужка сусіднього місця, на яку теж можна кинути картку: вона лягає в кінець. */
-export function useDropStrip<E extends HTMLElement = HTMLDivElement>(zone: string, look: "idea" | "plan") {
+/**
+ * Смужка сусіднього місця, на яку теж можна кинути картку: вона лягає в кінець.
+ * `around`: поле навколо самого аркуша. Воно приймає, коли влучили поруч, і не перебиває вибір місця.
+ */
+export function useDropStrip<E extends HTMLElement = HTMLDivElement>(zone: string, look: "idea" | "plan", around = false) {
   const stage = useStage();
   const ref = useRef<E>(null);
-  useLayoutEffect(() => (ref.current ? stage.addZone({ id: zone, el: ref.current, look, endOnly: true }) : undefined), [stage, zone, look]);
+  useLayoutEffect(() => (ref.current ? stage.addZone({ id: zone, el: ref.current, look, ...(around ? { around } : { endOnly: true }) }) : undefined), [stage, zone, look, around]);
   return ref;
 }
 

@@ -61,6 +61,24 @@ export function layoutDay(items: readonly DayItem[], { ppm, min = 44, gap = 5, h
   return { boxes, endPx: y, endMin: t, yAt };
 }
 
+export interface RulerLink { /** Котра година дня; 0 у ланки без числа. */ n: number; y: number; h: number; kind: "hour" | "folded" | "home" }
+
+/**
+ * Ланки складаного метра. Година за годиною до межі, далі окреме місце, яке вже зайняв побут,
+ * далі складене: те, що сьогодні забрав борг чи втома. Година, яку складено частково, ділиться на дві,
+ * тож видно, скільки саме забрано, і метр закінчується рівно на рисці.
+ */
+export function rulerLinks(yAt: (minute: number) => number, { limitMin, debtMin = 0, homeMin = 0 }: { limitMin: number; debtMin?: number; homeMin?: number }): RulerLink[] {
+  const out: RulerLink[] = [];
+  const full = limitMin + Math.max(0, debtMin);
+  const end = limitMin + homeMin;
+  const link = (n: number, from: number, to: number, kind: RulerLink["kind"]) => { if (to - from >= 1) out.push({ n, y: yAt(from), h: yAt(to) - yAt(from), kind }); };
+  for (let t = 0; t < limitMin; t += 60) link(t / 60 + 1, t, Math.min(limitMin, t + 60), "hour");
+  link(0, limitMin, end, "home");
+  for (let t = limitMin; t < full; t = Math.floor(t / 60) * 60 + 60) link(t % 60 ? 0 : t / 60 + 1, t + homeMin, Math.min(full, Math.floor(t / 60) * 60 + 60) + homeMin, "folded");
+  return out;
+}
+
 /** Скільки тексту вміщує картка такої висоти. Низька картка показує лише назву й час. */
 export function textRoom(h: number): { small: boolean; lines: number } {
   const small = h < 62;
