@@ -1,6 +1,6 @@
 // Стани поодинці, щоб подивитися очима: node e2e/states.mjs [hash] [phone|tablet|desk|small]
 import { mkdirSync } from "node:fs";
-import { act, card, chromium, open, quick, shots } from "./page.mjs";
+import { act, card, chromium, open, over, quick, shots } from "./page.mjs";
 const [, , hash = "", size = "phone"] = process.argv;
 const out = shots + "states/";
 mkdirSync(out, { recursive: true });
@@ -12,8 +12,9 @@ const S = {
   water: (p) => act(p, "w6"),
   measure: async (p) => { await quick(p, "w2"); await btn(p, "1 год").first().click(); },
   cut: async (p) => { await act(p, "w8", "cut"); await btn(p, "Узяти заготовку").click(); },
-  over: (p) => quick(p, "w4"),
-  refused: (p) => quick(p, "w8"),
+  refusal: (p) => quick(p, "w4"),
+  over: (p) => over(p, "w4"),
+  refused: (p) => over(p, "w8"),
   running: async (p) => { await act(p, "d1", "start"); },
   chain: async (p) => { await quick(p, "d2"); await p.waitForTimeout(1300); },
   note: async (p) => { await act(p, "w2", "letgo"); },

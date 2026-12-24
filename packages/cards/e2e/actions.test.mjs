@@ -1,6 +1,6 @@
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
-import { act, card, chromium, open, quick } from "./page.mjs";
+import { act, card, chromium, open, over, quick } from "./page.mjs";
 const b = await chromium.launch();
 after(() => b.close());
 const day = (p) => p.locator(".tc-day > li").evaluateAll((l) => l.map((x) => x.dataset.id));
@@ -71,9 +71,28 @@ test("на смужку вгорі телефона теж можна кинут
   assert.equal((await day(p)).at(-1), "w3");
 });
 
-test("не влазить: картка лягає за риску, є рівно чотири виходи, обмін працює", async () => {
+test("не влазить: спершу один рядок, картка лишається у воді", async () => {
   const p = await open(b);
+  const was = await water(p);
   await quick(p, "w4"); await still(p);
+  assert.deepEqual(await water(p), was);
+  assert.equal(await bar(p).getByRole("button").count(), 1);
+  assert.match(await bar(p).innerText(), /Не влазить 45/);
+  await p.keyboard.press("Escape");
+  // Рукою так само: відпустили над повним аркушем, і вона вернулась.
+  await p.evaluate(() => scrollTo(0, 330));
+  const f = await p.locator(".tc-free").boundingBox();
+  await drag(p, "w4", [f.x + 100, f.y + 30]);
+  assert.ok(await p.locator('.tc-fly .tc-side[data-look="plan"] .tc-melt').count(), "сипеться вже в руці");
+  await p.mouse.up(); await still(p);
+  assert.deepEqual(await water(p), was);
+  assert.match(await bar(p).innerText(), /Не влазить 45/);
+  assert.deepEqual(p.errors, []);
+});
+
+test("що зробити: картка за рискою, рівно чотири виходи, обмін працює", async () => {
+  const p = await open(b);
+  await over(p, "w4"); await still(p);
   assert.equal(await card(p, "w4").getAttribute("data-melt"), "");
   assert.equal(await bar(p).getByRole("button").count(), 4);
   await bar(p).getByRole("button").first().click(); await still(p);
@@ -85,10 +104,11 @@ test("не влазить: картка лягає за риску, є рівн�
 
 test("понад стелю дня «усе одно взяти» немає, «Не брати» повертає у воду", async () => {
   const p = await open(b);
-  await quick(p, "w8"); await still(p);
+  const was = await water(p);
+  await over(p, "w8"); await still(p);
   assert.equal(await bar(p).getByRole("button", { name: /Усе одно/ }).count(), 0);
   await bar(p).getByRole("button", { name: "Не брати" }).click(); await still(p);
-  assert.ok((await water(p)).includes("w8"));
+  assert.deepEqual(await water(p), was, "на те саме місце");
   assert.deepEqual(await day(p), ["d1", "d2", "d3", "d4"]);
 });
 

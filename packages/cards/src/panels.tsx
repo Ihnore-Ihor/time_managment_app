@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { CardView, Fit, Quote } from "./types";
-import { T, short, spoken } from "./text";
+import { T, fitLine, short, spoken } from "./text";
 import { useStage } from "./CardStage";
 import { EASE_OUT, MS } from "./motion";
 
@@ -247,6 +247,26 @@ export interface NoticeProps {
   onGone: () => void;
   ms?: number;
   children?: ReactNode;
+}
+
+export interface RefusalProps {
+  fit: Fit;
+  /** Показати чотири виходи. */
+  onChoose: () => void;
+  onGone: () => void;
+  id: string | number;
+}
+
+/**
+ * Перша відповідь на «не влазить»: один рядок, без вибору, якого не просили. Картка вже знов
+ * там, звідки її взяли. Хто хоче щось вирішити, торкається рядка, решті він зникає сам.
+ */
+export function Refusal({ fit, onChoose, onGone, id }: RefusalProps) {
+  return (
+    <Notice id={id} text="" onGone={onGone}>
+      <button type="button" className="tc-refusal" data-first="" onClick={onChoose}><b>{fitLine(fit)}</b><span>Що зробити</span></button>
+    </Notice>
+  );
 }
 
 /** Десять секунд на те, щоб передумати. Час стоїть, поки на смужці палець, миша або фокус. */

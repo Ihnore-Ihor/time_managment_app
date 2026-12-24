@@ -1,7 +1,7 @@
 import { StrictMode, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  ActionBar, Bargain, CardActions, CardList, CardStage, CloseChain, CutPanel, DayLeft, DaySheet, FocusCard, Hull, Notice, RoomOffer, SoundSwitch,
+  ActionBar, Bargain, CardActions, CardList, CardStage, CloseChain, CutPanel, DayLeft, DaySheet, FocusCard, Hull, Notice, Refusal, RoomOffer, SoundSwitch,
   short, spoken, useDropStrip, useStage, useTarget, type ActionId, type CardView, type MotionLevel, type MoveIntent,
 } from "../src";
 import "../src/fonts.css";
@@ -11,7 +11,8 @@ import * as W from "./world";
 
 type Topic =
   | { kind: "acts" | "measure" | "cut"; id: string }
-  | { kind: "over"; id: string }
+  | { kind: "refused"; id: string; key: number }
+  | { kind: "over"; id: string; world: W.World }
   | { kind: "chain"; id: string; title: string; guess: number | null; forecast: number; fact: number | null; brief: boolean; world: W.World }
   | { kind: "note"; key: number; text: string; world: W.World }
   | null;
@@ -62,10 +63,15 @@ function Table({ world, setWorld, mover, settings }: { world: W.World; setWorld:
   mover.current = (m) => {
     const c = W.find(now.current, m.cardId);
     if (!c) return;
+    const fit = m.to === "day" && m.from !== "day" ? W.fit(now.current, c) : null;
+    if (fit && fit.leftMin < 0) {
+      stage.refuse(c.id);
+      stage.say(`«${c.title}» не влазить: бракує ${spoken(-fit.leftMin)}.`);
+      return setTopic({ kind: "refused", id: c.id, key: ++n.current });
+    }
     const before = change((w) => W.move(w, m));
     if (m.from === m.to) return;
     const after = now.current;
-    if (after.pending === c.id) { setTopic({ kind: "over", id: c.id }); stage.say(`«${c.title}» не влазить. Вибери, що зробити.`); return; }
     if (m.to !== "day") return note(`«${c.title}» знов у воді.`, before);
     const left = W.limit(after) - W.used(after);
     stage.say(`${c.title}: на сьогодні. ${left > 0 ? `Вільно ${spoken(left)}` : "Аркуш повний"}.`);
@@ -113,7 +119,9 @@ function Table({ world, setWorld, mover, settings }: { world: W.World; setWorld:
     note(`«${title}» розпиляно на ${parts.length}.`, change((w) => W.cut(w, id, parts)));
   };
 
-  const shut = () => { if (topic?.kind === "over") change((w) => W.back(w, topic.id)); setTopic(null); };
+  const shut = () => { if (topic?.kind === "over") change(() => topic.world); setTopic(null); };
+  // Вибрали «Що зробити»: картка лягає за риску, поруч чотири виходи.
+  const choose = (id: string) => setTopic({ kind: "over", id, world: change((w) => W.lay(w, id)) });
   const undo = (w: W.World) => { stage.finishAll(); change(() => w); setTopic(null); };
   const about = topic && "id" in topic ? W.find(world, topic.id) : undefined;
   const panel = (() => {
@@ -129,6 +137,7 @@ function Table({ world, setWorld, mover, settings }: { world: W.World; setWorld:
       </Notice>
     );
     if (!about) return null;
+    if (topic.kind === "refused") return <Refusal id={topic.key} fit={W.fit(world, about)!} onChoose={() => choose(topic.id)} onGone={() => setTopic(null)} />;
     if (topic.kind === "measure") return <Bargain card={about} quote={W.quote} onCut={(id) => setTopic({ kind: "cut", id })} onSkip={() => setTopic(null)} onSettle={(id, guessMin, minutes) => { change((w) => W.patch(w, id, { guessMin, minutes, blind: false })); setTopic(null); }} />;
     if (topic.kind === "cut") return <CutPanel card={about} onCut={cutNow} onCancel={shut} />;
     if (topic.kind === "over") {

@@ -79,9 +79,12 @@ export const move = (w: World, m: MoveIntent): World => {
   const water = w.water.filter((x) => x !== c);
   const put = (list: Card[]) => { const i = m.index ?? (m.to === "day" ? list.length : 0); return [...list.slice(0, i), c, ...list.slice(i)]; };
   if (m.to !== "day") return { ...w, day, water: put(water), pending: w.pending === c.id ? null : w.pending };
-  const bad = m.from !== "day" && (fit(w, c)!.leftMin < 0);
-  // Те, що не влазить, лягає в кінець, за риску: це ще не план.
-  return bad ? { ...w, day: [...day, c], water, pending: c.id } : { ...w, day: put(day), water, pending: w.pending };
+  return { ...w, day: put(day), water, pending: w.pending };
+};
+/** Покласти за риску, щоб вирішити: це ще не план. */
+export const lay = (w: World, id: string): World => {
+  const c = find(w, id)!;
+  return { ...w, day: [...w.day, c], water: w.water.filter((x) => x !== c), pending: id };
 };
 export const back = (w: World, id: string): World => {
   const c = find(w, id);

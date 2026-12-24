@@ -30,7 +30,7 @@ export function useRoving(zone: string, cards: readonly CardView[], sortable?: b
     }
     const next = stage.elementOf(cards[j]!.id);
     next?.querySelector<HTMLElement>(".tc-face")?.focus({ preventScroll: true });
-    next?.scrollIntoView?.({ block: "nearest" });
+    stage.bring(cards[j]!.id);
   };
   return { current, onFocus, onKeyDown };
 }

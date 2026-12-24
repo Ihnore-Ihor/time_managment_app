@@ -36,14 +36,31 @@ export function ActionBar({ children, topic, label = "Дії", cardId, onClose, 
     return () => { window.removeEventListener("keydown", k, true); window.removeEventListener("pointerdown", p, true); };
   }, []);
 
+  // Esc закриває смужку, де б не стояв фокус. Поки картку тримають, Esc належить рушієві.
+  const shut = useRef(onClose);
+  shut.current = onClose;
+  useEffect(() => {
+    if (!open) return;
+    const k = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || !shut.current) return;
+      e.preventDefault();
+      const inside = bar.current?.contains(document.activeElement);
+      shut.current();
+      if (cardId && inside) requestAnimationFrame(() => stage.focusCard(cardId));
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [open, cardId, stage]);
+
   // Висота смужки відома сторінці: картка, про яку мова, лишається видимою.
   useLayoutEffect(() => {
     const el = bar.current;
     const root = stage.root;
     if (!el || !root) return;
     const set = () => {
-      root.style.setProperty("--tc-bar", open ? `${el.offsetHeight}px` : "0px");
-      if (open && cardId) stage.elementOf(cardId)?.scrollIntoView?.({ block: "nearest", behavior: stage.opts.level === "full" ? "smooth" : "auto" });
+      stage.bar = open ? el.offsetHeight : 0;
+      root.style.setProperty("--tc-bar", `${stage.bar}px`);
+      if (open && cardId) stage.bring(cardId, true);
     };
     set();
     if (!open || typeof ResizeObserver === "undefined") return;
@@ -58,13 +75,7 @@ export function ActionBar({ children, topic, label = "Дії", cardId, onClose, 
   }, [open, topic]);
 
   return (
-    <div ref={bar} className={`tc-bar ${className ?? ""}`} role="region" aria-label={label} data-open={open || undefined} inert={!open}
-      onKeyDown={(e) => {
-        if (e.key !== "Escape" || !onClose) return;
-        e.stopPropagation();
-        onClose();
-        if (cardId) requestAnimationFrame(() => stage.focusCard(cardId));
-      }}>
+    <div ref={bar} className={`tc-bar ${className ?? ""}`} role="region" aria-label={label} data-open={open || undefined} inert={!open}>
       <div className="tc-bar-in" key={topic}>{open ? children : last.current}</div>
     </div>
   );

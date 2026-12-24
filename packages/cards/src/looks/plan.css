@@ -47,7 +47,7 @@
 
 .tc-card[data-look="plan"][data-selected] .tc-shadow { transform: translate(5px, 9px); }
 .tc-card[data-look="plan"][data-selected] { z-index: 2; }
-.tc-card[data-look="plan"][data-selected] .tc-paint { background: linear-gradient(var(--paper), var(--paper)) 3px 3px / calc(100% - 6px) calc(100% - 6px) no-repeat, var(--lamp); }
+.tc-card[data-look="plan"][data-selected] .tc-paint { box-sizing: border-box; border: 5px solid var(--lamp); }
 .tc-card[data-look="plan"] > .tc-well { background: color-mix(in srgb, var(--deep) 34%, transparent); }
 
 /* У роботі: папір зліва направо стає деревом. */

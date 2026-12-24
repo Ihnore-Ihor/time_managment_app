@@ -1,6 +1,6 @@
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
-import { act, card, chromium, open, quick } from "./page.mjs";
+import { act, card, chromium, open, over, quick } from "./page.mjs";
 const b = await chromium.launch();
 after(() => b.close());
 
@@ -33,7 +33,9 @@ for (const size of ["small", "phone", "tablet", "desk"])
     assert.deepEqual(await audit(p), [], "дії");
     await p.locator('.tc-bar [data-act="cut"]').click(); await p.waitForTimeout(300);
     assert.deepEqual(await audit(p), [], "розпил");
-    await p.keyboard.press("Escape"); await quick(p, "w4"); await p.waitForTimeout(500);
+    await p.keyboard.press("Escape"); await quick(p, "w4"); await p.waitForTimeout(300);
+    assert.deepEqual(await audit(p), [], "відмова");
+    await p.locator(".tc-refusal").click(); await p.waitForTimeout(500);
     assert.deepEqual(await audit(p), [], "не влазить");
   });
 

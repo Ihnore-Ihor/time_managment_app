@@ -26,7 +26,7 @@
 
 /* ── Картка ── */
 /* Навколо дошки є поле 8 px для тіні й рамки фокуса (див. PAD у stage.ts). */
-.tc-stage .tc-card { position: relative; list-style: none; box-sizing: content-box; margin: -8px; padding: 8px; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; scroll-margin: 84px 0 calc(var(--tc-bar, 0px) + 12px); }
+.tc-stage .tc-card { position: relative; list-style: none; box-sizing: content-box; margin: -8px; padding: 8px; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; scroll-margin: 84px 0 12px; }
 .tc-shift, .tc-plank, .tc-body { position: relative; }
 .tc-plank { transition: transform 140ms var(--ease-out); }
 .tc-paint, .tc-shadow, .tc-grow, .tc-light { position: absolute; inset: 0; pointer-events: none; }
@@ -109,6 +109,9 @@
 .tc-notice { display: flex; align-items: center; gap: 12px; }
 .tc-notice p { flex: 1; }
 .tc-notice > .tc-btn { flex: none; }
+.tc-refusal { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 14px; min-height: 48px; text-align: start; color: var(--ink-2); }
+.tc-refusal b { font: 700 20px/1.15 var(--font-head); color: var(--rust-ink); }
+.tc-refusal span { font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 .tc-sound { display: flex; align-items: center; gap: 12px; }
 .tc-sound .tc-btn { flex: none; }
 .tc-sound input { accent-color: var(--ink); min-height: 44px; }

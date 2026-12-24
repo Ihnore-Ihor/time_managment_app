@@ -27,3 +27,5 @@ export async function open(browser, { size = "phone", hash = "motion=full", scal
 export const card = (p, id) => p.locator(`li.tc-card[data-id="${id}"]`);
 export const quick = (p, id) => card(p, id).locator(".tc-quick").click({ force: true, noWaitAfter: true });
 export const act = async (p, id, a) => { await card(p, id).locator(".tc-face").click(); if (a) await p.locator(`.tc-bar [data-act="${a}"]`).click({ noWaitAfter: true }); };
+/** «Не влазить», а далі «Що зробити»: чотири виходи. */
+export const over = async (p, id) => { await quick(p, id); await p.locator(".tc-refusal").click(); };

@@ -260,6 +260,16 @@ export class Stage {
     return this.cards.get(id)?.li ?? null;
   }
 
+  /** Скільки екрана знизу займає смужка дій. */
+  bar = 0;
+  /** Показати картку, якщо вона за краєм екрана або під смужкою дій. */
+  bring(id: string, smooth = false): void {
+    const el = this.elementOf(id);
+    if (!el?.scrollIntoView) return;
+    el.style.scrollMarginBottom = `${this.bar + 12}px`;
+    el.scrollIntoView({ block: "nearest", behavior: smooth && this.opts.level === "full" ? "smooth" : "auto" });
+  }
+
   focusCard(id: string): void {
     this.elementOf(id)?.querySelector<HTMLElement>(".tc-face")?.focus({ preventScroll: true });
   }
@@ -943,7 +953,6 @@ export class Stage {
     const stay = over === null || (over === g.e.zone && (index === null || index === own));
     if (!stay) {
       const fit = over === this.opts.dayZone && g.e.zone !== over ? this.opts.fitOf?.(g.e.id, over) ?? null : null;
-      if (fit && (fit.verdict === "over" || fit.verdict === "refused")) this.sound.play("refuse");
       this.opts.onMove?.({ cardId: g.e.id, from: g.e.zone, to: over!, index, fit, via: "drag" });
     }
     // React уже поставив оновлення в чергу. До малювання дізнаємось, куди картка потрапила.
@@ -1115,6 +1124,20 @@ export class Stage {
   }
 
   /* ───────── Відпустити, повернути у воду ───────── */
+
+  /**
+   * Не влазить. Картка пробує піднятись і вертається на місце. Якщо її тримали рукою,
+   * вона й так летить назад, тож лишається сам звук.
+   */
+  refuse(id: string): void {
+    const e = this.cards.get(id);
+    this.sound.play("refuse");
+    if (!e || this.opts.level !== "full" || this.grab?.e.id === id || this.flights.has(id) || !e.li.isConnected) return;
+    const up = e.look === "idea" ? -15 : -7;
+    e.plank.animate([{ transform: "none" }, { transform: `translateY(${up}px)`, offset: 0.4 }, { transform: `translateY(${up}px)`, offset: 0.52 }, { transform: "translateY(3px)", offset: 0.86 }, { transform: "none" }],
+      { duration: 270, easing: easing(FEEL[e.look], 270) });
+    if (e.look === "idea") setTimeout(() => { if (!e.li.isConnected) return; const r = this.plankRect(e); this.splash(r.x + r.w / 2, r.y + r.h * 0.4, 8, e.zone); }, 230);
+  }
 
   /** Справа пливе геть за течією й розсипається. Викликати до того, як картка зникне зі списку. */
   letGo(id: string): void {
