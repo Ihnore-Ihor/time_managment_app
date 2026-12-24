@@ -385,11 +385,12 @@ export class World {
 
   // ---------- кадр ----------
   update(dt: number): boolean {
+    const passed = Math.min(dt, 0.5) // повільний пристрій теж має затихнути за три секунди, а не за десять
     dt = Math.min(dt, 1 / 20)
     let busy = false
     const u = this.shade.u
     if (!this.still && this.lively > 0) {
-      this.lively = Math.max(0, this.lively - dt)
+      this.lively = Math.max(0, this.lively - passed)
       u.uTime.value += dt * easeOut(this.lively / 1.6) // затихає, а не обривається
       busy = this.lively > 0
     }

@@ -860,9 +860,11 @@ export class Stage {
     if (m && !this.whole(m.z)) {
       const y = g.y - g.fy * g.h + g.h / 2 + this.scrolled(m);
       index = 0;
+      // Сусід поступається, щойно картка зайшла на нього на чверть: інакше, накривши його точно, лишаєшся на старому місці.
+      let edge = m.cards.some((c) => c.e.id === g.e.id) ? 0.75 : 0.5;
       for (const c of m.cards) {
-        if (c.e.id === g.e.id) continue;
-        const before = y < c.r.y || (y < c.r.y + c.r.h && (c.r.w < m.r.w * 0.6 && m.z.arrange ? g.x < c.r.x + c.r.w / 2 : y < c.r.y + c.r.h / 2));
+        if (c.e.id === g.e.id) { edge = 0.25; continue; }
+        const before = y < c.r.y || (y < c.r.y + c.r.h && (c.r.w < m.r.w * 0.6 && m.z.arrange ? g.x < c.r.x + c.r.w / 2 : y < c.r.y + c.r.h * edge));
         if (before) break;
         index += 1;
       }
