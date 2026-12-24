@@ -1,4 +1,4 @@
-// Програма відкривається з пам'яті пристрою, мережа потрібна лише для звірки (/api) і нових версій.
+// Програма відкривається з пам'яті пристрою, мережа потрібна лише для звірки (/api, для Claude /mcp) і нових версій.
 const VERSION = '__VERSION__', CACHE = `plavnyk-${VERSION}`, FILES = __FILES__
 
 self.addEventListener('install', e => {
@@ -11,7 +11,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('message', e => { if (e.data === 'go') self.skipWaiting() })
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url)
-  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api')) return
+  if (e.request.method !== 'GET' || url.origin !== location.origin || /^\/(api|mcp|\.well-known)(\/|$)/.test(url.pathname)) return
   const key = e.request.mode === 'navigate' ? './' : e.request
   e.respondWith(caches.open(CACHE).then(c => c.match(key, { ignoreSearch: true })).then(hit => hit ?? fetch(e.request)))
 })

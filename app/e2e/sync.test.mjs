@@ -89,6 +89,9 @@ test('власник, другий пристрій, друг і загубле�
     const home = new URL(sent.headers().location)
     assert.equal(home.origin + home.pathname, back)
     const { access_token } = await fetch(`${url}api/oauth/token`, { method: 'POST', body: new URLSearchParams({ grant_type: 'authorization_code', client_id, redirect_uri: back, code_verifier: secret, code: home.searchParams.get('code') }) }).then(r => r.json())
+    // Програма вже вміє відкриватись без мережі, але адреси Claude собі не забирає.
+    await site.goto(`${url}mcp`)
+    assert.match(await site.locator('body').innerText(), /unauthorized/)
     await site.close()
     const claude = (name, args) => fetch(`${url}mcp`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${access_token}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) })
     const said = async (name, args) => JSON.parse((await (await claude(name, args)).json()).result.content[0].text)

@@ -375,7 +375,7 @@ input[type=checkbox]:checked { background: linear-gradient(currentColor, current
 .words { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; counter-reset: w; font: 700 20px/1.2 var(--head); }
 .words li { counter-increment: w; padding: 9px 12px; background: color-mix(in srgb, var(--paper), #fff 42%); } .words li::before { content: counter(w) ' '; font: 400 15px/1 var(--body); color: var(--ink-2); }
 .code-box { padding: 12px 16px; background: color-mix(in srgb, var(--paper), #fff 42%); } .code-box b { font: 700 36px/1.2 var(--head); letter-spacing: .08em; user-select: all; -webkit-user-select: all; }
-.steps { display: grid; gap: 10px; padding-left: 22px; list-style: decimal; } .steps .add-line { margin-top: 8px; }
+.steps { display: grid; gap: 10px; padding-left: 22px; list-style: decimal; } .steps .add-line { margin-top: 8px; } .steps a { color: inherit; font-weight: 600; }
 .code-in { text-transform: uppercase; letter-spacing: .1em; font-size: 22px; }
 .trouble { color: var(--rust-ink); font-weight: 600; }
 .rows li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; border-bottom: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); }

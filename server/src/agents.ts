@@ -19,6 +19,8 @@ const CODE_MS = 5 * MINUTE;
 const REFRESH_MS = 180 * DAY;
 /** Claude поновлює ключ із кількох машин, а відповіді губляться: старий ключ ще мить діє після появи нового. */
 const GRACE_MS = 2 * MINUTE;
+/** Так довго повтор того самого «додай» вважаємо відлунням, а не новим проханням. */
+const ECHO_MS = MINUTE;
 
 export interface Agent {
   id: string;
@@ -166,15 +168,15 @@ export class Agents {
     for (const { id } of this.db().exec<{ id: string }>("SELECT id FROM agents WHERE device = ?", device).toArray()) this.drop(id);
   }
 
-  /** Той самий запит удруге за кілька хвилин: відповідь загубилась, а справи вже є. */
+  /** Той самий запит удруге за хвилину: відповідь загубилась, а справи вже є. */
   answered(hash: string): string | null {
-    const since = this.now() - 3 * MINUTE;
+    const since = this.now() - ECHO_MS;
     return this.db().exec<{ answer: string }>("SELECT answer FROM agent_adds WHERE hash = ? AND at > ?", hash, since).toArray()[0]?.answer ?? null;
   }
 
   remember(hash: string, answer: string): void {
     const now = this.now();
-    this.db().exec("DELETE FROM agent_adds WHERE at <= ?", now - 3 * MINUTE);
+    this.db().exec("DELETE FROM agent_adds WHERE at <= ?", now - ECHO_MS);
     this.db().exec("INSERT INTO agent_adds (hash, at, answer) VALUES (?, ?, ?) ON CONFLICT (hash) DO UPDATE SET at = excluded.at, answer = excluded.answer", hash, now, answer);
   }
 }

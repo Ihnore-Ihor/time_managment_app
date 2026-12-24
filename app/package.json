@@ -11,7 +11,7 @@
     "preview": "vite preview --port 4173",
     "check": "tsc --noEmit",
     "test": "vitest run",
-    "e2e": "node --test --test-concurrency=4 e2e/",
+    "e2e": "node --test --test-concurrency=4 \"e2e/*.test.mjs\"",
     "icons": "node scripts/icons.mjs"
   },
   "dependencies": {

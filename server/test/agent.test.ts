@@ -419,7 +419,7 @@ describe("дії", () => {
     await mac.sync();
     expect(cards(mac)).toHaveLength(1);
     expect(Object.keys(mac.world.world().goals)).toHaveLength(1);
-    await server.shift(4 * MINUTE);
+    await server.shift(2 * MINUTE);
     await claude.call("add_tasks", same);
     await server.shift(0);
     expect((await claude.call("list_tasks")).total).toBe(2);

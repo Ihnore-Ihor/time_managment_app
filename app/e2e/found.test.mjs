@@ -161,7 +161,7 @@ test('програму закрили в ту саму мить, коли щос
   await begin(p, ['Лист 30 хв'])
   for (let i = 0; i < 6; i++) {
     await p.evaluate(n => { plavnyk.capture(`Остання мить ${n}`); location.reload() }, i).catch(() => {})
-    await p.waitForLoadState('load'); await p.waitForFunction(() => window.plavnyk?.view && document.querySelector('#app'))
+    await p.waitForLoadState('load'); await p.waitForFunction(() => window.plavnyk?.db && document.querySelector('#app'))
   }
   const have = await data(p, a => Object.values(a.db.world().cards).map(c => c.title).filter(t => t.startsWith('Остання')).length)
   assert.equal(have, 6)

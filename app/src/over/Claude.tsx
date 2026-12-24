@@ -51,7 +51,7 @@ export function Claude({ account }: { account: Account<WorldSchema> }) {
       {err && <p className="trouble" role="alert">{err}</p>}
       <div className="acts">
         <Act onClick={() => setHow(!how)}>{how ? t('Сховати кроки', 'Hide the steps') : t('Як підключити', 'How to connect')}</Act>
-        <Act onClick={() => run(async () => setCode((await account.createAgentCode(lang())).code))}>{t('Показати код', 'Show code')}</Act>
+        <Act onClick={() => run(async () => setCode((await account.createAgentCode(lang())).code))}>{code ? t('Новий код', 'New code') : t('Показати код', 'Show code')}</Act>
       </div>
     </Part>
   )
