@@ -1,46 +1,41 @@
-// Кадри руху підряд, щоб побачити його очима: node e2e/film.mjs <сценарій> [hash] [phone|desk]
-import { createRequire } from "node:module";
+// Кадри руху підряд, щоб побачити його очима: node e2e/film.mjs place,close [hash] [phone|desk]
 import { mkdirSync, writeFileSync } from "node:fs";
-const { chromium } = createRequire("/opt/node22/lib/node_modules/")("playwright");
-const [, , what = "place", hash = "", size = "phone"] = process.argv;
-const url = "file://" + new URL("../demo/dist/index.html", import.meta.url).pathname + "#motion=full&" + hash;
-const out = new URL("./shots/film/", import.meta.url).pathname;
+import { act, card, chromium, open, quick, shots } from "./page.mjs";
+const [, , names = "place", hash = "", size = "phone"] = process.argv;
+const out = shots + "film/";
 mkdirSync(out, { recursive: true });
 const b = await chromium.launch();
-const [w, h] = size === "phone" ? [390, 844] : [1440, 900];
-const c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, locale: "uk-UA" });
-const p = await c.newPage();
-p.on("pageerror", (e) => console.log("ПОМИЛКА", e.message));
-await p.goto(url);
-await p.waitForSelector(".tc-card");
-await p.evaluate(() => document.fonts.ready);
-const cdp = await c.newCDPSession(p);
-const frames = [];
-cdp.on("Page.screencastFrame", (f) => { frames.push({ t: f.metadata.timestamp, d: f.data }); void cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }); });
-const cap = async (fn, ms) => {
-  await cdp.send("Page.startScreencast", { format: "jpeg", quality: 80, everyNthFrame: 1 });
+const slow = async (p, from, to, n = 24, wobble = 30) => {
+  await p.mouse.move(...from); await p.mouse.down();
+  for (let i = 1; i <= n; i++) { const k = i / n; await p.mouse.move(from[0] + (to[0] - from[0]) * k + Math.sin(k * 6) * wobble * (1 - k), from[1] + (to[1] - from[1]) * k); await p.waitForTimeout(14); }
+};
+const at = async (l, dx, dy) => { const r = await l.boundingBox(); return [r.x + dx, r.y + dy]; };
+const F = {
+  place: [async () => {}, (p) => quick(p, "w1"), 700],
+  over: [async () => {}, (p) => quick(p, "w4"), 800],
+  close: [async () => {}, (p) => quick(p, "d2"), 1700],
+  takeoff: [(p) => act(p, "d4"), (p) => p.locator('.tc-bar [data-act="takeoff"]').click({ noWaitAfter: true }), 700],
+  letgo: [(p) => act(p, "w2"), (p) => p.locator('.tc-bar [data-act="letgo"]').click({ noWaitAfter: true }), 900],
+  saw: [async (p) => { await act(p, "d1", "cut"); await p.getByText("Узяти заготовку").click(); }, (p) => p.locator('.tc-cut button[type="submit"]').click({ noWaitAfter: true }), 900],
+  swap: [async (p) => { await quick(p, "w4"); await p.waitForTimeout(700); }, (p) => p.locator(".tc-bar .tc-btn").first().click({ noWaitAfter: true }), 900],
+  drag: [async () => {}, async (p) => { await slow(p, await at(card(p, "w1").locator(".tc-face"), 60, 20), await at(p.locator(".tc-day"), 160, 250)); await p.waitForTimeout(120); await p.mouse.up(); }, 600],
+  dragover: [async () => {}, async (p) => { await slow(p, await at(card(p, "w4").locator(".tc-face"), 60, 20), await at(p.locator(".tc-day"), 160, 420)); await p.waitForTimeout(200); await p.mouse.up(); }, 600],
+};
+await Promise.all(names.split(",").map(async (n) => {
+  const p = await open(b, { size, hash: "motion=full&" + hash });
+  const [pre, go, ms] = F[n];
+  if (["drag", "dragover", "over"].includes(n) && size === "phone") await p.evaluate(() => scrollTo(0, 330));
+  await pre(p); await p.waitForTimeout(500);
+  const cdp = await p.context().newCDPSession(p);
+  const frames = [];
+  cdp.on("Page.screencastFrame", (f) => { frames.push({ t: f.metadata.timestamp, d: f.data }); void cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }); });
+  await cdp.send("Page.startScreencast", { format: "jpeg", quality: 82, everyNthFrame: 1 });
   await p.waitForTimeout(60);
   const t0 = Date.now() / 1000;
-  await fn();
-  await p.waitForTimeout(ms);
+  await go(p); await p.waitForTimeout(ms);
   await cdp.send("Page.stopScreencast");
-  return t0;
-};
-const act = (id, a) => p.locator(`.tc-card[data-id="${id}"] .tc-quick`).first().click({ force: true, noWaitAfter: true });
-let t0;
-if (what === "place") t0 = await cap(() => act("c1"), 700);
-if (what === "close") t0 = await cap(() => act("d2"), 1500);
-if (what === "letgo") { await p.locator('[data-id="c1"] .tc-face').click(); await p.waitForTimeout(300); t0 = await cap(() => p.locator('[data-id="c1"] [data-act="letgo"]').click(), 900); }
-if (what === "drag") {
-  const r = await p.locator('[data-id="c1"] .tc-face').boundingBox();
-  t0 = await cap(async () => {
-    await p.mouse.move(r.x + 60, r.y + 30); await p.mouse.down();
-    const [tx, ty] = size === "phone" ? [200, 90] : [1000, 330];
-    for (let i = 1; i <= 24; i++) { const k = i / 24; await p.mouse.move(r.x + 60 + (tx - r.x - 60) * k + Math.sin(k * 6) * 30, r.y + 30 + (ty - r.y - 30) * k); await p.waitForTimeout(14); }
-    await p.mouse.up();
-  }, 600);
-}
-const list = frames.map((f, i) => { const n = `${what}-${String(i).padStart(3, "0")}.jpg`; writeFileSync(out + n, Buffer.from(f.d, "base64")); return [n, Math.round((f.t - t0) * 1000)]; });
-writeFileSync(out + what + ".json", JSON.stringify(list));
-console.log(list.length, "кадрів", list.map((l) => l[1]).join(" "));
+  const list = frames.map((f, i) => { const k = `${n}-${String(i).padStart(3, "0")}.jpg`; writeFileSync(out + k, Buffer.from(f.d, "base64")); return [k, Math.round((f.t - t0) * 1000)]; });
+  writeFileSync(`${out}${n}.json`, JSON.stringify(list));
+  console.log(n, list.length, "кадрів", p.errors.join("; "));
+}));
 await b.close();

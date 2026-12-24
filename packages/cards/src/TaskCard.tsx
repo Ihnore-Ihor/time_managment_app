@@ -20,7 +20,6 @@ export interface TaskCardProps {
   /** Місце й розмір, які порахував аркуш або вода. */
   box?: CSSProperties;
   small?: boolean;
-  half?: boolean;
   lines?: number;
   /** Скільки пікселів знизу вже за межею дня. */
   melt?: number;
@@ -57,7 +56,7 @@ const same = (a: TaskCardProps, b: TaskCardProps) => {
   return true;
 };
 
-export const TaskCard = memo(function TaskCard({ card, zone, place, quick = null, selected = false, onToggle, onAction, box, small, half, lines, melt = 0, dream, fixed, tabbable = true }: TaskCardProps) {
+export const TaskCard = memo(function TaskCard({ card, zone, place, quick = null, selected = false, onToggle, onAction, box, small, lines, melt = 0, dream, fixed, tabbable = true }: TaskCardProps) {
   const stage = useStage();
   const li = useRef<HTMLLIElement>(null);
   const shift = useRef<HTMLDivElement>(null);
@@ -116,7 +115,6 @@ export const TaskCard = memo(function TaskCard({ card, zone, place, quick = null
       data-age={card.age && card.age.stage !== "fresh" ? card.age.stage : undefined}
       data-selected={selected || undefined}
       data-small={small || undefined}
-      data-half={half || undefined}
       data-melt={(m && "") ?? undefined}
       data-dream={dream || undefined}
       data-fixed={fixed || look === "done" || undefined}

@@ -224,7 +224,7 @@ export function CloseChain({ title, guessMin, forecastMin, factMin, verdict, onS
       {links.length > 0 && <ol ref={row} className="tc-chain">{links.map(([w, m]) => <li key={w} data-fact={w === "вийшло" || undefined}><small>{w}</small>{short(m)}</li>)}</ol>}
       {verdict && <p className="tc-bar-s">{verdict}</p>}
       {(onSaid && typeof factMin !== "number") || onUndo ? (
-        <div className="tc-acts">
+        <div className="tc-acts" data-grid={onSaid && typeof factMin !== "number" ? "" : undefined}>
           {onSaid && typeof factMin !== "number" && <>
             <button type="button" className="tc-btn" onClick={() => onSaid("same")}>Так і вийшло</button>
             <button type="button" className="tc-btn" onClick={() => onSaid("longer")}>Довше</button>

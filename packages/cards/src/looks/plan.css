@@ -1,7 +1,7 @@
 /* План: паперова картка на аркуші. Висота дорівнює часу, краї різані ножем, тінь тверда. */
 .tc-sheet { --tc-ruler: 36px; position: relative; color: var(--on-sheet); }
 .tc-field { position: relative; }
-.tc-day { position: absolute; left: var(--tc-ruler); right: 0; top: 0; }
+.tc-day { position: absolute; inset: 0 0 0 var(--tc-ruler); }
 
 :is([data-look="plan"], [data-look="done"]) {
   --cut: polygon(0 3px, 34% 0, 70% 2px, 100% 0, calc(100% - 3px) 48%, 100% calc(100% - 2px), 62% 100%, 30% calc(100% - 3px), 0 100%, 3px 40%);
@@ -30,9 +30,14 @@
 :is([data-look="plan"], [data-look="done"])[data-small] .tc-title { font-size: 17px; line-height: 19px; }
 :is([data-look="plan"], [data-look="done"])[data-small] .tc-time { top: calc(50% - 10px); }
 :is([data-look="plan"], [data-look="done"])[data-small] .tc-goal { display: none; }
-[data-half] .tc-time { display: none; }
-[data-half] .tc-title { padding-inline-end: 0; }
-[data-half] .tc-face { padding-inline-end: 8px; }
+/* Вузький клапоть: лише назва. Скільки він забере, видно з самого розміру. */
+:is([data-look="plan"], [data-look="done"]) .tc-body { container-type: inline-size; }
+@container (max-width: 230px) {
+  :is([data-look="plan"], [data-look="done"]) :is(.tc-time, .tc-goal) { display: none; }
+  :is([data-look="plan"], [data-look="done"]) .tc-title { padding-inline-end: 0; }
+  :is([data-look="plan"], [data-look="done"]) .tc-face { padding-inline-end: 8px; }
+}
+.tc-fly .tc-title { overflow-wrap: normal; }
 :is([data-look="plan"], [data-look="done"]) .tc-moss { display: none; }
 
 /* «Готово» є шапкою цвяха: ромб. */
@@ -71,7 +76,6 @@
 
 .tc-free { position: absolute; left: var(--tc-ruler); right: 0; display: grid; place-items: center; width: calc(100% - var(--tc-ruler)); padding: 0 10px; border: 2px dashed var(--line-strong); font-weight: 600; text-align: center; color: var(--on-sheet-2); transition: background-color 140ms, color 140ms; }
 .tc-free[data-hint] { color: var(--on-sheet); }
-.tc-field:has(.tc-day[data-gap]) .tc-free { opacity: 0; }
 /* Куди ляже й скільки займе. */
 .tc-place { position: absolute; left: 0; top: 0; pointer-events: none; border: 2px dashed var(--on-sheet); transition: transform 170ms var(--ease-out), height 170ms var(--ease-out); }
 .tc-place[data-held] { border: 3px solid var(--lamp); background: color-mix(in srgb, var(--lamp) 14%, transparent); }

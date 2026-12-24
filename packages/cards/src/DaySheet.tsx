@@ -63,7 +63,8 @@ export function DaySheet({ zone = "day", label = "Сьогодні", cards, limi
   const line = plan.yAt(limitMin);
   const over = plan.endMin > limitMin;
   const bad = hint?.fit && (hint.fit.verdict === "over" || hint.fit.verdict === "refused");
-  const free = limitMin - plan.endMin;
+  // Вільне місце показуємо у справжній висоті, а кнопкою воно стає, лише коли в нього влучить палець.
+  const room = line - plan.endPx - 4;
   const links = Math.max(1, Math.ceil((limitMin + debtMin) / 60));
   const height = Math.max(line, plan.endPx, hint ? Math.min(hint.end, line + 60) : 0);
 
@@ -86,16 +87,16 @@ export function DaySheet({ zone = "day", label = "Сьогодні", cards, limi
               const { small, lines } = textRoom(b.h);
               return (
                 <TaskCard key={c.id} card={c} zone={zone} place="plan" quick={typeof quick === "function" ? quick(c) : quick} selected={openId === c.id} onToggle={onToggle} onAction={onAction}
-                  tabbable={c.id === current} small={small} half={b.half} lines={lines} melt={Math.min(melt, b.h - 36)} dream={dream}
+                  tabbable={c.id === current} small={small} lines={lines} melt={Math.min(melt, b.h - 36)} dream={dream}
                   box={{ top: b.y, left: b.col ? "calc(50% + 3px)" : 0, width: b.half ? "calc(50% - 3px)" : "100%", height: b.h } as CSSProperties} />
               );
             })}
           </ul>
         </Watched>
-        {free >= 15 && !hint?.held && (
+        {room >= (onFree ? 44 : 26) && !hint?.held && (
           onFree
-            ? <button type="button" className="tc-free" data-hint={hint ? "" : undefined} style={{ top: plan.endPx, height: Math.max(44, line - plan.endPx - 4) }} onClick={onFree}>{hint?.fit ? fitLine(hint.fit) : freeText}</button>
-            : <p className="tc-free" data-hint={hint ? "" : undefined} style={{ top: plan.endPx, height: Math.max(44, line - plan.endPx - 4) }}>{hint?.fit ? fitLine(hint.fit) : freeText}</p>
+            ? <button type="button" className="tc-free" data-hint={hint ? "" : undefined} style={{ top: plan.endPx, height: room }} onClick={onFree}>{hint?.fit ? fitLine(hint.fit) : freeText}</button>
+            : <p className="tc-free" data-hint={hint ? "" : undefined} style={{ top: plan.endPx, height: room }}>{hint?.fit ? fitLine(hint.fit) : freeText}</p>
         )}
         {hint && (
           <span className="tc-place" data-bad={bad || undefined} data-held={hint.held || undefined} aria-hidden="true"

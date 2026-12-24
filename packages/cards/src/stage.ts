@@ -701,7 +701,9 @@ export class Stage {
   /** Якою картка має бути над цією зоною. */
   private sizeIn(g: Grab, z: Zone | null): { w: number; h: number } {
     if (!z || z.look === g.e.look) return g.own;
-    const s = z.size?.(g.e) ?? { w: Math.min(330, innerWidth - 48), h: z.look === "idea" ? 48 : 76 };
+    // Смужка дня вгорі не має свого розміру: беремо той, що буде на аркуші.
+    const from = z.size ? z : [...this.zones.values()].find((x) => x.id === z.id && x.size);
+    const s = from?.size?.(g.e) ?? { w: Math.min(330, innerWidth - 48), h: z.look === "idea" ? 48 : 76 };
     return { w: s.w, h: Math.min(s.h, HAND) };
   }
 

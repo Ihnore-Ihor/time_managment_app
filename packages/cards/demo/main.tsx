@@ -96,7 +96,7 @@ function Table({ world, setWorld, mover, settings }: { world: W.World; setWorld:
       case "reopen": setTopic(null); return void change((x) => W.patch(x, id, { state: "open" }));
       case "start": stage.sound.play("lamp"); setTopic(null); change((x) => W.start(x, id)); return setFocus(id);
       case "stop": change((x) => W.stop(x, id)); return setFocus(null);
-      case "letgo": { stage.letGo(id); const before = change((x) => W.drop(x, id)); return note(`«${c.title}» пішла за течією. Повернути можна ще 30 днів.`, before); }
+      case "letgo": { stage.letGo(id); const before = change((x) => W.drop(x, id)); return note(`Відпущено: «${c.title}». Повернути можна ще 30 днів.`, before); }
       case "measure": case "cut": return setTopic({ kind: a, id });
     }
   }, [change, done, mover, note, stage]);
