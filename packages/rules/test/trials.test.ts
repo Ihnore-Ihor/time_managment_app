@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   accept, addDays, canFire, capacityOf, closeDay, coldStart, deadlines, finish, forecastOf, goalDates, instantOf, isEasy, kindOf, lowPower, noteDone, openDay,
-  opponent, place, placeMany, proposeDay, returnsOf, reviewList, rhythm, setCare, setFree, setStrict, setToday, start, stop, STRICT, stuckToAsk, suggestTune, weekHours, welcome,
+  opponent, place, placeMany, proposeDay, returnsOf, reviewList, rhythm, setCare, setFree, setHours, setStrict, setToday, start, stop, STRICT, stuckToAsk, suggestTune, weekHours, welcome,
 } from '../src/index.ts'
 import { Kit } from './kit.ts'
 
@@ -245,4 +245,23 @@ test('багато догляду вдома: робоча стеля тижня
   assert.ok(capacityOf(k.v).min < was)
   k.do(setCare(k.v, false))
   assert.equal(capacityOf(k.v).min, was)
+})
+
+test('графік посеред дня: сьогоднішній метр довшим не стане, завтрашній уже новий', () => {
+  const k = new Kit(MON, 540, { free: [240, 240, 240, 240, 240, 0, 0] }), id = k.card('Справа', { estimateMin: 60 })
+  k.do(setHours(k.v, { free: Array(7).fill(300) }))
+  assert.equal(capacityOf(k.v).min, 210, 'до початку роботи діє одразу')
+  k.run(id).wait(20)
+  k.do(setHours(k.v, { free: Array(7).fill(600) }))
+  assert.equal(capacityOf(k.v).min, 210)
+  assert.ok(capacityOf(k.v, addDays(MON, 1)).min > 210)
+  k.do([{ table: 'days', id: MON, set: { free: null, outside: null } }]).do(setHours(k.v, { free: Array(7).fill(120) }))
+  assert.equal(capacityOf(k.v).min, 85, 'вкоротити можна будь-коли')
+})
+
+test('змінний графік: два дні роботи, два вдома', () => {
+  const k = new Kit(MON, 540, { free: Array(7).fill(300) }), on = { free: 60, outside: 600 }, off = { free: 300, outside: 0 }
+  k.do(setHours(k.v, { shifts: { from: MON, days: [on, on, off, off] } }))
+  const mins = [0, 1, 2, 3, 4, 5].map(i => capacityOf(k.v, addDays(MON, i)).min)
+  assert.deepEqual(mins, [40, 40, 210, 210, 40, 40], 'у день зміни лишається тільки дрібне')
 })

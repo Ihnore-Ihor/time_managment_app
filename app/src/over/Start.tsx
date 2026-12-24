@@ -26,7 +26,7 @@ export function Start() {
       {step === 0 && <div className="start-in"><Sign /><h2>Плавник</h2>
         <p>Маленька корабельня для твоїх справ. Кинь у воду все, що в голові, частину поклади на сьогодні, а зі зробленого виросте човен.</p>
         <div className="acts"><Act main autoFocus onClick={() => setStep(1)}>Почати</Act><Act onClick={() => app.demo(true)}>Подивитись на прикладі</Act></div>
-        <div className="quiet-row"><button type="button" className="txt" onClick={() => app.over({ k: 'settings' })}>{__FILE_BUILD__ ? 'Налаштування' : 'Уже є на іншому пристрої'}</button><ImportButton className="txt" /></div></div>}
+        <div className="quiet-row"><button type="button" className="txt" onClick={() => app.over({ k: 'settings' })}>{__FILE_BUILD__ ? 'Налаштування' : 'Маю код або запрошення'}</button><ImportButton className="txt" /></div></div>}
       {step === 1 && <div className="start-in"><h2>Скільки вільного часу в будень?</h2>
         <p>Після всього обовʼязкового. З нього програма візьме 70 %, решту лишить на несподіване.</p>
         <div className="chips big-chips">{HOURS.map(([m, n]) => <button key={m} type="button" className="chip" aria-pressed={free === m} onClick={() => setFree(m)}>{n}</button>)}</div>

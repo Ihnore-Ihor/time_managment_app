@@ -1,11 +1,11 @@
-import { capacityOf, kindOf, overOf, usualFree } from './capacity.ts'
+import { capacityOf, kindOf, outsideOf, overOf, usualFree } from './capacity.ts'
 import { activeOn, isEasy, proposeDay, scoreOf, takeOff, type Pick } from './day.ts'
 import { deadlines, goalState, sharesOf } from './goals.ts'
 import { addDays, daysBetween, weekday, weekOf } from './time.ts'
 import { LIMITS, STRICT, type Strict } from './limits.ts'
-import { dayRec, goalAwake, isLive, repeatRoot, weekRec } from './world.ts'
-import { ageOf, dueMatters, leftOf, liveCards, returnsOf, stageOf, workedOn, type View } from './view.ts'
-import type { Card, Change, Day, Id, Min, StuckWhy } from './types.ts'
+import { apply, dayRec, goalAwake, isLive, repeatRoot, weekRec } from './world.ts'
+import { ageOf, dueMatters, leftOf, liveCards, look, returnsOf, stageOf, workedOn, type View } from './view.ts'
+import type { Card, Change, Day, Id, Me, Min, StuckWhy } from './types.ts'
 
 /* ---------- Повернення після перерви ---------- */
 
@@ -227,6 +227,18 @@ export function setStrict(view: View, to: Strict): Change[] {
 /** Багато догляду вдома: робоча стеля тижня нижча, 40 годин замість 48 (M-174). */
 export const setCare = (view: View, much: boolean): Change[] =>
   [{ table: 'me', id: 'me', set: { tune: { ...view.world.me.tune, weekAll: much ? LIMITS.careWeekAll : LIMITS.weekAll } } }]
+
+/**
+ * Змінити графік: вільний час, роботу поза програмою, змінний цикл.
+ * Якщо сьогодні вже почато, довшим сьогоднішній метр не стане: день лишається, як був, нове діє із завтра.
+ */
+export function setHours(view: View, set: { free?: Me['free']; outside?: Me['outside']; shifts?: Me['shifts'] }): Change[] {
+  const me: Change = { table: 'me', id: 'me', set }
+  if (workedOn(view, view.day) <= 0 || dayRec(view.world, view.day).free !== null) return [me]
+  const next = look(apply(view.world, [me]), view.now)
+  if (capacityOf(next).ceil <= capacityOf(view).ceil) return [me]
+  return [{ table: 'days', id: view.day, set: { free: usualFree(view, view.day), outside: outsideOf(view, view.day) } }, me]
+}
 
 /** Прийняти пораду про місткість. */
 export function setFree(view: View, workFree: Min): Change[] {

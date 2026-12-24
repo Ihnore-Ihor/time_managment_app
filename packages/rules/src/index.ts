@@ -24,7 +24,7 @@ export {
 } from './timer.ts'
 export { canWake, deadlines, goalDates, goalState, setGoal, sharesOf, type DirectionState, type DueRisk, type GoalState } from './goals.ts'
 export {
-  cleanStart, dropDates, endOffDays, reviewList, rhythm, setCare, setFocus, setFree, setStrict, silentGoals, spanState, stuckMap, stuckToAsk, suggestTune,
+  cleanStart, dropDates, endOffDays, reviewList, rhythm, setCare, setFocus, setFree, setHours, setStrict, silentGoals, spanState, stuckMap, stuckToAsk, suggestTune,
   takeOffDays, weekState, welcome,
   type ReviewItem, type ReviewWhy, type StuckMap, type Tune, type WeekState, type Welcome,
 } from './week.ts'
