@@ -1,7 +1,7 @@
 /** Дрібні спільні частини: кнопка дії, метр Майстра, діалог. */
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { sound } from './sound.ts'
-import { app, useApp } from '../data/app.ts'
+import { app, local, useApp } from '../data/app.ts'
 
 export function Act({ children, note, main, onClick, disabled, autoFocus, type = 'button' }: { children: ReactNode; note?: ReactNode; main?: boolean; onClick?: () => void; disabled?: boolean; autoFocus?: boolean; type?: 'button' | 'submit' }) {
   return <button type={type} className={main ? 'act main' : 'act'} onClick={onClick} disabled={disabled} autoFocus={autoFocus}><span>{children}</span>{note && <small>{note}</small>}</button>
@@ -14,7 +14,12 @@ export const RuleMark = () => (
     <path fill="var(--ink)" d="M8.300 12.200l2 1.300-.6.900-2-1.300zM6 15.600l1.200.8-.6.900-1.200-.8zM28.300 13.200l2 1.300-.6.900-2-1.300zM26 16.600l1.200.8-.6.900-1.200-.8zM15.500 11.500l1.700-1.200.6.900-1.700 1.200z" />
   </svg>
 )
-export const Master = ({ children }: { children: ReactNode }) => <div className="master"><RuleMark /><p>{children}</p></div>
+/** Майстер каже одне речення. Першого разу називає себе, далі його впізнають за метром і підписом. */
+export function Master({ children }: { children: ReactNode }) {
+  const [first] = useState(() => !local.get('master'))
+  useEffect(() => { if (first) local.set('master', '1') }, [first])
+  return <div className="master"><RuleMark /><div><small>{first ? 'Майстер, тут він міряє час' : 'Майстер'}</small><p>{children}</p></div></div>
+}
 
 /** Паперовий діалог на рідному <dialog>: фокус, Esc і пастка для клавіатури від браузера. */
 export function Dialog({ title, onClose, children, wide, foot, className = '', scroll }: { /** Діалог лише з текстом: гортати його має й клавіатура. */ scroll?: boolean; title: string; onClose: () => void; children: ReactNode; wide?: boolean; foot?: ReactNode; className?: string }) {

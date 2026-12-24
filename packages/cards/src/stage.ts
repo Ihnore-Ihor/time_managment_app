@@ -443,10 +443,17 @@ export class Stage {
   /** Бризки сходинками по 3 px. Єдиний рух у воді, і лише у відповідь на дію. */
   splash(x: number, y: number, n = 10, zone: string | null = null, up = true): void {
     this.emit({ type: "splash", zone, x, y });
-    if (this.opts.level !== "full" || !this.layer || this.wet >= 3) return;
+    if (this.wet >= 3) return;
     this.wet += 1;
+    if (!this.burst(x, y, n, up, false, () => { this.wet -= 1; })) this.wet -= 1;
+  }
+
+  /** Дрібні квадрати, що підлітають і падають: бризки води або тирса з-під цвяха. */
+  private burst(x: number, y: number, n: number, up: boolean, wood: boolean, end?: () => void): boolean {
+    if (this.opts.level !== "full" || !this.layer) return false;
     const box = document.createElement("div");
     box.className = "tc-splash";
+    if (wood) box.dataset.wood = "";
     box.style.transform = `translate3d(${snap(x, 3)}px,${snap(y, 3)}px,0)`;
     for (let i = 0; i < n; i++) {
       const d = document.createElement("i");
@@ -464,9 +471,10 @@ export class Stage {
       box.append(d);
     }
     this.layer.append(box);
-    const done = () => { clearTimeout(t); box.remove(); this.wet -= 1; this.loose.delete(done); };
+    const done = () => { clearTimeout(t); box.remove(); end?.(); this.loose.delete(done); };
     const t = setTimeout(done, 450);
     this.loose.add(done);
+    return true;
   }
 
   /* ───────── Політ ───────── */
@@ -1095,11 +1103,13 @@ export class Stage {
       for (const c of [e, this.cards.get(id)]) if (c) delete c.li.dataset.flying;
       s.remove();
     };
-    const show = new Timeline(() => { reveal(); board?.remove(); this.shows.delete(show); });
+    const show = new Timeline(() => { reveal(); board?.parentElement?.remove(); this.shows.delete(show); });
+    const nail = e.plank.querySelector(".tc-quick")?.getBoundingClientRect();
     const strike = (step: number) => (fast: boolean) => {
       if (fast) return;
       s.el.dataset.nails = String(step + 1);
       this.sound.play("nail", { step });
+      if (nail) this.burst(nail.x + nail.width / 2, nail.y + nail.height / 2 + (step ? 10 : -10), 6 + step * 3, true, true);
       const d = 2 + 3 * w;
       s.el.animate([{ transform: `${at} translateY(${d}px) rotate(${step ? 0.35 : -0.35}deg) scale(1.004, 0.985)` }, { transform: at }], { duration: 120, easing: EASE_OUT });
     };
@@ -1129,7 +1139,12 @@ export class Stage {
       board = document.createElement("div");
       board.className = "tc-board";
       board.style.cssText = `width:${bw}px;height:${bh}px`;
-      this.layer.append(board);
+      // Місце під відкритою смужкою дій: дошка ховається за її край, а не пливе поверх слів.
+      const veil = document.createElement("div");
+      veil.className = "tc-veil";
+      if (ty > innerHeight - this.bar) veil.style.clipPath = `inset(-200px 0 ${this.bar}px 0)`;
+      veil.append(board);
+      this.layer.append(veil);
       const cx = from.x + from.w / 2;
       const cy = from.y + Math.min(from.h, 90) / 2;
       const hop = Math.min(110, 40 + Math.abs(tx - cx) * 0.14);
@@ -1145,7 +1160,8 @@ export class Stage {
         pts.push({ transform: `translate3d(${(x - bw / 2).toFixed(1)}px,${(y - bh / 2).toFixed(1)}px,0) rotate(${(turn * 26 * Math.sin(Math.PI * q * 0.9)).toFixed(1)}deg) scale(${k.toFixed(3)})`, easing: "linear" });
       }
       board.animate(pts, { duration: brief ? 260 : 400, easing: "cubic-bezier(0.5, 0, 0.75, 1)", fill: "forwards" });
-      show.at(brief ? 260 : 400, (late) => arrive(late));
+      const landed = !veil.style.clipPath;
+      show.at(brief ? 260 : 400, (late) => { arrive(late); if (!late && landed) this.burst(tx, ty, 12, true, true); });
       show.end((brief ? 260 : 400) + 20);
     });
     if (!goal) show.end(turned + 40);

@@ -229,6 +229,7 @@ export function loadOf(
     if (p.offAt !== null || without?.has(p.cardId)) continue
     const card = view.world.cards[p.cardId]
     if (!card || card.state === 'released' || card.state === 'split') continue
+    if (card.state === 'done' && card.doneDay !== day && spentOn(view, card.id, day) <= 0) continue // зроблено раніше, ніж планувалось
     rows.set(card.id, row(view, card, day, p.portionMin, p.over))
   }
   if (extra) rows.set(extra.card.id, row(view, extra.card, day, extra.portionMin, false))

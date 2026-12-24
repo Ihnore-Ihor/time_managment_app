@@ -1,15 +1,34 @@
-import { useState } from 'react'
-import { DaySheet, fitLine, useDrag, useDropStrip } from '@app/cards'
-import { liveCards, proposeDay, type Id, type World } from '@app/rules'
-import { app, isToday, reviewWeek, useApp, type Snap } from '../data/screen.ts'
+import { useEffect, useState } from 'react'
+import { DaySheet, fitLine, useDrag, useDropStrip, useStage, useTarget } from '@app/cards'
+import { borrowDays, leftOf, liveCards, pressing, proposeDay, type Card, type Day, type Id, type World } from '@app/rules'
+import { app, isToday, pileOf, reviewWeek, useApp, type Snap } from '../data/screen.ts'
 import { sheetOf, useSteady } from '../data/cards.ts'
-import { dayHead, dayTitle, dur, onDay, where, whyOf } from '../text.ts'
+import { dayHead, dayTitle, dueWord, dur, onDay, where, whyOf } from '../text.ts'
 import { cx } from '../ui/bits.tsx'
+import { calm } from '../ui/motion.ts'
 import { onAction } from '../ui/Wire.tsx'
 import { sides } from '../yard/Yard.tsx'
 
-const EveningArt = () => (
+/** Стосик дощок біля дому: справи, що не належать жодній цілі, теж кудись складаються. */
+const Pile = ({ n }: { n: number }) => {
+  const rows = [4, 3, 2, 1], out: { x: number; y: number }[] = []
+  rows.forEach((k, r) => { for (let i = 0; i < k; i++) out.push({ x: 6 + r * 6 + i * 12, y: 55 - r * 6 }) })
+  return <g className="pile">{out.slice(0, n).map((p, i) => <rect key={i} x={p.x} y={p.y} width="11" height="5" className={i === Math.min(n, out.length) - 1 ? 'last' : undefined} />)}</g>
+}
+/** Дошка лягає на стосик, коли туди долетіла картка й коли його не затуляє смужка дій. */
+function useLanded(n: number): number {
+  const stage = useStage(), hidden = useApp().ui.bar !== null, [shown, set] = useState(n)
+  useEffect(() => {
+    if (calm() || n <= shown) { set(n); return }
+    if (hidden) return
+    const t = setTimeout(() => set(n), stage.closing.size ? 900 : 240)
+    return () => clearTimeout(t)
+  }, [n, hidden]) // eslint-disable-line
+  return shown
+}
+const EveningArt = ({ pile }: { pile: number }) => (
   <svg className="eve-art" viewBox="0 0 200 74" aria-hidden="true">
+    <Pile n={useLanded(pile)} />
     <g fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="bevel"><path d="M4 60H60L66 56H128L134 60H196" /><path d="M72 56V32L92 18 112 32V56M66 35 92 15 118 35M100 24V13H106V28" /><path d="M84 56V42H96V56" /><path d="M150 60 145 52H178L172 60M160 52V24L174 46H160" /><path d="M8 67H40M52 67H96M112 67H140M152 67H190" /></g>
     <path className="win" d="M101 38H109V46H101Z" />
   </svg>
@@ -17,7 +36,9 @@ const EveningArt = () => (
 
 export const HEAD = 64
 const homeLives = (w: World) => Object.values(w.goals).some(g => g.kind === 'base' && g.state === 'active')
-export const tops = (ui: Snap['ui']) => ui.mode === 'phone' ? { yard: Math.round(Math.min(128, ui.h * 0.16)), water: 84 } : { yard: Math.round(ui.h * 0.27), water: 112 }
+export const tops = (ui: Snap['ui']) => ui.mode === 'phone' ? { yard: Math.round(Math.min(128, ui.h * 0.16)), water: 84 + ui.sab } : { yard: Math.round(ui.h * 0.27), water: 112 + ui.sab }
+/** Скільки аркуша визирає знизу, коли на екрані верф: лише заголовок, над смужкою «додому». */
+export const peekOf = (ui: Snap['ui']) => 62 + ui.sab
 
 /** Скільки пікселів займає хвилина, щоб відміряний день улазив в екран разом із вечором. */
 function scale(ui: Snap['ui'], min: number, taken: number, offer: number): { ppm: number; evening: number } {
@@ -31,8 +52,10 @@ export function Sheet({ inert }: { inert: boolean }) {
   const around = useDropStrip<HTMLElement>('day', 'plan', true), cards = useSteady(sheet.cards)
   const review = today && !s.demo ? reviewWeek(view) : null
   const picks = today && !rows.length && cap.kind === 'work' ? proposeDay(view) : []
+  // Вихідний лишається вихідним, але завтрашній строк він не ховає.
+  const hot = !rows.length && cap.kind !== 'work' ? pressing(view, day) : []
   const full = Math.max(cap.min, cap.parts[0]!.min)
-  const { ppm, evening } = scale(ui, full, s.demo || review ? 66 : 0, picks.length ? 116 + picks.length * 72 : 0)
+  const { ppm, evening } = scale(ui, full, s.demo || review ? 66 : 0, picks.length ? 116 + picks.length * 72 : hot.length ? 110 + Math.min(3, hot.length) * 72 : 0)
   const over = load.loadMin - cap.min, free = cap.min - load.loadMin
   const words = pend ? `Не влазить ${dur(Math.max(5, over))}`
     : over > 5 ? `Понад метр на ${dur(over)}`
@@ -62,10 +85,11 @@ export function Sheet({ inert }: { inert: boolean }) {
           <DaySheet
             label={dayTitle(day)} cards={cards} limitMin={cap.min} debtMin={full - cap.min} homeMin={home} ppm={ppm} openId={ui.sel ?? pend?.id} quick={c => (c.id === pend?.id || day > view.day ? null : 'done')}
             onToggle={id => { if (id === pend?.id) return; if (id === running && today) app.set({ small: false, bar: null, sel: null }); else app.select(id) }} onAction={onAction}
-            onFree={() => { if (!bare) app.bar({ k: 'suggest' }); else { if (ui.mode !== 'desk') app.go('sea'); app.ring({ t: 'focus-input' }) } }} freeText={bare ? 'Кинь у воду першу думку' : cap.kind !== 'work' ? 'Вихідний. Можна й порожньо' : rows.length ? 'Покласти ще щось' : 'Узяти щось із води'} free={picks.length > 0 && <Proposal />}
+            onFree={() => { if (!bare) app.bar({ k: 'suggest' }); else { if (ui.mode !== 'desk') app.go('sea'); app.ring({ t: 'focus-input' }) } }} freeText={bare ? 'Кинь у воду першу думку' : cap.kind !== 'work' ? 'Вихідний. Можна й порожньо' : rows.length ? 'Покласти ще щось' : 'Узяти щось із води'} free={picks.length > 0 ? <Proposal /> : hot.length > 0 && <RestDue cards={hot} day={day} capMin={cap.min} />}
           >
             <div className="evening" style={{ minHeight: evening }}>
-              <EveningArt />
+              <span className="pile-aim" ref={useTarget<HTMLSpanElement>('pile')} aria-hidden="true" />
+              <EveningArt key={day} pile={pileOf(view, day)} />
               {today && <button type="button" className="enough" onClick={() => app.endDay()}>Досить на сьогодні</button>}
             </div>
           </DaySheet>
@@ -82,6 +106,18 @@ function Left({ words, home, over }: { words: string; home: string; over: boolea
   return <p className={cx('left', bad && 's-over')}><button type="button" onClick={() => app.bar({ k: 'why' })} aria-label={`${now}. Чому стільки?`}>{now}{home && !fit && <small>{home}</small>}</button></p>
 }
 const Tick = () => <svg viewBox="0 0 12 8" width="12" height="8" aria-hidden="true"><path d="M1 1.500 6 6.500 11 1.500" fill="none" stroke="currentColor" strokeWidth="2.200" /></svg>
+
+/** Напружена неділя: строк уже завтра, а день відпочинку. Програма каже це прямо й дає два виходи. */
+function RestDue({ cards, day, capMin }: { cards: Card[]; day: Day; capMin: number }) {
+  const { view } = useApp(), need = cards.reduce((t, c) => t + leftOf(view, c), 0), pay = need > capMin + 5 ? borrowDays(view, day) : []
+  return (
+    <div className="proposal">
+      <p>Вихідний, та є строк. Решта почекає.</p>
+      <ul>{cards.slice(0, 3).map(c => <li key={c.id}><button type="button" className="pick" onClick={() => app.putOn(c.id, { day })}><b>{c.title}</b><small>{[dueWord(c.due!, view.day), dur(leftOf(view, c)), where(view.world, c)].filter(Boolean).join(', ')}</small></button></li>)}</ul>
+      {pay.length > 0 && <button type="button" className="enough take" onClick={() => app.bar({ k: 'borrow', id: cards.length > 1 ? null : cards[0]!.id, day, at: null, payDays: pay, start: false })}>Позичити день під це</button>}
+    </div>
+  )
+}
 
 /** Готовий день на вибір: зайве прибрати, решту взяти одним дотиком. */
 function Proposal() {

@@ -51,7 +51,7 @@ test('від думки до човна: записати, розібрати, �
       await press(p, 'Хай плаває', 'dialog')
     }
     assert.ok(n >= 3, `розібрано ${n}`)
-    await press(p, 'До аркуша', 'dialog')
+    await p.locator('dialog[open]').waitFor({ state: 'detached' })
     const c = await cardOf(p, 'Вибрати тему')
     assert.equal(c.estimateMin, 30)
     assert.ok(c.directionId)

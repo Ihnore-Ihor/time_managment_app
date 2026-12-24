@@ -5,7 +5,7 @@ import { afloat, sheetOf, useSteady } from '../data/cards.ts'
 import { count } from '../text.ts'
 import { onAction } from '../ui/Wire.tsx'
 import { sides } from '../yard/Yard.tsx'
-import { PixelSea, type Log } from './pixel.ts'
+import { PixelSea } from './pixel.ts'
 
 export function Water({ inert }: { inert: boolean }) {
   const s = useApp(), { view, ui } = s, stage = useStage(), desk = ui.mode === 'desk', open = ui.place === 'sea' || desk
@@ -23,9 +23,8 @@ export function Water({ inert }: { inert: boolean }) {
   const zone = (c: CardView | null) => (c ? about.get(c.id)?.zone : undefined)
 
   const draw = useCallback(() => {
-    const items: Log[] = open ? [] : cards.slice(0, ui.mode === 'phone' ? 2 : 4).map((c, i) => ({ x: 24 + i * 205, y: 60 + (i % 2) * 6, w: 120 + (i % 3) * 30, h: 36, age: c.age?.stage ?? 'fresh', seed: c.id }))
-    sea.current?.draw({ day: document.documentElement.dataset.theme === 'day', scroll: open ? body.current?.scrollTop ?? 0 : 0, total: open ? inner.current?.offsetHeight ?? 400 : 400, items, strip: !open, surface })
-  }, [cards, open, surface, ui.mode])
+    sea.current?.draw({ day: document.documentElement.dataset.theme === 'day', scroll: open ? body.current?.scrollTop ?? 0 : 0, total: open ? inner.current?.offsetHeight ?? 400 : 400, items: [], strip: !open, surface })
+  }, [open, surface])
 
   useLayoutEffect(() => { sea.current ??= new PixelSea(canvas.current!) }, [])
   useLayoutEffect(() => { sea.current!.size(width, desk ? ui.h : ui.h - 62); draw() }, [width, desk, ui.h, draw])

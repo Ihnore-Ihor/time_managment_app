@@ -28,7 +28,7 @@ export function Wire() {
   useEffect(() => { sound.use(stage.sound); return () => sound.use(null) }, [stage])
   useEffect(() => app.on(e => {
     switch (e.t) {
-      case 'nailed': stage.close(e.id, { target: e.goal ? 'yard' : null }); break
+      case 'nailed': stage.close(e.id, { target: e.goal ? 'yard' : 'pile' }); break
       case 'gone': stage.letGo(e.id); break
       case 'sawn': stage.saw(e.id, e.into); break
       case 'refused': stage.refuse(e.id); break

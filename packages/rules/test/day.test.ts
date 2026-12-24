@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   accept, apply, borrow, borrowDays, canFire, capacityOf, closeDay, dayBroke, dayState, finish, laterDay, look, lowPower, noteDone, openDay, overOf,
-  pickOne, place, powerBack, proposeDay, returnsOf, setToday, start, stop, swap, undo, type Option, type Outcome, type World,
+  pickOne, place, placeMany, powerBack, pressing, proposeDay, returnsOf, setToday, start, stop, swap, undo, type Option, type Outcome, type World,
 } from '../src/index.ts'
 import { Kit } from './kit.ts'
 
@@ -316,4 +316,74 @@ test('межу на сьогодні можна збільшити лише до
   assert.deepEqual(setToday(k.v, 900), [])
   k.do(setToday(k.v, 200))
   assert.equal(capacityOf(k.v).min, 140)
+})
+
+/* ---------- перевірка живої програми, 2026-12-24 ---------- */
+
+const order = (k: Kit, day = k.v.day) => (k.v.byDay.get(day) ?? []).filter(p => p.offAt === null).sort((a, b) => a.at - b.at).map(p => p.cardId)
+
+test('прийнята пропозиція лягає в тому ж порядку, в якому її показано', () => {
+  const k = new Kit(MON)
+  k.card('В', { estimateMin: 30, pull: 1 }); k.card('Б', { estimateMin: 30, due: MON }); k.card('А', { estimateMin: 30, due: '2026-03-03' })
+  const picks = proposeDay(k.v)
+  assert.equal(picks.length, 3)
+  k.do(accept(k.v, picks))
+  assert.deepEqual(order(k), picks.map(p => p.cardId))
+  const m = new Kit(MON), ids = ['а', 'б', 'в'].map((t, i) => m.card(t, { estimateMin: 15, pull: (i - 1) as -1 | 0 | 1 }))
+  const r = placeMany(m.v, ids)
+  m.do(r.changes)
+  assert.deepEqual(order(m), r.placed)
+})
+
+test('справу, що вже стоїть на іншому дні, на сьогодні не пропонуємо, хіба строк минає раніше', () => {
+  const k = new Kit(MON), TUE = '2026-03-03', THU = '2026-03-05'
+  const a = k.card('На вівторок', { estimateMin: 30, pull: 1 }), b = k.card('Вільна', { estimateMin: 30 }), c = k.card('Строк у вівторок', { estimateMin: 30 })
+  put(k, a, { day: TUE }); put(k, c, { day: THU })
+  assert.deepEqual(proposeDay(k.v).map(p => p.cardId), [b])
+  k.do([{ table: 'cards', id: c, set: { due: TUE } }])
+  assert.deepEqual(proposeDay(k.v).map(p => p.cardId), [c, b])
+})
+
+test('для дня наперед теж є пропозиція, без того, що вже має місце', () => {
+  const k = new Kit(MON), TUE = '2026-03-03'
+  const a = k.card('Сьогоднішня', { estimateMin: 30, pull: 1 }), b = k.card('Інша', { estimateMin: 30 })
+  put(k, a)
+  const picks = proposeDay(k.v, 4, [], TUE)
+  assert.deepEqual(picks.map(p => p.cardId), [b])
+  k.do(accept(k.v, picks, TUE))
+  assert.deepEqual(order(k, TUE), [b])
+  assert.deepEqual(proposeDay(k.v, 4, [], '2026-03-07'), []) // субота
+})
+
+test('ціла справа стоїть лише в одному дні: перенесли на завтра, сьогодні звільнилось', () => {
+  const k = new Kit(MON), TUE = '2026-03-03'
+  const a = k.card('Лист', { estimateMin: 60 })
+  put(k, a); put(k, a, { day: TUE })
+  assert.deepEqual([order(k), order(k, TUE)], [[], [a]])
+  put(k, a)
+  assert.deepEqual([order(k), order(k, TUE)], [[a], []])
+  // шматок сьогодні й решта завтра уживаються
+  put(k, a, { day: TUE }); put(k, a, { portionMin: 30 })
+  assert.deepEqual([order(k), order(k, TUE)], [[a], [a]])
+})
+
+test('зроблена раніше справа не лишається на завтрашньому аркуші', () => {
+  const k = new Kit(MON), TUE = '2026-03-03'
+  const a = k.card('Лист', { estimateMin: 60 })
+  put(k, a, { day: TUE }); put(k, a, { portionMin: 30 })
+  k.do(finish(k.v, a)!.changes)
+  assert.deepEqual(dayState(k.v, TUE).cards, [])
+  assert.deepEqual(dayState(k.v).cards.map(c => c.cardId), [a])
+})
+
+test('напружена неділя: програма не мовчить про завтрашній строк, але вихідний лишає вихідним', () => {
+  const k = new Kit('2026-03-08') // неділя
+  const a = k.card('Курсова', { estimateMin: 240, due: '2026-03-09' }), b = k.card('Чек', { estimateMin: 15, due: '2026-03-08' })
+  k.card('Колись', { estimateMin: 30 }); k.card('У середу', { estimateMin: 30, due: '2026-03-11' }); k.card('Минуло', { estimateMin: 30, due: '2026-03-06' })
+  assert.deepEqual(proposeDay(k.v), [])
+  assert.deepEqual(pressing(k.v).map(c => c.id), [b, a])
+  put(k, b)
+  assert.deepEqual(pressing(k.v).map(c => c.id), [a])
+  put(k, a, { portionMin: 60 })
+  assert.deepEqual(pressing(k.v), [])
 })

@@ -54,9 +54,12 @@
 .tc-side .tc-shadow { transition: none; }
 /* Поки картку тримають, події ловить порожній екран: не треба шукати елемент під пальцем щокадру. */
 .tc-grip { position: fixed; inset: 0; pointer-events: auto; cursor: grabbing; touch-action: none; }
+.tc-veil { position: fixed; inset: 0; pointer-events: none; }
 .tc-splash { position: fixed; left: 0; top: 0; pointer-events: none; }
 .tc-splash i { position: absolute; left: 0; top: 0; background: var(--tc-foam); }
 .tc-splash i:nth-child(3n) { background: var(--tc-foam-2); }
+.tc-splash[data-wood] i { background: var(--tc-wood-hi); }
+.tc-splash[data-wood] i:nth-child(3n) { background: var(--wood); }
 
 /* ── Фокус ── */
 .tc-stage :is(button, input, select, a):focus-visible { outline: 3px solid var(--lamp); outline-offset: 2px; }

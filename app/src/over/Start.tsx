@@ -6,7 +6,7 @@ import { Act } from '../ui/bits.tsx'
 import { ImportButton } from './Settings.tsx'
 
 const HOURS: [number, string][] = [[60, '1 год'], [120, '2 год'], [240, '4 год'], [360, '6 год'], [480, '8 год']]
-const OUT: [number, string][] = [[0, 'Ні'], [240, 'Пів дня'], [480, 'Повний день'], [600, 'Довше']]
+const OUT: [number, string][] = [[0, 'Нічого'], [240, 'Пів дня'], [480, 'Повний день'], [600, 'Довше']]
 const REST: [string, string, number[]][] = [['both', 'Субота й неділя', [5, 6]], ['sun', 'Лише неділя', [6]], ['none', 'Щотижня інакше', []]]
 
 export const Sign = () => <svg className="sign" viewBox="0 0 96 48" aria-hidden="true"><path fill="currentColor" fillRule="evenodd" d={signPath()} /></svg>
@@ -18,7 +18,7 @@ export function Start() {
     const off = REST.find(r => r[0] === rest)![2], days = (v: number) => Array.from({ length: 7 }, (_, i) => (off.includes(i) ? 0 : v))
     app.act([{ table: 'me', id: 'me', set: { free: days(free), outside: days(out) } }, ...homeGoal(app.view)])
     app.over(null)
-    if (withText && text.trim()) { const n = app.capture(text).length; if (n) app.over({ k: 'sort' }) }
+    if (withText && text.trim()) app.capture(text)
   }
   if (demo) return null
   return (
@@ -30,7 +30,7 @@ export function Start() {
       {step === 1 && <div className="start-in"><h2>Скільки вільного часу в будень?</h2>
         <p>Після всього обовʼязкового. З нього програма візьме 70 %, решту лишить на несподіване.</p>
         <div className="chips big-chips">{HOURS.map(([m, n]) => <button key={m} type="button" className="chip" aria-pressed={free === m} onClick={() => setFree(m)}>{n}</button>)}</div>
-        <h3>Чи є робота або навчання, яких тут не буде?</h3>
+        <h3>Скільки ще забирає робота чи навчання поза програмою?</h3>
         <div className="chips big-chips">{OUT.map(([m, n]) => <button key={m} type="button" className="chip" aria-pressed={out === m} onClick={() => setOut(m)}>{n}</button>)}</div>
         <h3>Коли відпочиваєш?</h3>
         <div className="chips big-chips">{REST.map(([k, n]) => <button key={k} type="button" className="chip" aria-pressed={rest === k} onClick={() => setRest(k)}>{n}</button>)}</div>

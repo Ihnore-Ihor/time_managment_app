@@ -32,6 +32,7 @@ export async function openDb(name = 'plavnyk'): Promise<Db> {
     store = await WorldStore.open({ storage: new MemoryStorage() })
     volatile = true
   }
+  if (!volatile) await keepTail(store, `${name}:tail`)
   let sync: Live['sync'] = null
   if (!__FILE_BUILD__) {
     const http = new HttpTransport()
@@ -48,6 +49,25 @@ export async function openDb(name = 'plavnyk'): Promise<Db> {
     flush: () => store.store.flush().catch(() => {}),
     live: { store, sync, volatile },
   }
+}
+
+/**
+ * Програму закрили в ту саму мить, коли щось змінили: браузер обриває незавершений запис у сховище.
+ * Тому на прощання недописане лягає в localStorage (він пише одразу), а під час відкриття зливається назад.
+ */
+async function keepTail(store: WorldStore, key: string): Promise<void> {
+  const take = (): string | null => { try { return localStorage.getItem(key) } catch { return null } }
+  const drop = () => { try { localStorage.removeItem(key) } catch { /* сховище закрите */ } }
+  const left = take()
+  if (left) { try { await store.store.importRecords(JSON.parse(left)) } catch (e) { console.warn('Недописане не прочиталось', e) } drop() }
+  const bye = () => {
+    const tail = store.store.unsaved()
+    if (!tail.length) return
+    try { localStorage.setItem(key, JSON.stringify(tail)) } catch { return }
+    void store.store.flush().then(drop, () => {})
+  }
+  addEventListener('pagehide', bye)
+  document.addEventListener('visibilitychange', () => { if (document.hidden) bye() })
 }
 
 /** Показ на прикладі живе лише в пам'яті й ніколи не торкається справжніх даних. */

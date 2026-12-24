@@ -9,7 +9,7 @@ import { Evening, Focus, Launch, Low, Stuck, Welcome } from './over/Full.tsx'
 import { Review } from './over/Review.tsx'
 import { Help, Settings } from './over/Settings.tsx'
 import { Start } from './over/Start.tsx'
-import { Sheet, tops } from './sheet/Sheet.tsx'
+import { peekOf, Sheet, tops } from './sheet/Sheet.tsx'
 import { Slip } from './ui/bits.tsx'
 import { useTheme } from './ui/theme.ts'
 import { onMove, Wire } from './ui/Wire.tsx'
@@ -55,7 +55,7 @@ function Screens() {
   return (
     <div
       id="app" data-mode={ui.mode} data-place={ui.place} data-over={over && SCENE.has(over.k) ? over.k : undefined}
-      style={{ '--top': `${t.yard}px`, '--wat': `${t.water}px`, '--peek': ui.mode === 'desk' ? '0px' : '62px', '--sx': `${sx}px`, '--dw': `${dw}px` }}
+      style={{ '--top': `${t.yard}px`, '--wat': `${t.water}px`, '--peek': ui.mode === 'desk' ? '0px' : '62px', '--foot': `${ui.mode === 'desk' ? 0 : peekOf(ui)}px`, '--w': `${ui.w}px`, '--h': `${ui.h}px`, '--sx': `${sx}px`, '--dw': `${dw}px` }}
     >
       <Yard inert={full && over?.k !== 'stuck'} />
       <Sheet inert={full} />

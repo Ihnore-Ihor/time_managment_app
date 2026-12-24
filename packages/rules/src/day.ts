@@ -41,12 +41,22 @@ export function activeOn(view: View, day: Day): Placement[] {
   return (view.byDay.get(day) ?? []).filter(p => p.offAt === null)
 }
 
-function put(view: View, card: Card, day: Day, portionMin: Min | null, over: boolean): Change[] {
+/** Ціла справа живе в одному дні: нове місце звільняє старе. Шматок інших днів не чіпає, почате того дня теж лишається. */
+function leaveOthers(view: View, card: Card, day: Day): Change[] {
+  const live = running(view.world)
+  return (view.byCard.get(card.id) ?? [])
+    .filter(p => p.offAt === null && p.day !== day && p.day >= view.day && spentOn(view, card.id, p.day) <= 0 && !(live?.cardId === card.id && p.day === view.day))
+    .map(p => ({ table: 'placements', id: p.id, set: { offAt: view.now.at, offWhy: 'later' } }))
+}
+
+/** nth: котра в пачці. Порядок на аркуші тримає мить, тож у кожної вона своя. */
+function put(view: View, card: Card, day: Day, portionMin: Min | null, over: boolean, nth = 0): Change[] {
   const id = placementId(card.id, day)
   return [
+    ...(portionMin === null ? leaveOthers(view, card, day) : []),
     {
       table: 'placements', id, set: {
-        id, cardId: card.id, day, at: view.now.at, forecastMin: forecastOf(view, card).min,
+        id, cardId: card.id, day, at: view.now.at + nth, forecastMin: forecastOf(view, card).min,
         portionMin, over, offAt: null, offWhy: null,
       },
     },
@@ -65,6 +75,8 @@ export interface PlaceAsk {
   portionMin?: Min | null
   /** Людина вже бачила вибір і відповіла «все одно взяти». */
   push?: boolean
+  /** Котра в пачці, щоб кілька покладених разом стали за порядком. */
+  nth?: number
 }
 
 /** Покласти картку на день. */
@@ -78,7 +90,7 @@ export function place(view: View, cardId: Id, ask: PlaceAsk = {}): Outcome {
   const cap = capacityOf(view, day)
   const load = loadOf(view, day, { card, portionMin })
   const yes = (over: boolean): Outcome => ({
-    ok: true, changes: put(view, card, day, portionMin, over),
+    ok: true, changes: put(view, card, day, portionMin, over, ask.nth),
     level: levelOf(load, cap, view.limits.nearAt), loadMin: load.loadMin, capMin: cap.min,
   })
   // Перекласти вже покладене (наприклад, зменшити шматок) можна завжди, якщо день від цього не важчає.
@@ -102,7 +114,7 @@ export function placeMany(view: View, cardIds: readonly Id[], day: Day = view.da
   const rest: Id[] = []
   const rank = (id: Id) => { const c = view.world.cards[id]; return c ? scoreOf(view, c, day).score : -1 }
   for (const id of [...new Set(cardIds)].sort((a, b) => rank(b) - rank(a))) {
-    const r = place(v, id, { day })
+    const r = place(v, id, { day, nth: placed.length })
     if (!r.ok) { rest.push(id); continue }
     changes.push(...r.changes); placed.push(id)
     v = look(apply(v.world, r.changes), v.now)
@@ -273,25 +285,25 @@ export interface Pick { cardId: Id; portionMin: Min | null; costMin: Min; why: R
 
 /**
  * Готовий день на вибір. Людина прибирає зайве й каже «годиться».
- * У вихідний, у хворобу й після «досить» програма не пропонує нічого.
+ * У вихідний, у хворобу й після «досить» програма не пропонує нічого. Те, що вже стоїть на іншому дні, лишається там.
  */
-export function proposeDay(view: View, max = view.limits.proposeCards, skip: readonly Id[] = []): Pick[] {
+export function proposeDay(view: View, max = view.limits.proposeCards, skip: readonly Id[] = [], day: Day = view.day): Pick[] {
   const L = view.limits
-  const cap = capacityOf(view)
-  if (cap.kind !== 'work' || dayRec(view.world, view.day).closedAt !== null) return []
-  const onDay = new Set(activeOn(view, view.day).map(p => p.cardId))
-  const low = dayRec(view.world, view.day).low
-  const now = loadOf(view)
+  const cap = capacityOf(view, day)
+  if (day < view.day || cap.kind !== 'work' || dayRec(view.world, day).closedAt !== null) return []
+  const onDay = new Set(activeOn(view, day).map(p => p.cardId))
+  const low = dayRec(view.world, day).low
+  const now = loadOf(view, day)
   let work = cap.min * L.proposeFill - now.loadMin
   let home = now.homeLeft
   const list = liveCards(view)
-    .filter(c => !onDay.has(c.id) && !skip.includes(c.id) && stageOf(view, c) !== 'stale')
-    .map(card => ({ card, ...scoreOf(view, card) }))
+    .filter(c => !onDay.has(c.id) && !skip.includes(c.id) && stageOf(view, c) !== 'stale' && !settled(view, c, day))
+    .map(card => ({ card, ...scoreOf(view, card, day) }))
     .filter(x => x.score >= 90 || returnsOf(view, x.card) < L.returnsToAsk)
     .sort((a, b) => b.score - a.score || b.card.touchedAt - a.card.touchedAt || (a.card.id < b.card.id ? -1 : 1))
-  if (coldStart(view)) return onDay.size ? [] : smallDay(view, list, cap.min).slice(0, max)
+  if (day === view.day && coldStart(view)) return onDay.size ? [] : smallDay(view, list, cap.min).slice(0, max)
   const out: Pick[] = []
-  let heavy = loadOf(view).cards.filter(c => energyOf(view.world.cards[c.cardId]!) === 'heavy').length
+  let heavy = now.cards.filter(c => energyOf(view.world.cards[c.cardId]!) === 'heavy').length
   const strong = list.some(x => x.score >= 20)
   for (const x of list) {
     const atHome = isHome(view.world, x.card)
@@ -314,6 +326,22 @@ export function proposeDay(view: View, max = view.limits.proposeCards, skip: rea
     if (isHeavy) heavy++
   }
   return out
+}
+
+/** Ціла справа вже має свій день, і строк йому не суперечить. Удруге її не пропонуємо. */
+function settled(view: View, card: Card, day: Day): boolean {
+  return (view.byCard.get(card.id) ?? []).some(p => p.offAt === null && p.portionMin === null && p.day !== day && p.day >= view.day && !(dueMatters(view, card) && card.due! < p.day))
+}
+
+/**
+ * Що має строк цього дня чи завтра й не має свого місця. Вихідний лишається вихідним,
+ * але мовчати про завтрашній строк було б нечесно.
+ */
+export function pressing(view: View, day: Day = view.day): Card[] {
+  const till = addDays(day, 1)
+  return liveCards(view)
+    .filter(c => c.due !== null && c.due >= day && c.due <= till && !(view.byCard.get(c.id) ?? []).some(p => p.offAt === null && p.day >= view.day && p.day <= c.due!))
+    .sort((a, b) => (a.due! < b.due! ? -1 : a.due! > b.due! ? 1 : 0) || scoreOf(view, b, day).score - scoreOf(view, a, day).score || (a.id < b.id ? -1 : 1))
 }
 
 /** Кілька днів поспіль людина приходила, а зробити нічого не вдалось. Повний план був би стіною. */
@@ -373,9 +401,9 @@ export function isEasy(view: View, card: Card): boolean {
   return e === 'light' ? left <= 60 : e === null ? left <= 45 : false
 }
 
-/** Прийняти запропоноване (або його частину) одним дотиком. */
-export function accept(view: View, picks: readonly Pick[]): Change[] {
-  return picks.flatMap(p => put(view, view.world.cards[p.cardId]!, view.day, p.portionMin, false))
+/** Прийняти запропоноване (або його частину) одним дотиком, у тому ж порядку. */
+export function accept(view: View, picks: readonly Pick[], day: Day = view.day): Change[] {
+  return picks.flatMap((p, i) => put(view, view.world.cards[p.cardId]!, day, p.portionMin, false, i))
 }
 
 /** «Дай мені одну»: до трьох справ, що влізуть у решту дня й під силу. Порожньо означає «досить». */

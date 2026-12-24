@@ -49,6 +49,11 @@ export function tillDay(day: Day, now: Day): string {
   return n === 0 ? 'до сьогодні' : n === 1 ? 'до завтра' : n < 7 ? TILL[weekday(day)]! : `до ${date(day)}`
 }
 
+/** «строк завтра», «строк у пʼятницю»: там, де слово «до» вже зайве. */
+export function dueWord(day: Day, now: Day): string {
+  return daysBetween(now, day) < 0 ? 'строк минув' : `строк ${onDay(day, now)}`
+}
+
 /** «Диплом, текст»: де живе справа. */
 export function whereOf(world: World, card: Pick<Card, 'directionId'>): { goal: Goal; direction: Direction } | null {
   const direction = card.directionId ? world.directions[card.directionId] : undefined

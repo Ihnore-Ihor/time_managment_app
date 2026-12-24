@@ -453,6 +453,11 @@ export class Store<S extends Schema> {
     for (const coll of this.colls.values()) yield* coll.values();
   }
 
+  /** Змінене, що ще не лягло у сховище пристрою. Порожньо майже завжди: запис триває мілісекунди. */
+  unsaved(): Rec[] {
+    return [...new Set([...this.pendingRecords, ...(this.writing?.keys ?? [])])].flatMap((key) => this.byKey(key) ?? []);
+  }
+
   /** Злити поля з файла копії. Виграші чекають на надсилання, як звичайні зміни. */
   importRecords(records: Rec[]): Promise<void> {
     const touched = new Set<string>();

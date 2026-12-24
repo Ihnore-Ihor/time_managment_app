@@ -46,7 +46,7 @@ export function CardSheet({ id }: { id: Id }) {
   const f = forecastOf(view, card), past = similar(view.world, card, 1)[0], set = (s: Partial<Card>) => app.edit(id, s)
   const parts = Object.values(view.world.cards).filter(c => c.parentId === id && c.state !== 'released'), parent = card.parentId ? view.world.cards[card.parentId] : null
   return (
-    <Dialog title="Справа" onClose={() => app.over(null)} wide foot={<><Act main onClick={() => app.over(null)}>Готово</Act>{card.state === 'released' ? <Act onClick={() => { app.restore(id); app.over(null) }}>Повернути у воду</Act> : <Act onClick={() => { app.letGo(id); app.over(null) }}>Відпустити</Act>}</>}>
+    <Dialog title="Справа" onClose={() => app.over(null)} wide foot={<><Act main onClick={() => app.over(null)}>Зберегти</Act>{card.state === 'released' ? <Act onClick={() => { app.restore(id); app.over(null) }}>Повернути у воду</Act> : <Act onClick={() => { app.letGo(id); app.over(null) }}>Відпустити</Act>}</>}>
       <Line label="Назва" value={card.title} onSave={v => v && set({ title: v })} />
       {parent && <p className="hint">Шматок від «{parent.title}».{parent.state === 'split' && <button type="button" className="txt" onClick={() => { app.act(joinBack(view, parent.id), 'Складено назад'); app.over(null) }}>Скласти назад</button>}</p>}
       {parts.length > 0 && <p className="hint">Розпиляна на {count(parts.length, 'частину', 'частини', 'частин')}.</p>}
@@ -83,14 +83,18 @@ export function Sort() {
   const next = () => { setMin(undefined); setI(i + 1); box.current?.closest('.paper-body')?.scrollTo({ top: 0 }) }
   const done = !card || card.state !== 'open'
   useEffect(() => { if (card && card.state !== 'open') next() }) // відпущену чи розпиляну проминаємо
-  if (done) return (
-    <Dialog title="Розібрано" onClose={() => app.over(null)} foot={<Act main onClick={() => app.over(null)}>До аркуша</Act>}>
-      <p>Кожна думка тепер знає, де їй бути. Решта хай плаває.</p>
-    </Dialog>
-  )
+  const end = !queue[i]
+  useEffect(() => { if (end) { app.over(null); if (queue.length) app.slip('Розібрано. Решта хай плаває') } }, [end]) // eslint-disable-line
+  if (done) return null
   const take = (then: 'today' | 'later') => {
     app.act([...keep(view, card.id)])
-    if (then === 'today') { app.over(null); app.putOn(card.id, { sure: true }); if (!app.ui.bar || app.ui.bar.k !== 'over') { if (i + 1 < queue.length) { app.over({ k: 'sort' }) } } } else next()
+    if (then === 'today') {
+      app.putOn(card.id, { sure: true })
+      // Не влазить: розбір чекає, доки людина вирішить, що зняти.
+      const bar = app.ui.bar
+      if (bar?.k === 'over') { app.over(null); app.bar({ ...bar, open: true }); return }
+    }
+    next()
   }
   return (
     <Dialog title={queue.length > 1 ? `Розбір, ще ${count(queue.length - i, 'думка', 'думки', 'думок')}` : 'Розбір'} onClose={() => app.over(null)} wide foot={<>
@@ -158,7 +162,7 @@ export function Forgot({ id }: { id: Id }) {
   return (
     <Dialog title="Скільки було насправді?" onClose={() => app.fixTime(id, forecastOf(view, card).min, false)} foot={<><Act main disabled={min === null} onClick={() => app.fixTime(id, min!, false)}>Записати</Act><Act disabled={min === null} onClick={() => app.fixTime(id, min!, true)}>Записати й закрити справу</Act></>}>
       <p>Таймер «{card.title}» ішов {day} надто довго. Мабуть, про нього забули.</p>
-      <div className="sizes">{opts.map(m => <button key={m} type="button" aria-pressed={min === m} onClick={() => setMin(m)}>{dur(m)}</button>)}<button type="button" aria-pressed={min === 0} onClick={() => setMin(0)}>Зовсім не робилось</button></div>
+      <div className="sizes even">{opts.map(m => <button key={m} type="button" aria-pressed={min === m} onClick={() => setMin(m)}>{dur(m)}</button>)}<button type="button" className="unknown" aria-pressed={min === 0} onClick={() => setMin(0)}>Зовсім не робилось</button></div>
     </Dialog>
   )
 }

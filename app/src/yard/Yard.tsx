@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { dayState, forecastOf, goalDates, goalState, type Card, type Goal, type Id, type View } from '@app/rules'
+import { dayState, forecastOf, goalDates, goalState, liveCards, type Card, type Goal, type Id, type View } from '@app/rules'
 import { Sea, preloadVolume, type Beat, type Goal as Boat, type Hit, type Label, type SeaData, type Station } from '@promysel/fish3d'
 import { Hull, useStage, useTarget } from '@app/cards'
 import { app, dirsOf, goalsOf, placeOf, useApp } from '../data/app.ts'
@@ -8,7 +8,7 @@ import { count, date, dur } from '../text.ts'
 import { calm } from '../ui/motion.ts'
 import { sound } from '../ui/sound.ts'
 import { useTheme } from '../ui/theme.ts'
-import { tops } from '../sheet/Sheet.tsx'
+import { peekOf, tops } from '../sheet/Sheet.tsx'
 
 export const CAUSES: { id: 'big' | 'unclear' | 'waiting' | 'unwanted' | 'needless'; name: string; act: string }[] = [
   { id: 'big', name: 'Завелика', act: 'Розпиляти' }, { id: 'unclear', name: 'Неясно, з чого почати', act: 'Записати перший крок' },
@@ -45,7 +45,7 @@ export function Yard({ inert }: { inert: boolean }) {
       : full === 'launch' ? { bottom: Math.round(ui.h * 0.24) }
         : full === 'stuck' ? { top: 96, bottom: 84 }
           : desk ? { left: ui.place === 'yard' ? sx : sx + dw, top: 100, ...(ui.place === 'yard' ? { bottom: 100, right: ui.sec ? 394 : 14 } : { bottom: ui.sec ? Math.round(ui.h * 0.5) : 118, right: 14 }) }
-            : ui.place === 'yard' ? { top: 84, bottom: ui.sec ? Math.round(ui.h * 0.5) + 62 : 62 + 104 }
+            : ui.place === 'yard' ? { top: 84, bottom: (ui.sec ? Math.round(ui.h * 0.5) : 104) + peekOf(ui) }
               // Причал у вузькій смужці видно зблизька, до води: здалеку камера опинилась би за пагорбом.
               : station === 'pier' ? { top: -Math.round(ui.h * 0.13), bottom: Math.round(ui.h * 0.63) }
               : { bottom: ui.h - tops(ui).yard, right: Math.round(ui.w * 0.18), left: Math.round(ui.w * 0.18) }
@@ -75,19 +75,21 @@ function useSame<T>(value: T): T {
   if (now !== key.current) { key.current = now; ref.current = value }
   return ref.current
 }
-/** Нова дошка лягає тоді, коли до човна долетіла картка. */
+/** Нова дошка лягає тоді, коли до човна долетіла картка: доти сцена бачить її ще паперовою. */
 function useFlight(data: SeaData): SeaData {
-  const stage = useStage(), [shown, set] = useState(data), last = useRef(data), held = useRef(false)
-  if (last.current !== data && stage.closing.size) held.current = true
-  last.current = data
-  useEffect(() => stage.onEvent(e => { if (e.type === 'stacked' && held.current) { held.current = false; set(last.current) } }), [stage])
+  const stage = useStage(), late = useRef(new Set<Id>()), [, again] = useState(0)
+  for (const id of stage.closing) late.current.add(id)
+  useEffect(() => stage.onEvent(e => { if (e.type === 'stacked' && late.current.delete(e.id)) again(n => n + 1) }), [stage])
   useEffect(() => {
-    if (!held.current) { set(data); return }
-    const t = setTimeout(() => { held.current = false; set(last.current) }, 1600)
+    if (!late.current.size) return
+    const t = setTimeout(() => { late.current.clear(); again(n => n + 1) }, 1600)
     return () => clearTimeout(t)
-  }, [data])
-  return held.current ? shown : data
+  })
+  return useSame(late.current.size ? hold(data, late.current) : data)
 }
+export const hold = (d: SeaData, ids: ReadonlySet<Id>): SeaData => (!d.goal ? d : {
+  ...d, goal: { ...d.goal, sections: d.goal.sections.map(s => ({ ...s, planks: s.planks.map(p => (ids.has(p.id) && p.state === 'done' ? { ...p, state: 'plan' as const } : p)) })) },
+})
 const steady = (b: Boat | null): Boat | null => (b && !b.sections.length ? { ...b, sections: [{ id: 'keel', name: b.name, planks: [] }] } : b)
 
 const inDirection = (view: View, id: Id): Card[] => Object.values(view.world.cards).filter(c => c.directionId === id && c.state !== 'released' && c.state !== 'split').sort((a, b) => a.createdAt - b.createdAt)
@@ -113,7 +115,7 @@ function YardUi({ goal, harbour, open }: { goal: Goal | null; harbour: boolean; 
           : <header className="boat-head"><h2>Порожній стапель</h2><p>Ціль тут росте човном: кожна зроблена справа стає дошкою.</p><button type="button" className="plate" onClick={() => app.over({ k: 'goal', id: null })}>Закласти першу ціль</button></header>}
       {aim}
       {goal?.kind === 'base' && !dir && <ul className="secs">{dirsOf(world, goal.id).map(d => <li key={d.id}><button type="button" className="sec" onClick={() => app.set({ sec: d.id, bar: null })}><span>{d.title}</span><small>{noteOf(view, d.id)}</small></button></li>)}</ul>}
-      {dir && goal ? <SectionPanel dirId={dir.id} title={dir.title} />
+      {dir && goal ? <SectionPanel key={dir.id} dirId={dir.id} title={dir.title} goal={goal.title} />
         : <nav className="tabs" aria-label="Човни">
           {goals.map(g => {
             const dirs = dirsOf(world, g.id), fill = dirs.map(d => { const l = inDirection(view, d.id); return l.length ? l.filter(c => c.state === 'done').length / Math.max(3, l.length) : 0 })
@@ -140,8 +142,16 @@ function GoalHead({ goal }: { goal: Goal }) {
   )
 }
 
-function SectionPanel({ dirId, title }: { dirId: Id; title: string }) {
-  const { view } = useApp(), [text, setText] = useState(''), list = inDirection(view, dirId)
+/** Вільні справи з води, які можна покласти в цей відсік. Схожі назвою на відсік чи ціль стоять першими. */
+function looseFor(view: View, title: string, goal: string): Card[] {
+  const stems = `${title} ${goal}`.toLowerCase().split(/[^а-яґєіїʼa-z0-9]+/).filter(w => w.length > 3).map(w => w.slice(0, Math.max(4, w.length - 2)))
+  const near = (c: Card) => { const t = c.title.toLowerCase(); return stems.filter(w => t.includes(w)).length }
+  return liveCards(view).filter(c => c.directionId === null).map(c => ({ c, n: near(c) })).sort((a, b) => b.n - a.n || b.c.touchedAt - a.c.touchedAt).map(x => x.c)
+}
+
+function SectionPanel({ dirId, title, goal }: { dirId: Id; title: string; goal: string }) {
+  const { view } = useApp(), [text, setText] = useState(''), [pick, setPick] = useState(false), list = inDirection(view, dirId)
+  const loose = useMemo(() => looseFor(view, title, goal), [view, title, goal]), shown = pick ? loose : list.length ? [] : loose.slice(0, 4)
   const group = (at: 'plan' | 'idea' | 'done', name: string, cls: string) => {
     const l = list.filter(c => placeOf(view, c) === at)
     return l.length > 0 && <><h3>{name}</h3>{(at === 'done' ? l.slice(-12).reverse() : l).map(c => <button key={c.id} type="button" className={`row ${cls}`} onClick={() => app.select(c.id)}><span>{c.title}</span>{at !== 'done' && <small>{dur(forecastOf(view, c).min)}</small>}</button>)}{at === 'done' && l.length > 12 && <p className="none">і ще {count(l.length - 12, 'дошка', 'дошки', 'дощок')}</p>}</>
@@ -153,7 +163,10 @@ function SectionPanel({ dirId, title }: { dirId: Id; title: string }) {
         <input type="text" value={text} onChange={e => setText(e.target.value)} placeholder="Нова справа сюди" aria-label={`Нова справа: ${title}`} enterKeyHint="done" />{text.trim() && <button type="submit" className="x">Додати</button>}
       </form>
       {group('plan', 'На аркуші', 'paper')}{group('idea', 'У воді', 'pixel')}{group('done', 'Зроблено', 'wood')}
-      {!list.length && <p className="none">Тут ще немає жодної справи.</p>}
+      {shown.length > 0 && <><h3>{list.length ? 'Додати сюди з води' : 'Може, щось уже плаває у воді?'}</h3>{shown.map(c => <button key={c.id} type="button" className="row pixel" onClick={() => app.edit(c.id, { directionId: dirId }, `«${c.title}» тепер у відсіку «${title}»`)}><span>{c.title}</span><small>сюди</small></button>)}</>}
+      {loose.length > shown.length && <button type="button" className="txt" onClick={() => setPick(true)}>{list.length ? 'Узяти справу з води' : `Показати всі ${loose.length}`}</button>}
+      {pick && <button type="button" className="txt" onClick={() => setPick(false)}>Досить</button>}
+      {!list.length && !loose.length && <p className="none">Тут ще немає жодної справи.</p>}
     </div>
   )
 }

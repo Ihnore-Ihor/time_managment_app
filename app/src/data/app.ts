@@ -22,7 +22,7 @@ export type Bar =
   | { k: 'size'; id: Id; then: 'place' | 'stay'; at: number | null; day: Day }
   | { k: 'over'; id: Id; at: number | null; day: Day; why: Extract<Outcome, { ok: false }>['why']; options: Option[]; /** Спершу один рядок, вибір відкриває дотик. */ open: boolean; more: boolean }
   | { k: 'shut'; id: Id; options: Option[] }
-  | { k: 'borrow'; id: Id; day: Day; at: number | null; payDays: Day[]; start: boolean }
+  | { k: 'borrow'; /** null: позичаємо під увесь аркуш, далі буде пропозиція. */ id: Id | null; day: Day; at: number | null; payDays: Day[]; start: boolean }
   | { k: 'cut'; id: Id; place: boolean }
   | { k: 'first'; id: Id; place: boolean }
   | { k: 'when'; id: Id; ask: 'day' | 'wait' }
@@ -69,8 +69,10 @@ export interface Ui {
   /** Розпочато багато: одна м'яка підказка за день. */
   wip: Id | null
   mode: Mode
+  /** Видиме місце без вирізу й смужки «додому»: їх віддає CSS як --sat і --sab. */
   w: number
   h: number
+  sab: number
 }
 
 export interface Snap { world: World; view: View; ui: Ui; demo: boolean; ready: boolean; trouble: Error | null; volatile: boolean; canUndo: boolean }
@@ -95,7 +97,7 @@ export class App {
   private slipTimer: ReturnType<typeof setTimeout> | null = null
   private slips = 0
   private day: Day = ''
-  ui: Ui = { place: 'day', day: null, sel: null, bar: null, over: null, slip: null, boat: null, sec: null, small: false, wip: null, mode: 'phone', w: 390, h: 844 }
+  ui: Ui = { place: 'day', day: null, sel: null, bar: null, over: null, slip: null, boat: null, sec: null, small: false, wip: null, mode: 'phone', w: 390, h: 844, sab: 0 }
 
   /* ---------- життя програми ---------- */
 
@@ -136,9 +138,10 @@ export class App {
   }
 
   measure = (): void => {
-    const w = innerWidth, h = innerHeight
+    const css = getComputedStyle(document.documentElement), edge = (k: string) => Math.round(parseFloat(css.getPropertyValue(k)) || 0)
+    const w = innerWidth - edge('--sal') - edge('--sar'), h = innerHeight - edge('--sat'), sab = edge('--sab')
     // Телефон боком низький і широкий: три місця поруч дають більше, ніж три смуги одна під одною.
-    this.set({ w, h, mode: w >= 1060 || (h <= 480 && w >= 640) ? 'desk' : w >= 700 ? 'tablet' : 'phone' })
+    this.set({ w, h, sab, mode: w >= 1060 || (h <= 480 && w >= 640) ? 'desk' : w >= 700 ? 'tablet' : 'phone' })
   }
 
   now(): Now { return { at: this.db.now(), zone: zone() } }
@@ -272,6 +275,8 @@ export class App {
       if (r.ok) { changes.push(...r.changes); laid = t.on } else if (t.on > view.day) changes.push(...sleep(view, ids[i]!, t.on))
     })
     this.act(changes, list.length > 1 ? `${count(list.length, 'думка', 'думки', 'думок')} у воді` : laid ? `Покладено ${toDay(laid, this.view.day)}` : 'Думка у воді')
+    // Розбір на вимогу: спершу людина бачить аркуш, а не ще одне запитання.
+    if (list.length > 1 && !set.directionId && rawThoughts(this.view).length) this.slip(this.ui.slip!.text, true, { label: 'Розібрати', run: () => this.over({ k: 'sort' }) })
     sound.play('splash')
     this.ring({ t: 'caught' })
     return ids
@@ -367,7 +372,8 @@ export class App {
     const bar = this.ui.bar
     if (bar?.k !== 'borrow') return
     this.act(borrow(this.view, null, pay, bar.day), 'День позичено у відпочинку')
-    if (bar.start) this.startCard(bar.id)
+    if (!bar.id) this.bar(null)
+    else if (bar.start) this.startCard(bar.id)
     else this.putOn(bar.id, { day: bar.day, at: bar.at, sure: true })
   }
 
@@ -385,8 +391,8 @@ export class App {
     }
   }
 
-  acceptPicks(picks: Pick[]): void {
-    this.act(accept(this.view, picks), picks.length > 1 ? 'Аркуш складено' : 'Покладено')
+  acceptPicks(picks: Pick[], day: Day = this.view.day): void {
+    this.act(accept(this.view, picks, day), picks.length > 1 ? 'Аркуш складено' : 'Покладено')
     this.bar(null)
     picks.forEach((p, i) => setTimeout(() => this.landed(p.cardId), i * 70))
   }
@@ -429,7 +435,10 @@ export class App {
     const view = this.view, r = finish(view, id, how)
     if (!r) return
     const before = view.world, title = view.world.cards[id]!.title
-    this.ring({ t: 'nailed', id, goal: goalOf(view.world, view.world.cards[id]!) !== null })
+    const goal = goalOf(view.world, view.world.cards[id]!)
+    // Дошка летить у свій човен, тож він має бути на стапелі раніше за неї.
+    if (goal?.kind === 'goal' && goal.state === 'active') this.set({ boat: goal.id })
+    this.ring({ t: 'nailed', id, goal: goal !== null })
     this.act(r.changes, 'Зроблено')
     this.set({ over: null, small: false })
     this.bar({ k: 'done', id, result: r, before, at: view.now.at, asked: r.actualMin !== null })
@@ -529,9 +538,12 @@ export class App {
     this.act([{ table: 'days', id: view.day, set: { closedAt: null } }, ...back])
     this.over(null)
   }
-  tomorrowFirst(id: Id, step: string): void {
-    const day = addDays(this.view.day, 1), set: Change[] = step ? [{ table: 'cards', id, set: { firstStep: step } }] : []
-    const r = place(this.view, id, { day })
+  /** Перша справа наступного робочого дня. Завелика лягає шматком: сказане ввечері має справді чекати зранку. */
+  tomorrowFirst(id: Id, step: string, day: Day): void {
+    const set: Change[] = step ? [{ table: 'cards', id, set: { firstStep: step } }] : []
+    let r = place(this.view, id, { day })
+    const bite = r.ok ? null : r.options.find(o => o.kind === 'bite')
+    if (bite?.kind === 'bite') r = place(this.view, id, { day, portionMin: bite.portionMin })
     this.act([...set, ...(r.ok ? r.changes : [])])
     this.emit()
   }
@@ -614,6 +626,9 @@ export function placeOf(view: View, card: Card): 'idea' | 'plan' | 'done' {
 export const rawThoughts = (view: View): Card[] => Object.values(view.world.cards)
   .filter(c => c.state === 'open' && c.directionId === null && c.estimateMin === null && c.touchedAt <= c.createdAt && !c.parentId)
   .sort((a, b) => b.createdAt - a.createdAt)
+
+/** Скільки вільних справ (без цілі) зроблено цього дня: їхні дошки складаються біля вечірнього дому. */
+export const pileOf = (view: View, day: Day): number => Object.values(view.world.cards).filter(c => c.state === 'done' && c.doneDay === day && !goalOf(view.world, c)).length
 
 export const goalsOf = (world: World, state: Goal['state'] = 'active'): Goal[] => Object.values(world.goals).filter(g => g.state === state)
   .sort((a, b) => Number(a.kind === 'base') - Number(b.kind === 'base') || (a.order < b.order ? -1 : a.order > b.order ? 1 : a.createdAt - b.createdAt))

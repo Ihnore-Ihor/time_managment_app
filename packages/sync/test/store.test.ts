@@ -35,6 +35,22 @@ describe("сховище на пристрої", () => {
     expect(again.unsent).toBe(1);
   });
 
+  test("недописане можна забрати й злити назад: нічого не губиться й не воскресає", async () => {
+    const store = await make();
+    await store.mutate((tx) => void tx.create("cards", { title: "Чай" }, "a"));
+    expect(store.unsaved()).toEqual([]);
+    const saved = store.mutate((tx) => void tx.set("cards", "a", { title: "Кава" }));
+    const tail = structuredClone(store.unsaved());
+    expect(tail.map((r) => r.i)).toEqual(["a"]);
+    await saved;
+    const other = await make();
+    await other.importRecords(tail);
+    expect(other.get("cards", "a")?.title).toBe("Кава");
+    await store.mutate((tx) => void tx.set("cards", "a", { title: "Вода" }));
+    await store.importRecords(tail);
+    expect(store.get("cards", "a")?.title).toBe("Вода");
+  });
+
   test("дія з помилкою не лишає сліду", async () => {
     const store = await make();
     expect(() =>

@@ -1,11 +1,11 @@
 /** Екрани на весь зріст: одна справа, мало сил, вечір, кістка в горлі, спуск, повернення. Тло дає верф. */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  addDays, dayRec, dropDates, endOf, forecastOf, goalState, liveCards, restUntil, scoreOf, spentOn, timer, welcome, cleanStart,
+  addDays, dayRec, dropDates, endOf, forecastOf, goalState, kindOf, liveCards, restUntil, scoreOf, spentOn, timer, welcome, cleanStart,
   type Card, type Id,
 } from '@app/rules'
 import { app, local, useApp, type Over } from '../data/app.ts'
-import { dur, lower, plural, where } from '../text.ts'
+import { cap, dur, lower, nextDays, onDay, plural, where } from '../text.ts'
 import { Act } from '../ui/bits.tsx'
 import { anim, calm, clamp } from '../ui/motion.ts'
 
@@ -73,26 +73,28 @@ export function Low({ over }: { over: Extract<Over, { k: 'low' }> }) {
 /* ---------- вечір ---------- */
 
 export function Evening() {
-  const { view } = useApp(), rec = dayRec(view.world, view.day), end = endOf(view, view.day), tomorrow = addDays(view.day, 1)
-  const planned = (view.byDay.get(tomorrow) ?? []).filter(p => p.offAt === null).map(p => view.world.cards[p.cardId]!)
+  const { view } = useApp(), rec = dayRec(view.world, view.day), end = endOf(view, view.day), tomorrow = addDays(view.day, 1), rest = kindOf(view, tomorrow) !== 'work'
+  // У пʼятницю ввечері наступним є понеділок: на вихідний програма нічого не планує.
+  const next = nextDays(tomorrow, 7).find(d => kindOf(view, d) === 'work') ?? tomorrow
+  const planned = (view.byDay.get(next) ?? []).filter(p => p.offAt === null).map(p => view.world.cards[p.cardId]!)
   const [step, setStep] = useState(''), [said, setSaid] = useState(false), [pick, setPick] = useState<Id | null>(null)
   // Найімовірніше завтрашнє перше: те, що почато сьогодні, або що проситься найбільше.
-  const list = liveCards(view).filter(c => c.state === 'open').map(c => ({ c, s: scoreOf(view, c, tomorrow).score + (spentOn(view, c.id, view.day) > 0 ? 200 : 0) + (planned.includes(c) ? 100 : 0) })).sort((a, b) => b.s - a.s).slice(0, 3).map(x => x.c)
+  const list = liveCards(view).filter(c => c.state === 'open').map(c => ({ c, s: scoreOf(view, c, next).score + (spentOn(view, c.id, view.day) > 0 ? 200 : 0) + (planned.includes(c) ? 100 : 0) })).sort((a, b) => b.s - a.s).slice(0, 3).map(x => x.c)
   const first = view.world.cards[pick ?? ''] ?? list[0]
   const done = end.doneIds.map(id => view.world.cards[id]!)
   return (
     <Screen name="Вечір" cls="eve" delay={calm() || rec.closedAt === null || view.now.at - rec.closedAt > 5000 ? 0 : 700}>
       <h2 data-first tabIndex={-1}>На сьогодні все</h2>
       {done.length ? <ul>{done.map(c => <li key={c.id}>{c.title}</li>)}</ul> : <p>День без дощок теж день.</p>}
-      <p>{end.overMin > 10 ? `Понад метр вийшло ${dur(end.overMin)}, тож завтра він коротший.` : 'Решта знов у воді. Завтра буде чистий аркуш.'}</p>
+      <p>{end.overMin > 10 ? rest ? `Понад метр вийшло ${dur(end.overMin)}. Завтра вихідний.` : `Понад метр вийшло ${dur(end.overMin)}, тож завтра він коротший.` : rest ? 'Решта знов у воді. Завтра вихідний.' : 'Решта знов у воді. Завтра буде чистий аркуш.'}</p>
       {first && !said && (
-        <form className="morrow" onSubmit={e => { e.preventDefault(); app.tomorrowFirst(first.id, step.trim()); setSaid(true) }}>
-          <p>Завтра почну з:</p>
+        <form className="morrow" onSubmit={e => { e.preventDefault(); app.tomorrowFirst(first.id, step.trim(), next); setSaid(true) }}>
+          <p>{cap(onDay(next, view.day))} почну з:</p>
           <div className="chips">{list.map(c => <button key={c.id} type="button" className="chip" aria-pressed={c.id === first.id} onClick={() => setPick(c.id)}>{c.title}</button>)}</div>
-          <div className="line"><input type="text" value={step} onChange={e => setStep(e.target.value)} placeholder={first.firstStep || 'Перший рух, якщо хочеш'} aria-label="Перший рух завтра" enterKeyHint="done" /><Act type="submit">Записати</Act></div>
+          <div className="line"><input type="text" value={step} onChange={e => setStep(e.target.value)} placeholder={first.firstStep || 'Перший рух, якщо хочеш'} aria-label="Перший рух" enterKeyHint="done" /><Act type="submit">Записати</Act></div>
         </form>
       )}
-      {said && first && <p className="fw">Завтра: {lower(first.title)}. Тепер можна не думати про це до ранку.</p>}
+      {said && first && <p className="fw">{cap(onDay(next, view.day))}: {lower(first.title)}. Тепер можна про це не думати.</p>}
       <button type="button" className="txt" onClick={() => app.reopenDay()}>Розгорнути аркуш знову</button>
       <button type="button" className="txt" onClick={() => app.over({ k: 'settings' })}>Налаштування</button>
     </Screen>
