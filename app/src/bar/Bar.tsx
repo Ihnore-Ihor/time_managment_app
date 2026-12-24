@@ -137,7 +137,7 @@ function OptionAct({ o, card, day, main }: { o: Option; card: Card; day: Day; ma
   const { view } = useApp(), go = () => app.choose(o)
   switch (o.kind) {
     case 'swap': return <Act main={main} onClick={go} note={`звільнить ${dur(o.freesMin)}`}>Зняти {o.cardIds.map(id => `«${view.world.cards[id]?.title}»`).join(' і ')}</Act>
-    case 'bite': return <Act main={main} onClick={go} note="решта лишиться у воді">Узяти шматок на {dur(o.portionMin)}</Act>
+    case 'bite': return <Act main={main} onClick={go} note="решта лишиться у воді">Шматок на {dur(o.portionMin)}</Act>
     case 'cut': return <Act main={main} onClick={go} note={`${lower(cap(toDay(day, view.day))).replace(/^на /, '')} лише перша частина`}>Розпиляти</Act>
     case 'push': return <Act main={main} onClick={go} note={`завтра метр коротший на ${dur(o.tomorrowLessMin)}`}>Усе одно взяти</Act>
     case 'later': return <Act main={main} onClick={go} note={card.due && daysBetween(o.day, card.due) >= 0 && daysBetween(o.day, card.due) < 7 ? `строк ${tillDay(card.due, view.day)}` : 'там є місце'}>{cap(toDay(o.day, view.day))}</Act>
@@ -216,8 +216,8 @@ function When({ card, ask }: { card: Card; ask: 'day' | 'wait' }) {
 function DayChip({ day, onClick, on }: { day: Day; onClick: () => void; on?: boolean }) {
   const { view } = useApp(), st = dayState(view, day), part = Math.min(1, st.loadMin / Math.max(30, st.capacity.min))
   const rest = st.capacity.kind !== 'work'
-  return <button type="button" className={cx('day-chip', rest && 'rest', st.loadMin > st.capacity.min + 5 && 'over')} aria-current={on ? 'date' : undefined} onClick={onClick} aria-label={`${cap(onDay(day, view.day))}, ${date(day)}. ${rest ? 'Вихідний' : `Вільно ${dur(st.freeMin)}`}`}>
-    <b>{DAYS_SHORT[(new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7]}</b><span>{Number(day.slice(8))}</span><i aria-hidden="true" style={{ '--p': part }} />
+  return <button type="button" className={cx('day-chip', rest && 'rest', st.loadMin > st.capacity.min + 5 && 'over')} aria-current={on ? 'date' : undefined} onClick={onClick}>
+    <b>{DAYS_SHORT[(new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7]}</b><span>{Number(day.slice(8))}</span><span className="sr">, {onDay(day, view.day)}, {rest ? 'вихідний' : `вільно ${dur(st.freeMin)}`}</span><i aria-hidden="true" style={{ '--p': part }} />
   </button>
 }
 

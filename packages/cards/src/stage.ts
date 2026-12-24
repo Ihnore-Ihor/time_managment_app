@@ -133,6 +133,14 @@ export type StageEvent =
 
 type Target = HTMLElement | (() => { x: number; y: number } | null);
 
+/** Рухи з кінцем, що саме зсувають список разом із його оточенням. */
+const movingAbove = (el: HTMLElement): Animation[] => {
+  const out: Animation[] = [];
+  for (let n: HTMLElement | null = el; n; n = n.parentElement)
+    out.push(...(n.getAnimations?.() ?? []).filter((a) => a.playState === "running" && a.effect?.getTiming().iterations !== Infinity));
+  return out;
+};
+
 export class Stage {
   opts: StageOptions;
   readonly sound = new CardSound();
@@ -274,6 +282,9 @@ export class Stage {
     // Гортаємо лише власний список: scrollIntoView зрушив би й ті місця, що сховані за краєм екрана.
     const sc = scrollerOf(el);
     const page = isPage(sc);
+    // Місце ще виїжджає на екран: міряти рано, інакше список перегорнеться дарма.
+    const moving = page ? [] : movingAbove(sc);
+    if (moving.length) return void Promise.allSettled(moving.map((a) => a.finished)).then(() => this.bring(id, smooth));
     const box = page ? { top: 0, bottom: innerHeight } : sc.getBoundingClientRect();
     const r = el.getBoundingClientRect();
     // Липку шапку оголошує scroll-padding-top списку або scroll-margin-top картки.

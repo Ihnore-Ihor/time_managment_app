@@ -137,7 +137,8 @@ export class App {
 
   measure = (): void => {
     const w = innerWidth, h = innerHeight
-    this.set({ w, h, mode: w >= 1060 ? 'desk' : w >= 700 ? 'tablet' : 'phone' })
+    // Телефон боком низький і широкий: три місця поруч дають більше, ніж три смуги одна під одною.
+    this.set({ w, h, mode: w >= 1060 || (h <= 480 && w >= 640) ? 'desk' : w >= 700 ? 'tablet' : 'phone' })
   }
 
   now(): Now { return { at: this.db.now(), zone: zone() } }

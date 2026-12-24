@@ -17,7 +17,7 @@ export const RuleMark = () => (
 export const Master = ({ children }: { children: ReactNode }) => <div className="master"><RuleMark /><p>{children}</p></div>
 
 /** Паперовий діалог на рідному <dialog>: фокус, Esc і пастка для клавіатури від браузера. */
-export function Dialog({ title, onClose, children, wide, foot, className = '' }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; foot?: ReactNode; className?: string }) {
+export function Dialog({ title, onClose, children, wide, foot, className = '', scroll }: { /** Діалог лише з текстом: гортати його має й клавіатура. */ scroll?: boolean; title: string; onClose: () => void; children: ReactNode; wide?: boolean; foot?: ReactNode; className?: string }) {
   const ref = useRef<HTMLDialogElement>(null), id = useId()
   const close = useRef(onClose)
   close.current = onClose
@@ -32,7 +32,7 @@ export function Dialog({ title, onClose, children, wide, foot, className = '' }:
     <dialog ref={ref} className={`paper-box${wide ? ' wide' : ''} ${className}`} aria-labelledby={id} onMouseDown={e => { if (e.target === ref.current) close.current() }}>
       <div className="paper-in">
         <header><h2 id={id} tabIndex={-1} autoFocus>{title}</h2><button type="button" className="x" onClick={() => close.current()}>Закрити</button></header>
-        <div className="paper-body">{children}</div>
+        <div className="paper-body" tabIndex={scroll ? 0 : undefined}>{children}</div>
         <Slip inside />
         {foot && <div className="acts paper-foot">{foot}</div>}
       </div>

@@ -131,8 +131,19 @@ export class World {
       const x = r < 0.35 ? 5.4 + r * 5.5 : free + (r - 0.35) * 5
       pines.push([x, 0.75 + a * 0.35, z, rnd(i + 60) * 6, 0.85 + rnd(i + 90) * 0.85])
     }
-    pines.push([5.9, 0.62, -3.4, 1, 1.0], [16.8, 0.7, -3.6, 2, 1.35], [17.9, 0.7, -1.6, 3, 1.05])
-    this.many('pine', pines)
+    pines.push([5.6, 0.7, -5.2, 1, 1.0], [16.8, 0.7, -3.6, 2, 1.35], [17.9, 0.7, -1.6, 3, 1.05])
+    this.pines = { at: pines, mesh: this.many('pine', pines), off: '' }
+  }
+  private pines!: { at: [number, number, number, number, number][]; mesh: THREE.InstancedMesh; off: string }
+  /** Ялини, що стали б між камерою й човном на воді, прибираємо, доки цей вигляд на екрані. */
+  private clearView(cam: { x: number; z: number; tx: number; tz: number } | null) {
+    const d = new THREE.Object3D(), dx = cam ? cam.tx - cam.x : 0, dz = cam ? cam.tz - cam.z : 0, L = Math.hypot(dx, dz) || 1, wide = Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * Math.max(this.aspect, 1)
+    const hide = this.pines.at.map(([x, , z]) => { if (!cam) return false; const far = ((x - cam.x) * dx + (z - cam.z) * dz) / L, off = Math.abs((x - cam.x) * dz - (z - cam.z) * dx) / L; return far > -2 && far < L && off < Math.max(0, far) * wide + 2 })
+    const off = hide.map(Number).join('')
+    if (off === this.pines.off) return
+    this.pines.off = off
+    this.pines.at.forEach(([x, y, z, ry, k], i) => { d.position.set(x, y, z); d.rotation.set(0, ry, 0); d.scale.setScalar(hide[i] ? 0 : k); d.updateMatrix(); this.pines.mesh.setMatrixAt(i, d.matrix) })
+    this.pines.mesh.instanceMatrix.needsUpdate = true
   }
   private makeWork() {
     this.scene.add(this.work)
@@ -309,6 +320,7 @@ export class World {
     const v: View = viewOf(this.station, this.aspect), g = this.goalCam, tall = isTall(this.aspect)
     g.at.set(...v.at); g.turn = v.turn; g.tilt = v.tilt; const [fw, fh] = this.free; g.dist = distance({ w: v.w / fw, h: v.h / fh }, this.aspect); g.edge = v.edge; g.slice = v.slice; g.dir = v.dir
     const [a, b, c] = this.lampTo
+    let water: Parameters<typeof this.clearView>[0] = null
     this.lampOnTo = [1, 0.8, 0]; this.glowTo = [1, 1, 1]
     if (this.station === 'yard' && this.boat) {
       const M = MARKS.yard.lamp, F = MARKS.yard.fire
@@ -316,7 +328,8 @@ export class World {
       const s = this.boat.plan.sections.find((q) => q.id === this.selected)
       const p = this.boat.group.position
       if (this.launch >= 0 || this.launched) {
-        const k = easeInOut(this.slide)
+        const k = easeInOut(this.slide), turn = THREE.MathUtils.degToRad(v.turn + (tall ? 10 : 58)), r = g.dist * (tall ? 1.12 : 1.3) * Math.cos(THREE.MathUtils.degToRad(15)), tz = YARD.z + 6
+        water = { x: YARD.x + Math.sin(turn) * r, z: tz + Math.cos(turn) * r, tx: YARD.x, tz }
         g.at.set(YARD.x, 0.95 + 0.75 * k, YARD.z + 0.3 + 5.7 * k); g.tilt = v.tilt + (15 - v.tilt) * k; g.turn = v.turn + (tall ? 10 : 58) * k; g.dist *= 1 + (tall ? 0.12 : 0.3) * k // з боку, де нічого не затуляє
         b.set(p.x + 1.3, p.y + 1.7, p.z - 2.6, 3.0); this.lampOnTo[1] = k; this.glowTo[1] = 0
       } else if (s) {
@@ -339,6 +352,7 @@ export class World {
     else if (this.station === 'harbour') { a.set(MOORING[0][0] + 1.75, 1.35, MOORING[0][1] + 0.35, 3.4); b.set(-10.5, 3.1, -16.5, 3); this.lampOnTo = [1, 0.35, 0] }
     else if (this.data.closed) { a.set(3.0, 1.35, -0.1, 1.5); b.set(3.0, 1.15, 0.2, 1); this.lampOnTo = [0.55, 0, 0] }
     else { const w = this.work.position, L = MARKS.boat.lamp; a.set(w.x + L[0], w.y + L[1], w.z + L[2] + 0.1, 1.9); b.set(0.54, 1.72, -0.55, 2.2); this.lampOnTo = [0.75, 1, 0] }
+    this.clearView(water)
   }
   private start() {
     const c = this.cam, f = this.from

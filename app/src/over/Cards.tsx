@@ -25,12 +25,17 @@ export function WherePicker({ value, onPick }: { value: Id | null; onPick: (id: 
   )
 }
 
-function Line({ label, value, onSave, placeholder, long }: { label: string; value: string; onSave: (v: string) => void; placeholder?: string; long?: boolean }) {
+/** Поле, що росте разом із назвою: довгу думку видно всю. Enter записує. */
+function Line({ label, value, onSave, placeholder }: { label: string; value: string; onSave: (v: string) => void; placeholder?: string }) {
   const [v, setV] = useState(value)
   useEffect(() => setV(value), [value])
   const save = () => { const t = v.trim(); if (t !== value) onSave(t) }
-  const props = { value: v, placeholder, onChange: (e: { target: { value: string } }) => setV(e.target.value), onBlur: save }
-  return <label className="line-field"><span>{label}</span>{long ? <textarea rows={2} {...props} /> : <input type="text" {...props} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} />}</label>
+  const box = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => { // Safari до 26.2 не знає field-sizing: там висоту міряємо самі, коли діалог уже відкрито.
+    const el = box.current
+    if (el && !CSS.supports('field-sizing', 'content')) requestAnimationFrame(() => { el.style.height = 'auto'; if (el.scrollHeight) el.style.height = `${el.scrollHeight + 2}px` })
+  }, [v])
+  return <label className="line-field"><span>{label}</span><textarea ref={box} className="long" rows={1} value={v} placeholder={placeholder} enterKeyHint="done" onChange={e => setV(e.target.value.replace(/\n/g, ' '))} onBlur={save} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }} /></label>
 }
 
 /* ---------- справа докладно ---------- */

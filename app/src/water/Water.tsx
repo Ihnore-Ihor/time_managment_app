@@ -46,7 +46,7 @@ export function Water({ inert }: { inert: boolean }) {
       <div ref={body} className="water-body" inert={!open} onScroll={draw}>
         <div ref={inner} className="water-in">
           {raw > 0 && !find && <button type="button" className="pix-btn sort" onClick={() => app.over({ k: 'sort' })}>Розібрати {count(raw, 'думку', 'думки', 'думок')}</button>}
-          {!cards.length && <p className="still">{find ? 'Такого у воді немає' : 'Вода чиста'}</p>}
+          {!cards.length && <p className="still">{find ? 'Такого у воді немає' : 'Вода чиста. Кинь сюди все, що в голові'}</p>}
           <CardList zone="water" label="Справи у воді" cards={cards} quick={c => (about.get(c.id)?.free ? 'today' : null)} openId={ui.sel} onToggle={id => app.select(id)} onAction={onAction}
             heading={(c, prev) => (zone(c) !== zone(prev) ? <h2>{zone(c)}</h2> : null)} />
         </div>
@@ -61,7 +61,7 @@ export function Water({ inert }: { inert: boolean }) {
         />
         {!find && text.trim() ? <button type="submit" className="pix-btn">Кинути</button>
           : open && pool.length > 8 ? <button type="button" className="pix-btn" aria-pressed={find} onClick={() => { setFind(!find); setText(''); input.current?.focus() }}>{find ? 'Не шукати' : 'Знайти'}</button> : null}
-        {!desk && !text.trim() && !find && <button type="button" className="pix-btn" onClick={() => app.go(ui.place === 'sea' ? 'day' : 'sea')}>{ui.place === 'sea' ? 'До аркуша' : 'Усі справи'}</button>}
+        {!desk && !text.trim() && !find && <button type="button" className="pix-btn" onClick={() => app.go(ui.place === 'sea' ? 'day' : 'sea')}>{ui.place === 'sea' ? (ui.w < 360 ? 'Аркуш' : 'До аркуша') : 'Усі справи'}</button>}
       </form>
     </section>
   )

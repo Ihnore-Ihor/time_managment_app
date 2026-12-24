@@ -19,7 +19,7 @@ export const CAUSES: { id: 'big' | 'unclear' | 'waiting' | 'unwanted' | 'needles
 const beat = (b: Beat) => { if (b === 'sail' || b === 'splash') sound.play(b); else if (b === 'section') sound.play('stack') }
 
 /** Ширина води й аркуша на комп'ютері. */
-export const sides = (w: number) => ({ sx: Math.min(350, Math.max(268, Math.round(w * 0.235))), dw: Math.min(580, Math.max(430, Math.round(w * 0.385))) })
+export const sides = (w: number) => w < 1060 ? { sx: Math.round(w * 0.3), dw: Math.round(w * 0.47) } : ({ sx: Math.min(350, Math.max(268, Math.round(w * 0.235))), dw: Math.min(580, Math.max(430, Math.round(w * 0.385))) })
 
 /** Верф: сцена на весь екран позаду аркуша й води. Те саме вікно показує вечір, спуск, розбір і Гавань. */
 export function Yard({ inert }: { inert: boolean }) {
@@ -46,8 +46,10 @@ export function Yard({ inert }: { inert: boolean }) {
         : full === 'stuck' ? { top: 96, bottom: 84 }
           : desk ? { left: ui.place === 'yard' ? sx : sx + dw, top: 100, ...(ui.place === 'yard' ? { bottom: 100, right: ui.sec ? 394 : 14 } : { bottom: ui.sec ? Math.round(ui.h * 0.5) : 118, right: 14 }) }
             : ui.place === 'yard' ? { top: 84, bottom: ui.sec ? Math.round(ui.h * 0.5) + 62 : 62 + 104 }
+              // Причал у вузькій смужці видно зблизька, до води: здалеку камера опинилась би за пагорбом.
+              : station === 'pier' ? { top: -Math.round(ui.h * 0.13), bottom: Math.round(ui.h * 0.63) }
               : { bottom: ui.h - tops(ui).yard, right: Math.round(ui.w * 0.18), left: Math.round(ui.w * 0.18) }
-  const labels: Label[] | null | undefined = full === 'stuck' ? CAUSES.map(c => ({ id: c.id, name: c.name, note: c.act })) : full || !open || ui.sec ? null : station === 'yard' && goal ? sections(view, goal) : station === 'harbour' ? undefined : null
+  const labels: Label[] | null | undefined = full === 'stuck' ? CAUSES.map(c => ({ id: c.id, name: c.name, note: c.act })) : full || !open || ui.sec || (desk && ui.place !== 'yard' && ui.w - sx - dw < 260) ? null : station === 'yard' && goal ? sections(view, goal) : station === 'harbour' ? undefined : null
 
   const onSelect = (hit: Hit | null) => {
     if (full === 'stuck' && over?.k === 'stuck' && hit?.kind === 'cause') { sound.play('nail', { step: 1 }); app.stuck(over.id, hit.id as (typeof CAUSES)[number]['id']); return }
@@ -100,7 +102,7 @@ const Aim = () => <span className="yard-aim" ref={useTarget<HTMLSpanElement>('ya
 
 function YardUi({ goal, harbour, open }: { goal: Goal | null; harbour: boolean; open: boolean }) {
   const { view, ui, world } = useApp(), aim = <Aim />
-  if (!open) return <div className="yard-ui"><button type="button" className="strip" onClick={() => app.go('yard')} aria-label={`Верф${goal ? `: ${goal.title}` : ''}. Розгорнути`}><span>Верф</span>{aim}<small>{goal?.title ?? (harbour ? 'Гавань' : 'Порожній стапель')}</small></button></div>
+  if (!open) return <div className="yard-ui"><button type="button" className="strip" onClick={() => app.go('yard')}><span>Верф</span>{aim}<small>{goal?.title ?? (harbour ? 'Гавань' : 'Порожній стапель')}</small></button></div>
   const goals = goalsOf(world), pick = (boat: Id) => app.set({ boat, sec: null, bar: null, sel: null })
   const dir = ui.sec ? world.directions[ui.sec] : null
   const asleep = goalsOf(world, 'asleep'), moored = goalsOf(world, 'done').length

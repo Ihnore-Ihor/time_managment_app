@@ -10,7 +10,7 @@ const n = (x: number) => +x.toFixed(3)
 const d = (p: readonly (readonly number[])[]) => 'M' + p.map(([x, y]) => `${n(x)} ${n(-y)}`).join('L') + 'Z'
 const Poly = ({ p, f, o, c }: { p: readonly (readonly number[])[]; f: string; o?: number; c?: string }) => <path d={d(p)} fill={f} opacity={o} className={c} />
 const Line = ({ p, s, w, o }: { p: P2[]; s: string; w: number; o?: number }) => <polyline points={p.map(([x, y]) => `${n(x)},${n(-y)}`).join(' ')} fill="none" stroke={s} strokeWidth={w} opacity={o} />
-const Box = ({ x, y, w, h, f, o }: { x: number; y: number; w: number; h: number; f: string; o?: number }) => <rect x={n(x)} y={n(-y - h)} width={n(w)} height={n(h)} fill={f} opacity={o} />
+const Box = ({ x, y, w, h, f, o }: { x: number; y: number; w: number; h: number; f: string; o?: number }) => <rect x={n(x)} y={n(-y - h)} width={n(Math.max(0, w))} height={n(Math.max(0, h))} fill={f} opacity={o} />
 const octagon = (x: number, y: number, r: number): P2[] => Array.from({ length: 8 }, (_, i) => [x + r * Math.cos((i + 0.5) * Math.PI / 4), y + r * Math.sin((i + 0.5) * Math.PI / 4)])
 /** Світло без розмиття: кілька восьмикутників один в одному. */
 const Glow = ({ x, y, r, c }: { x: number; y: number; r: number; c: string }) => <g>{[1, 0.68, 0.42, 0.22].map((k, i) => <Poly key={k} p={octagon(x, y, r * k)} f={c} o={[0.07, 0.10, 0.16, 0.3][i]} />)}</g>

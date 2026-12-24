@@ -31,6 +31,8 @@ export const lower = (s: string) => (s ? s[0]!.toLowerCase() + s.slice(1) : s)
 export const date = (day: Day) => `${Number(day.slice(8))} ${MONTHS[Number(day.slice(5, 7)) - 1]}`
 export const dayName = (day: Day) => DAYS[weekday(day)]!
 export const dayTitle = (day: Day) => `${cap(dayName(day))}, ${date(day)}`
+/** Заголовок аркуша: на вузькому екрані «Пн, 21 грудня», щоб дата не ламалась на два рядки. */
+export const dayHead = (day: Day, width: number) => { const t = dayTitle(day); return t.length <= (width - 190) / 11 ? t : `${DAYS_SHORT[weekday(day)]}, ${date(day)}` }
 
 /** «на завтра», «на четвер», «на 3 січня». */
 export function toDay(day: Day, now: Day): string {

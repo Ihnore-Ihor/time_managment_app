@@ -42,7 +42,7 @@ export function CardList({ zone, label, cards, quick = "today", openId, onToggle
             <TaskCard key={c.id} card={c} zone={zone} place="idea" quick={typeof quick === "function" ? quick(c) : quick} selected={openId === c.id} onToggle={onToggle} onAction={onAction}
               tabbable={c.id === current} box={{ "--len": logShare(c.minutes).toFixed(3), "--need": `${logNeed(c.title, waterLine(c).length)}px`, "--at": ((seedOf(c.id) >>> 7) % 100) / 100 } as CSSProperties} />
           );
-          return head ? [<li key={`h-${c.id}`} className="tc-zone" data-flip="" role="presentation">{head}</li>, card] : card;
+          return head ? [<li key={`h-${c.id}`} className="tc-zone" data-flip="">{head}</li>, card] : card;
         })}
       </ul>
     </Watched>

@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { DaySheet, fitLine, useDrag, useDropStrip } from '@app/cards'
-import { proposeDay, type Id, type World } from '@app/rules'
+import { liveCards, proposeDay, type Id, type World } from '@app/rules'
 import { app, isToday, reviewWeek, useApp, type Snap } from '../data/screen.ts'
 import { sheetOf, useSteady } from '../data/cards.ts'
-import { dayTitle, dur, onDay, where, whyOf } from '../text.ts'
+import { dayHead, dayTitle, dur, onDay, where, whyOf } from '../text.ts'
 import { cx } from '../ui/bits.tsx'
 import { onAction } from '../ui/Wire.tsx'
+import { sides } from '../yard/Yard.tsx'
 
 const EveningArt = () => (
   <svg className="eve-art" viewBox="0 0 200 74" aria-hidden="true">
@@ -36,17 +37,19 @@ export function Sheet({ inert }: { inert: boolean }) {
   const words = pend ? `Не влазить ${dur(Math.max(5, over))}`
     : over > 5 ? `Понад метр на ${dur(over)}`
       : cap.kind !== 'work' && !rows.length ? 'Вихідний'
-        : !rows.length ? `Чистий аркуш, ${dur(cap.min)}`
+        : !rows.length ? `${ui.w < 360 ? 'Чисто' : 'Чистий аркуш'}, ${dur(cap.min)}`
           : free < 10 ? 'Аркуш повний' : `Вільно ${dur(free)}`
   // Побут має своє місце понад метром; на телефоні про нього досить сказати, коли робота вже не влазить.
   const homeWords = load.homeLeft >= 15 && cap.kind === 'work' && homeLives(view.world) && (ui.mode !== 'phone' || (free < 30 && !pend)) ? `, для дому ще ${dur(load.homeLeft)}` : ''
+  // Нема з чого вибирати: тоді порожнє місце кличе записати першу думку.
+  const bare = !rows.length && !liveCards(view).some(c => c.state === 'open')
   const running = cards.find(c => c.state === 'running')?.id
 
   return (
     <section ref={around} className="sheet" aria-label={today ? 'Сьогодні' : `Аркуш ${onDay(day, view.day)}`} inert={inert}>
       <div className="sheet-in">
         <header className="head">
-          <h1><button type="button" className="date" aria-expanded={ui.bar?.k === 'days'} onClick={() => (ui.place !== 'day' ? app.go('day') : app.bar(ui.bar?.k === 'days' ? null : { k: 'days' }))}>{dayTitle(day)}<Tick /></button></h1>
+          <h1><button type="button" className="date" aria-expanded={ui.bar?.k === 'days'} onClick={() => (ui.place !== 'day' ? app.go('day') : app.bar(ui.bar?.k === 'days' ? null : { k: 'days' }))}>{ui.mode === 'tablet' ? dayTitle(day) : dayHead(day, ui.mode === 'desk' ? sides(ui.w).dw : ui.w)}<Tick /></button></h1>
           <Left words={words} home={homeWords} over={over > 5 || !!pend} />
           <div className="head-act">
             {today ? <button type="button" className="low" onClick={() => app.tired()}>Мало сил</button> : <button type="button" className="low" onClick={() => app.set({ day: null, bar: null, sel: null })}>Сьогодні</button>}
@@ -59,7 +62,7 @@ export function Sheet({ inert }: { inert: boolean }) {
           <DaySheet
             label={dayTitle(day)} cards={cards} limitMin={cap.min} debtMin={full - cap.min} homeMin={home} ppm={ppm} openId={ui.sel ?? pend?.id} quick={c => (c.id === pend?.id || day > view.day ? null : 'done')}
             onToggle={id => { if (id === pend?.id) return; if (id === running && today) app.set({ small: false, bar: null, sel: null }); else app.select(id) }} onAction={onAction}
-            onFree={() => app.bar({ k: 'suggest' })} freeText={cap.kind !== 'work' ? 'Вихідний. Можна й порожньо' : rows.length ? 'Покласти ще щось' : 'Узяти щось із води'} free={picks.length > 0 && <Proposal />}
+            onFree={() => { if (!bare) app.bar({ k: 'suggest' }); else { if (ui.mode !== 'desk') app.go('sea'); app.ring({ t: 'focus-input' }) } }} freeText={bare ? 'Кинь у воду першу думку' : cap.kind !== 'work' ? 'Вихідний. Можна й порожньо' : rows.length ? 'Покласти ще щось' : 'Узяти щось із води'} free={picks.length > 0 && <Proposal />}
           >
             <div className="evening" style={{ minHeight: evening }}>
               <EveningArt />
