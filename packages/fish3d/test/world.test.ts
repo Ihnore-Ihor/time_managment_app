@@ -8,7 +8,7 @@ import { HARBOUR_MAX } from '../src/volume/world.ts'
 import { model } from '../src/volume/geo.ts'
 import { describe as say, labelsOf } from '../src/Sea.tsx'
 import { SEA, finished } from '../demo/data.ts'
-import type { Station } from '../src/types.ts'
+import { shownLoad, type Station } from '../src/types.ts'
 
 const ALL: Station[] = ['yard', 'harbour', 'pier', 'deep', 'bone'], SIZES = [[390, 844], [320, 568], [820, 1180], [1180, 820], [1440, 900], [2560, 1080]]
 
@@ -46,6 +46,9 @@ describe('кістка', () => {
   it('слово «кістка» є лише там, де їй місце', () => {
     expect(say(SEA, 'yard')).not.toMatch(/кістк/i); expect(say(SEA, 'deep')).not.toMatch(/кістк/i); expect(say({ ...SEA, goal: finished(SEA.goal!) }, 'yard')).toMatch(/кістк/i)
   })
+})
+describe('причал', () => {
+  it('перевантажений день не топить човна', () => { expect([undefined, 0, 0.3, 1.25].map((load) => shownLoad({ load }))).toEqual([0.5, 0, 0.3, 0.6]) })
 })
 describe('підписи', () => {
   it('є кнопкою для кожного предмета й кажуть стан словами', () => {

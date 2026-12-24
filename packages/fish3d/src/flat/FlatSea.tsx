@@ -1,6 +1,6 @@
 // Плаский вигляд світу в SVG. Працює без WebGL, без руху й без завантаження 3D.
 import { memo, type ReactNode } from 'react'
-import type { Goal, SeaData, Station } from '../types.ts'
+import { shownLoad, type Goal, type SeaData, type Station } from '../types.ts'
 import type { Palette } from '../theme.ts'
 import { HEAD2D, SIGN_EYE, SIGN_POLYS, TAIL, ribs, spine, wedge, type P2 } from '../bone.ts'
 import { ends, planHull, side, slice, type HullPlan, type PlankSlot } from '../hull.ts'
@@ -209,7 +209,7 @@ export const FlatSea = memo(function FlatSea({ data, station, selected, palette:
       {data.stuck && <BoneFlat d={data.stuck} p={p} up={isBoneUp(W, H)} selected={selected} />}
       {isBoneUp(W, H) ? <Lamp x={-0.72} y={1.2} m={m} /> : <Lamp x={-1.05} y={0.85} m={m} />}</g>
   } else {
-    const load = data.load ?? 0, y = 0.2 - 0.285 * Math.min(1.35, load), crates = Math.min(9, Math.ceil(load * 9))
+    const load = shownLoad(data), y = 0.2 - 0.285 * load, crates = Math.min(9, Math.ceil(load * 9))
     body = <g>
       <Sky f={f} p={p} horizon={0.02} /><Depth f={f} p={p} />
       {station === 'pier' && <Glow x={0.54} y={1.72} r={2.3} c={p.lamp} />}

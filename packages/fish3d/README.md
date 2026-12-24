@@ -6,7 +6,7 @@
 |:--|:--|:--|
 | `yard` | Верф | ціль є човном: напрямок є відсіком, справа є парою дощок. Думка з кубиків, план паперовий, зроблене дерев'яне |
 | `harbour` | Гавань | завершені цілі, до 9 човнів |
-| `pier` | Причал | човен осідає від узятих годин (`load`), увечері (`closed`) світиться лише вікно |
+| `pier` | Причал | вечір біля хатини; після закриття дня (`closed`) світиться лише вікно |
 | `deep` | Вода | думки: що старіша, то глибше |
 | `bone` | Кістка в горлі | застрягла справа: ребра є причинами |
 
@@ -18,7 +18,7 @@
 import { Sea, preloadVolume, BoatIcon } from '@promysel/fish3d'
 import '@promysel/fish3d/fish3d.css'
 
-<Sea data={{ goal, harbour, thoughts, stuck, load: 0.6, closed: false }}
+<Sea data={{ goal, harbour, thoughts, stuck, closed: false }}
      station="yard" selected={id} onSelect={(hit) => ...} onBeat={(b) => ...}
      inset={{ top: 64, bottom: 180 }} className="stage" />
 
@@ -41,7 +41,7 @@ requestIdleCallback(() => preloadVolume()) // щоб 3D було готове й
 
 **Спуск човна:** передайте ту саму ціль із `launched: true`. Триває 3,9 с, дотик проминає.
 **Витягнути ребро:** `stuck.pulled = id причини`.
-**Межа дня на борту:** `load` 1 означає, що вантажна марка торкнулася води; вище 1 вона під водою.
+**Вантаж біля причалу:** `load` від 0 до 0,6 (типово 0,5) кладе в шаланду ящики. Це прикраса: човен завжди стоїть рівно, а межу дня показує складаний метр на аркуші.
 
 Кольори: будь-який колір світу перекриває CSS-змінна `--sea-<назва>`, матеріал `--sea-mat-<назва>` (список у `src/theme.ts`). Підписи беруть `--deep`, `--on-sheet`, `--lamp`, `--font-body`.
 
@@ -69,7 +69,7 @@ requestIdleCallback(() => preloadVolume()) // щоб 3D було готове й
 ```sh
 npm install --no-workspaces   # лише для роботи над самим пакетом
 npm run check                 # типи
-npm test                      # 19 перевірок правил
+npm test                      # 20 перевірок правил
 npm run e2e                   # 13 перевірок у браузері, близько хвилини
 npm run demo                  # .out/demo.html, один файл без сервера
 npm run shots                 # усі місця на трьох розмірах у .out/shots

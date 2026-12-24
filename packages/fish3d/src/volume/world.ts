@@ -1,7 +1,7 @@
 // Одне море на всю програму: корабельня, причал, гавань, глибина й місце кістки.
 // Клас не знає про React: йому дають дані, він каже, чи треба ще один кадр.
 import * as THREE from 'three'
-import type { Beat, Goal, Hit, Look, SeaData, Station } from '../types.ts'
+import { shownLoad, type Beat, type Goal, type Hit, type Look, type SeaData, type Station } from '../types.ts'
 import type { Palette } from '../theme.ts'
 import { BONE, FOV, NO_INSET, YARD, distance, isTall, nearest, viewOf, type Inset, type Shape, type View } from '../stations.ts'
 import { side, slice } from '../hull.ts'
@@ -183,8 +183,8 @@ export class World {
         if (data.stuck) { this.bone = new Bone(this.shade, this.pal, data.stuck); this.bone.group.position.set(BONE.x, BONE.y, BONE.z); this.scene.add(this.bone.group) }
       }
       this.data = data
-      if (still) { this.draft = data.load ?? 0; this.dark = data.closed && pose.station === 'pier' ? 0 : 1 }
-      const load = data.load ?? 0, n = Math.min(this.crates.length, Math.ceil(load * 9))
+      if (still) { this.draft = shownLoad(data); this.dark = data.closed && pose.station === 'pier' ? 0 : 1 }
+      const load = shownLoad(data), n = Math.min(this.crates.length, Math.ceil(load * 9))
       this.crates.forEach((c, i) => { c.visible = i < n })
     }
     const moved = pose.station !== this.station, picked = pose.selected !== this.selected
@@ -417,7 +417,7 @@ export class World {
     if (this.bone?.update(dt)) { busy = true; this.poke() }
     const lit = this.data.closed && this.station === 'pier' ? 0 : 1
     if (Math.abs(lit - this.dark) > 0.01) { this.dark += (lit - this.dark) * (1 - Math.exp(-dt * 3)); busy = true } else this.dark = lit
-    const load = this.data.load ?? 0
+    const load = shownLoad(this.data)
     if (Math.abs(load - this.draft) > 0.002) { this.draft += (load - this.draft) * (1 - Math.exp(-dt * 4)); busy = true } else this.draft = load
     this.float()
     if (this.station === 'pier') this.aim()
@@ -427,10 +427,10 @@ export class World {
   }
   private float() {
     const t = this.shade.u.uTime.value, w = this.work, base = -2.0
-    // вантажна марка на борту торкається води рівно за повного дня
-    const line = MARKS.boat.line, empty = 0.20, y = empty - (empty + line) * Math.min(1.35, this.draft)
+    // вантажна марка на борту завжди над водою
+    const line = MARKS.boat.line, empty = 0.20, y = empty - (empty + line) * this.draft
     w.position.set(base, y + this.wave(base, 0.9) * 0.7, 0.9)
-    w.rotation.set(Math.sin(t * 0.8) * 0.012 + Math.max(0, this.draft - 1) * 0.22, 0.10, this.wave(base + 1, 0.9) * 0.3)
+    w.rotation.set(Math.sin(t * 0.8) * 0.012, 0.10, this.wave(base + 1, 0.9) * 0.3)
     for (const f of this.fleet) { const p = f.group.position; p.y = 0.10 + this.wave(p.x, p.z) * 0.8; f.group.rotation.set(Math.sin(t * 0.8 + f.i) * 0.014, f.ry, this.wave(p.x + 1, p.z) * 0.25) }
     this.jellies.forEach((j, i) => { const k = Math.sin(t * 1.4 + i * 2); j.scale.y = j.scale.x * (1 + k * 0.10); j.position.y += Math.cos(t * 1.4 + i * 2) * 0.0009 })
   }

@@ -42,7 +42,7 @@ export interface SeaData {
   harbour?: Goal[]
   thoughts?: Thought[]
   stuck?: Stuck | null
-  /** Повнота дня, 1 дорівнює денній межі. Човен біля причалу сідає глибше. */
+  /** Вантаж шаланди біля причалу, від 0 до 0,6. Прикраса: межі дня вона не показує. */
   load?: number
   /** День закрито: на причалі гаснуть ліхтарі, світиться лише вікно. */
   closed?: boolean
@@ -72,3 +72,6 @@ export function progress(goal: Goal) {
   for (const s of goal.sections) for (const p of s.planks) { all++; if (p.state === 'done') done++ }
   return { done, all }
 }
+
+/** Човен біля причалу завжди стоїть рівно: перевантаження показує метр на аркуші, а не море. */
+export const shownLoad = (d: SeaData) => Math.min(0.6, Math.max(0, d.load ?? 0.5))
