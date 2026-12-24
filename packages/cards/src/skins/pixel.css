@@ -1,0 +1,52 @@
+/*
+ * Піксельна шкіра: крок 3 px, прямі сходинки, шахова штриховка, рух кадрами без обертання.
+ * Назва справи лишається звичайним читабельним шрифтом; піксельні лише числа й заголовки.
+ */
+.tc-stage[data-skin="pixel"] {
+  --p: 3px;
+  --cut: polygon(
+    0 6px, 3px 6px, 3px 3px, 6px 3px, 6px 0,
+    calc(100% - 6px) 0, calc(100% - 6px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 6px, 100% 6px,
+    100% calc(100% - 6px), calc(100% - 3px) calc(100% - 6px), calc(100% - 3px) calc(100% - 3px), calc(100% - 6px) calc(100% - 3px), calc(100% - 6px) 100%,
+    6px 100%, 6px calc(100% - 3px), 3px calc(100% - 3px), 3px calc(100% - 6px), 0 calc(100% - 6px));
+  --cut-btn: polygon(0 3px, 3px 3px, 3px 0, calc(100% - 3px) 0, calc(100% - 3px) 3px, 100% 3px, 100% calc(100% - 3px), calc(100% - 3px) calc(100% - 3px), calc(100% - 3px) 100%, 3px 100%, 3px calc(100% - 3px), 0 calc(100% - 3px));
+  --dither: conic-gradient(currentColor 25%, transparent 0 50%, currentColor 0 75%, transparent 0) 0 0 / 6px 6px;
+  --tc-font-num: "Handjet Variable", ui-monospace, monospace;
+  --tc-size-num: 1.5rem;
+  --tc-size-big: 1.875rem;
+}
+[data-skin="pixel"] :is(.tc-body, .tc-shadow, .tc-well, .tc-under, .tc-light, .tc-undo, .tc-slot) { clip-path: var(--cut); }
+[data-skin="pixel"] :is(.tc-btn, .tc-size)::before, [data-skin="pixel"] .tc-tag-note { clip-path: var(--cut-btn); }
+[data-skin="pixel"] .tc-shadow { background: var(--tc-shadow); transform: translate(3px, 6px); }
+[data-skin="pixel"] .tc-paint {
+  background:
+    linear-gradient(var(--tc-surface-lit), var(--tc-surface-lit)) 6px 0 / calc(100% - 12px) 3px no-repeat,
+    linear-gradient(var(--tc-surface-lit), var(--tc-surface-lit)) 0 6px / 3px calc(100% - 12px) no-repeat,
+    linear-gradient(var(--tc-surface-deep), var(--tc-surface-deep)) 0 100% / 100% 6px no-repeat,
+    linear-gradient(var(--tc-surface-deep), var(--tc-surface-deep)) 100% 0 / 3px 100% no-repeat;
+}
+[data-skin="pixel"] .tc-paint::after { content: ""; position: absolute; inset: auto 3px 6px; height: 6px; color: var(--tc-surface-deep); background: var(--dither); }
+[data-skin="pixel"] .tc-card[data-heavy] .tc-paint::after, [data-skin="pixel"] .tc-fly[data-heavy] .tc-paint::after { height: 18px; }
+[data-skin="pixel"] .tc-tally { left: 15px; bottom: 6px; height: 6px; width: calc(var(--half, 1) * 12px); background: repeating-linear-gradient(90deg, var(--tc-ink-soft) 0 6px, transparent 6px 12px); opacity: 1; }
+[data-skin="pixel"] .tc-icon { shape-rendering: crispEdges; stroke-width: 3; }
+[data-skin="pixel"] .tc-cord { width: 6px; background: repeating-linear-gradient(var(--tc-wood) 0 6px, var(--tc-wood-deep) 6px 9px); }
+[data-skin="pixel"] .tc-moss { shape-rendering: crispEdges; }
+[data-skin="pixel"] .tc-chip { height: 15px; clip-path: var(--cut-btn); }
+[data-skin="pixel"] .tc-pile { gap: 3px; }
+[data-skin="pixel"] .tc-pile i { height: 6px; }
+[data-skin="pixel"] .tc-pile i:nth-child(2n) { background: var(--tc-ink-soft); }
+[data-skin="pixel"] .tc-wave { height: 9px; color: var(--tc-water); background: linear-gradient(currentColor, currentColor) 0 100% / 100% 6px no-repeat, var(--dither); }
+[data-skin="pixel"] .tc-slot { background: var(--tc-bg-deep); }
+
+[data-skin="pixel"] .tc-sea { height: 123px; }
+[data-skin="pixel"] .tc-sky { color: rgb(255 255 255 / 0.045); background: var(--dither), var(--tc-sky); mask: none; }
+[data-skin="pixel"] .tc-draft { transition-timing-function: steps(9, end); }
+[data-skin="pixel"] .tc-hull {
+  clip-path: polygon(0 0, 100% 0, 100% 9px, calc(100% - 9px) 9px, calc(100% - 9px) 18px, calc(100% - 18px) 18px, calc(100% - 18px) 27px, calc(100% - 30px) 27px, calc(100% - 30px) 36px, calc(100% - 42px) 36px, calc(100% - 42px) 48px, 18px 48px, 18px 39px, 9px 39px, 9px 27px, 3px 27px, 3px 12px, 0 12px);
+  background: linear-gradient(var(--tc-wood) 0 3px, transparent 3px), repeating-linear-gradient(transparent 0 12px, rgb(0 0 0 / 0.22) 12px 15px), linear-gradient(var(--tc-wood) 0 27px, var(--tc-wood-deep) 27px);
+}
+[data-skin="pixel"] .tc-mark { top: 18px; background: repeating-linear-gradient(90deg, var(--tc-ink) 0 12px, transparent 12px 15px); }
+[data-skin="pixel"] .tc-tide { height: 39px; clip-path: polygon(0 3px, 12% 3px, 12% 0, 26% 0, 26% 3px, 45% 3px, 45% 0, 58% 0, 58% 3px, 77% 3px, 77% 0, 90% 0, 90% 3px, 100% 3px, 100% 100%, 0 100%); }
+[data-skin="pixel"] .tc-pier { height: 57px; clip-path: polygon(0 0, 100% 0, 100% 100%, 75px 100%, 75px 12px, 33px 12px, 33px 100%, 21px 100%, 21px 12px, 0 12px); }
+[data-skin="pixel"] .tc-pile { bottom: 57px; }
+[data-skin="pixel"] :is(.tc-btn, .tc-size, .tc-quick .tc-icon, .tc-plank) { transition-timing-function: steps(3, end); }

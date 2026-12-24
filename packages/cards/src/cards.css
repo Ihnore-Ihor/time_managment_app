@@ -1,0 +1,241 @@
+@import "./tokens.css";
+@import "./skins/painted.css";
+@import "./skins/pixel.css";
+
+/* Будова й розміри. Малюнок (краї, фактура, тінь) живе у skins/. */
+
+.tc-stage {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  position: relative;
+  color: var(--tc-ink);
+  font-family: var(--tc-font);
+  font-size: var(--tc-size);
+  line-height: 1.32;
+  font-variant-numeric: lining-nums;
+  overflow-anchor: none;
+}
+.tc-stage *, .tc-layer * { box-sizing: border-box; }
+:where(.tc-stage) :where(button, input, select) { font: inherit; color: inherit; }
+:where(.tc-stage) p { margin: 0; }
+.tc-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.tc-defs { position: absolute; }
+.tc-layer { position: fixed; inset: 0; z-index: 60; pointer-events: none; contain: layout style size; }
+
+.tc-list { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--tc-gap); margin: 0; padding: 0; }
+.tc-list > li, .tc-hang > li { list-style: none; }
+
+/* ── Картка ── */
+/*
+ * Картки поза екраном не малюються зовсім. Таке обмеження обрізає все, що виступає за елемент,
+ * тому навколо дошки є поле 8 px для тіні й рамки фокуса (див. PAD у stage.ts).
+ */
+.tc-card { position: relative; min-width: 0; margin: -8px; padding: 8px; content-visibility: auto; contain-intrinsic-size: auto 104px; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.tc-shift { position: relative; }
+.tc-plank { position: relative; transition: transform 140ms var(--ease-out); }
+.tc-body { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; min-height: calc(68px + 7px * var(--half, 1)); background: var(--tc-surface); }
+.tc-fly .tc-body { height: 100%; }
+.tc-well { inset: 8px !important; }
+.tc-well, .tc-light { display: none; }
+.tc-paint, .tc-shadow, .tc-well, .tc-under, .tc-light, .tc-burn { position: absolute; inset: 0; pointer-events: none; }
+.tc-face { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 3px; min-width: 0; padding: 12px 6px 16px var(--tc-pad); border: 0; background: none; text-align: start; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tc-face:focus-visible, .tc-quick:focus-visible { outline: none; }
+.tc-title { font-weight: var(--tc-weight-title); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
+.tc-card[data-open] .tc-title { display: block; }
+.tc-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 12px; color: var(--tc-ink-soft); font-size: var(--tc-size-small); }
+.tc-time { color: var(--tc-ink); font-family: var(--tc-font-num); font-size: var(--tc-size-num); font-weight: 650; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+.tc-card[data-blind] .tc-time { color: var(--tc-ink-soft); }
+.tc-rib { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.tc-flag { flex: none; width: 13px; height: 13px; fill: var(--tc-ink-soft); }
+.tc-f2 { fill: var(--tc-surface-deep); }
+.tc-f0 { fill: none; stroke: var(--tc-ink-soft); stroke-width: 2.5; stroke-dasharray: 5 4; }
+.tc-weight { align-self: center; width: 15px; height: 15px; margin-inline: -2px; fill: var(--tc-ink-soft); }
+.tc-tag-due { color: var(--tc-ink); }
+.tc-tag-note { padding: 0 8px; background: var(--tc-light); color: var(--tc-on-light); font-weight: 600; }
+
+/* Карби: одна зарубка дорівнює пів годині. Час видно без читання. */
+.tc-tally { position: absolute; left: var(--tc-pad); bottom: 5px; height: 6px; width: calc(var(--half, 1) * 11px); background: repeating-linear-gradient(90deg, var(--tc-ink-soft) 0 3px, transparent 3px 11px); opacity: 0.75; }
+.tc-card[data-blind] .tc-tally { opacity: 0.35; }
+
+.tc-quick { position: relative; display: grid; place-items: center; width: 58px; min-height: var(--tc-tap); padding: 0; border: 0; background: rgb(0 0 0 / 0.13); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tc-icon { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: miter; stroke-linecap: butt; }
+.tc-quick .tc-icon { width: 27px; height: 27px; transition: transform 120ms var(--ease-out); }
+.tc-quick:active .tc-icon { transform: scale(0.84); }
+
+/* Натиснули: відповідь іде від самого дотику, а не від відпускання. */
+.tc-card[data-pressed] .tc-plank { transform: translateY(1px) scale(0.992); transition-duration: 60ms; }
+
+/* Картку підняли: на її місці лишається вибоїна. */
+.tc-well { background: var(--tc-bg-deep); }
+.tc-card[data-lifted] > .tc-well, .tc-card[data-flying] > .tc-well { display: block; opacity: 0.5; }
+.tc-card[data-lifted] .tc-plank, .tc-card[data-flying] .tc-plank { opacity: 0; }
+.tc-light { background: var(--tc-light); opacity: 0; }
+.tc-card[data-glow] .tc-light { display: block; }
+.tc-card[data-lit] .tc-body { box-shadow: inset 0 0 0 3px var(--tc-light); }
+
+.tc-fly { position: fixed; left: 0; top: 0; margin: 0; will-change: transform; transition: none !important; pointer-events: none; }
+.tc-pool .tc-fly { position: absolute; }
+/* Поки картку тримають, події ловить порожній екран: не треба шукати елемент під пальцем щокадру. */
+.tc-grip { position: fixed; inset: 0; pointer-events: auto; cursor: grabbing; touch-action: none; }
+
+/* Не влазить: лишається висіти й позначена смугами, а не самим кольором. */
+.tc-card[data-lifted] { content-visibility: visible; }
+.tc-fly[data-fit="over"] .tc-body::after, .tc-fly[data-fit="refused"] .tc-body::after {
+  content: ""; position: absolute; inset: 0;
+  background: repeating-linear-gradient(118deg, var(--tc-warn) 0 5px, transparent 5px 20px); opacity: 0.6;
+  mask-image: linear-gradient(90deg, #000 0 10px, transparent 10px calc(100% - 58px), #000 calc(100% - 58px));
+}
+
+/* Час у роботі: світло ліхтаря повільно проходить дошкою. */
+.tc-burn { transform-origin: 0 50%; background: var(--tc-light); opacity: 0.2; animation: tc-burn linear both; }
+@keyframes tc-burn { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.tc-card[data-state="running"] .tc-time { color: var(--tc-light); }
+.tc-card[data-state="running"] .tc-body { box-shadow: inset 0 -4px 0 var(--tc-light); }
+
+.tc-moss { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.tc-moss-a { fill: var(--tc-moss-dark); }
+.tc-moss-b { fill: var(--tc-moss); }
+.tc-card[data-age="sunken"] .tc-body, .tc-fly[data-age="sunken"] .tc-body { background: var(--tc-surface-deep); }
+
+/* Скріплена стопка. */
+.tc-card[data-stack] .tc-plank { margin-bottom: 9px; }
+.tc-fly .tc-under { display: block; }
+.tc-under { background: var(--tc-surface-lit); transform: translate(3px, 5px); }
+.tc-under-2 { background: var(--tc-surface-deep); transform: translate(6px, 10px); }
+.tc-cord { position: absolute; right: 12px; top: 0; bottom: 0; width: 6px; pointer-events: none; background: var(--tc-wood); }
+
+.tc-quick ~ .tc-cord { right: 68px; }
+:is(.tc-card, .tc-fly)[data-stack] .tc-face { padding-inline-end: 26px; }
+
+/* ── Дії й панелі ── */
+.tc-strip { scroll-margin: 210px 0 96px; padding: 10px 2px 6px; user-select: text; -webkit-user-select: text; touch-action: auto; animation: tc-in 140ms var(--ease-out); }
+@keyframes tc-in { from { opacity: 0; } }
+.tc-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.tc-acts-col { flex-direction: column; align-items: stretch; }
+.tc-range { flex-basis: 100%; color: var(--tc-ink-soft); font-size: var(--tc-size-small); }
+.tc-btn, .tc-size { position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: 8px; min-height: 46px; min-width: 46px; padding: 6px 15px; border: 0; background: none; text-align: start; cursor: pointer; transition: transform 120ms var(--ease-out); -webkit-tap-highlight-color: transparent; }
+.tc-btn::before, .tc-size::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--tc-surface); }
+.tc-btn .tc-icon { width: 21px; height: 21px; }
+.tc-btn:active, .tc-size:active { transform: scale(0.97); }
+.tc-btn-main { color: var(--tc-on-light); font-weight: 650; }
+.tc-btn-main::before { background: var(--tc-light); }
+.tc-btn-quiet::before { background: transparent; box-shadow: inset 0 0 0 2px var(--tc-surface); }
+.tc-btn small { display: block; color: var(--tc-ink-soft); font-size: var(--tc-size-small); }
+.tc-stage :is(button, input, select, a):focus-visible { outline: var(--tc-focus) solid var(--tc-light); outline-offset: 2px; }
+.tc-stage .tc-face:focus-visible { outline: none; }
+.tc-stage .tc-quick:focus-visible { outline-offset: -6px; }
+.tc-card[data-focus] .tc-plank::after { content: ""; position: absolute; inset: 0; outline: var(--tc-focus) solid var(--tc-light); outline-offset: 3px; pointer-events: none; }
+
+.tc-panel { display: grid; gap: 12px; }
+.tc-ask { font-weight: 650; }
+.tc-said { color: var(--tc-ink); }
+.tc-warn { color: var(--tc-warn-ink); }
+.tc-sizes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tc-size { justify-content: center; padding: 6px 4px; font-family: var(--tc-font-num); font-weight: 600; font-variant-numeric: tabular-nums lining-nums; }
+.tc-size[aria-pressed="true"] { color: var(--tc-on-light); }
+.tc-size[aria-pressed="true"]::before { background: var(--tc-ink); }
+.tc-size[aria-pressed="true"] { color: var(--tc-bg-deep); }
+.tc-stage[data-theme="day"] .tc-size[aria-pressed="true"] { color: var(--tc-surface-lit); }
+.tc-offer { display: grid; gap: 10px; }
+.tc-rule { display: flex; gap: 3px; height: 26px; align-items: flex-end; }
+.tc-rule i { flex: 0 1 12px; height: 15px; background: var(--tc-light); opacity: 0; transform: translateY(-9px); transition: transform 120ms var(--ease-out), opacity 60ms linear; }
+.tc-rule i[data-hour] { height: 24px; }
+.tc-rule i[data-own] { background: var(--tc-ink); }
+.tc-rule i[data-on] { opacity: 1; transform: none; }
+
+.tc-cuts { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.tc-cuts li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.tc-cuts input, .tc-cuts select { min-height: 46px; padding: 6px 10px; border: 0; border-radius: 0; background: var(--tc-bg-deep); color: var(--tc-ink); box-shadow: inset 0 -2px 0 var(--tc-ink-soft); }
+.tc-cuts input::placeholder { color: var(--tc-ink-soft); opacity: 1; }
+.tc-parts { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.tc-parts li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; padding-inline-start: 12px; }
+.tc-parts small { display: block; color: var(--tc-ink-soft); font-size: var(--tc-size-small); }
+.tc-parts li[data-done] span { text-decoration: line-through; text-decoration-thickness: 1px; }
+.tc-parts li[data-done] small { text-decoration: none; display: inline-block; margin-inline-start: 8px; }
+
+/* Картка, що зависла над днем. */
+.tc-room { scroll-margin: 210px 0 96px; display: grid; gap: 12px; padding: 4px 0 12px; }
+.tc-hang { margin: 0; padding: 0; }
+.tc-hang .tc-shadow { transform: translate(9px, 16px); opacity: 0.65; }
+
+.tc-slot { display: flex; align-items: center; min-height: 58px; padding: 8px var(--tc-pad); color: var(--tc-ink-soft); }
+.tc-slot { transition: opacity 120ms ease; }
+.tc-list[data-gap] { z-index: 1; }
+.tc-list[data-gap] .tc-slot { opacity: 0; }
+.tc-slot strong { color: var(--tc-ink); }
+:is(.tc-slot strong, .tc-hold-text span):is([data-fit="over"], [data-fit="refused"]) { color: var(--tc-warn-ink); font-weight: 700; }
+
+.tc-undo { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 14px; font-size: var(--tc-size-small); background: var(--tc-bg-deep); animation: tc-up 180ms var(--ease-out); }
+.tc-undo p { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+@keyframes tc-up { from { opacity: 0; transform: translateY(14px); } }
+.tc-sound { display: flex; align-items: center; gap: 12px; }
+.tc-sound input { accent-color: var(--tc-light); min-height: 44px; }
+
+/* ── Підрахунок під час закриття ── */
+.tc-sum { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; gap: 6px; padding: 6px 12px; background: var(--tc-surface); }
+.tc-sum-cell { display: grid; gap: 1px; min-width: 0; font-size: var(--tc-size-small); line-height: 1.15; color: var(--tc-ink-soft); transform-origin: 0 60%; }
+.tc-sum-cell b { color: var(--tc-ink); font-family: var(--tc-font-num); font-size: var(--tc-size-num); font-weight: 700; font-variant-numeric: tabular-nums lining-nums; letter-spacing: -0.01em; white-space: nowrap; }
+.tc-sum-cell i { display: block; height: 6px; margin-top: 4px; background: var(--tc-ink-soft); transform-origin: 0 50%; }
+.tc-sum-cell[data-step="1"] i { background: var(--tc-ink); }
+.tc-sum-cell[data-step="2"] { color: var(--tc-ink); }
+.tc-sum-cell[data-step="2"] b { color: var(--tc-light); }
+.tc-sum-cell[data-step="2"] i { background: var(--tc-light); }
+.tc-chip { position: fixed; left: 0; top: 0; height: 14px; background: var(--tc-ink); }
+.tc-chip[data-token="bone"] { clip-path: polygon(0 20%, 8% 0, 16% 30%, 84% 34%, 92% 0, 100% 24%, 95% 50%, 100% 78%, 92% 100%, 84% 66%, 16% 68%, 8% 100%, 0 76%, 5% 50%) !important; }
+
+/* ── Вода, що забирає ── */
+.tc-pool { position: fixed; left: 0; top: 0; overflow: clip; overflow-clip-margin: 0; }
+.tc-wave { position: absolute; left: 0; right: 0; bottom: 0; height: 9px; background: var(--tc-water); }
+.tc-bubble { position: absolute; bottom: 10px; background: var(--tc-ink-soft); opacity: 0; }
+
+/* ── Човен дня ── */
+.tc-hold { position: relative; }
+.tc-sea { position: relative; height: 122px; overflow: hidden; background: var(--tc-bg-deep); }
+.tc-sky { position: absolute; inset: 0 0 38px; background: var(--tc-sky); }
+.tc-draft { position: absolute; left: 10px; right: 98px; top: 6px; height: 84px; transform: translateY(calc(var(--draft, 0) * 26px)); transition: transform 380ms var(--ease-out); }
+.tc-boat { position: absolute; inset: 0; transform-origin: 45% 80%; }
+.tc-cargo { position: absolute; left: 5%; right: 13%; top: 8px; height: 27px; }
+.tc-cargo::after { content: ""; position: absolute; top: 6px; bottom: 0; left: var(--limit); right: 0; background: repeating-linear-gradient(118deg, var(--tc-warn) 0 3px, transparent 3px 9px); opacity: 0.75; z-index: -1; }
+.tc-crate { position: absolute; inset: 0; transform-origin: 0 50%; transition: transform 200ms var(--ease-out), opacity 140ms ease; }
+.tc-crate::before { content: ""; position: absolute; inset: 3px 0 0; background: var(--tc-ink); border-inline-end: 2px solid var(--tc-bg-deep); }
+.tc-crate[data-heavy]::before { inset-block-start: -2px; }
+.tc-crate[data-done]::before { background: var(--tc-ink-soft); opacity: 0.28; }
+.tc-crate[data-out] { opacity: 0.25; }
+.tc-ghost::before { background: var(--tc-light); }
+.tc-ghost[data-bad]::before { background: repeating-linear-gradient(118deg, var(--tc-warn-ink) 0 4px, transparent 4px 10px); }
+.tc-post { position: absolute; left: var(--limit); top: -9px; bottom: 0; width: 3px; background: var(--tc-ink); }
+.tc-hull { position: absolute; left: 0; right: 0; top: 35px; height: 48px; background: var(--tc-wood); }
+.tc-mark { position: absolute; left: 7%; right: 17%; top: 17px; height: 3px; background: var(--tc-ink); }
+.tc-tide { position: absolute; left: 0; right: 0; bottom: 0; height: 39px; background: var(--tc-water-front); }
+.tc-pier { position: absolute; right: 0; bottom: 0; width: 86px; height: 58px; background: var(--tc-wood-deep); }
+.tc-pile { position: absolute; right: 8px; bottom: 58px; width: 68px; min-height: 8px; display: flex; flex-direction: column-reverse; align-items: center; gap: 2px; transform-origin: 50% 100%; }
+.tc-pile i { height: 6px; background: var(--tc-ink); }
+.tc-hold { container-type: inline-size; }
+.tc-hold-text { display: grid; gap: 0 14px; padding: 7px 12px 9px; background: var(--tc-bg-deep); }
+.tc-hold-text > * { white-space: nowrap; }
+@container (min-width: 520px) { .tc-hold-text { grid-template-columns: auto auto; justify-content: space-between; align-items: baseline; } }
+.tc-hold-text b { font-family: var(--tc-font-num); font-size: var(--tc-size-big); font-weight: 700; font-variant-numeric: tabular-nums lining-nums; }
+.tc-hold-text small { font-family: var(--tc-font); color: var(--tc-ink-soft); font-size: var(--tc-size-small); font-weight: 500; }
+.tc-hold[data-aim]::after { content: ""; position: absolute; inset: 0; pointer-events: none; border: 3px solid var(--tc-light); }
+.tc-hold[data-aim][data-bad]::after { border-style: dashed; border-color: var(--tc-warn-ink); }
+
+/* ── Миша ── */
+@media (hover: hover) and (pointer: fine) {
+  .tc-shadow { transition: transform 140ms var(--ease-out); }
+  .tc-plank:hover .tc-shadow { transform: translate(5px, 8px); }
+  .tc-quick:hover { background: rgb(0 0 0 / 0.26); }
+  .tc-btn:hover::before, .tc-size:not([aria-pressed="true"]):hover::before { background: var(--tc-surface-lit); }
+  .tc-btn-main:hover::before { background: var(--tc-light); filter: brightness(1.08); }
+}
+.tc-fly .tc-shadow { transition: none; }
+
+/* ── Спокійний рух і без руху ── */
+.tc-stage:not([data-motion="full"]) :is(.tc-plank, .tc-btn, .tc-size, .tc-icon, .tc-draft, .tc-crate, .tc-shadow, .tc-rule i) { transition-property: opacity, background-color; }
+.tc-stage:not([data-motion="full"]) :is(.tc-card[data-pressed] .tc-plank, .tc-btn:active, .tc-size:active, .tc-quick:active .tc-icon) { transform: none; }
+.tc-stage:not([data-motion="full"]) .tc-undo { animation-name: tc-in; }
+.tc-stage[data-motion="none"] :is(*, *::before, *::after) { transition: none !important; animation: none !important; }
+.tc-stage[data-motion="none"] .tc-burn { display: none; }
+
+@media (forced-colors: active) {
+  .tc-body, .tc-btn::before, .tc-size::before { border: 1px solid; }
+  .tc-icon { stroke: ButtonText; }
+}

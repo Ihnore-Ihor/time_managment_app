@@ -1,0 +1,63 @@
+/*
+ * Єдине місце з кольорами, розмірами й шрифтами карток.
+ * Стартова палітра з research/game/SUMMARY.md. Коли зʼявиться DESIGN.md, змінювати лише цей файл
+ * або перевизначити ці змінні вище за .tc-stage.
+ */
+.tc-stage {
+  --tc-bg: #17303a;
+  --tc-bg-deep: #0e1a1f;
+  --tc-surface: #26474f;
+  --tc-surface-lit: #3b626a;
+  --tc-surface-deep: #18323a;
+  --tc-ink: #e6dcc3;
+  --tc-ink-soft: #b9c6b0;
+  --tc-light: #e8a33d;
+  --tc-on-light: #0e1a1f;
+  --tc-warn: #b5472f;
+  --tc-warn-ink: #f2a592;
+  --tc-moss: #6d8a66;
+  --tc-moss-dark: #47654c;
+  --tc-shadow: rgb(6 13 16 / 0.55);
+  --tc-wet: rgb(0 0 0 / 0.17);
+  --tc-water: #2c5058;
+  --tc-water-front: rgb(35 72 82 / 0.82);
+  --tc-sky: #1d3a45;
+  --tc-wood: #6b5340;
+  --tc-wood-deep: #493a30;
+
+  --tc-font: "Alegreya Sans", "Segoe UI", system-ui, sans-serif;
+  --tc-font-num: "Piazzolla Variable", Georgia, serif;
+  --tc-size: 1.125rem;
+  --tc-size-small: 1rem;
+  --tc-size-num: 1.25rem;
+  --tc-size-big: 1.5rem;
+  --tc-weight-title: 500;
+
+  --tc-gap: 10px;
+  --tc-pad: 14px;
+  --tc-tap: 48px;
+  --tc-focus: 3px;
+}
+
+.tc-stage[data-theme="day"] {
+  --tc-bg: #efe7d3;
+  --tc-bg-deep: #dfd4b9;
+  --tc-surface: #ddd2b8;
+  --tc-surface-lit: #f3ecda;
+  --tc-surface-deep: #cbbf9f;
+  --tc-ink: #12272f;
+  --tc-ink-soft: #364a3f;
+  --tc-light: #8a4b12;
+  --tc-on-light: #fbf5e6;
+  --tc-warn: #9a3420;
+  --tc-warn-ink: #8a2c1a;
+  --tc-moss: #7f9668;
+  --tc-moss-dark: #566d49;
+  --tc-shadow: rgb(74 60 34 / 0.3);
+  --tc-wet: rgb(66 58 30 / 0.1);
+  --tc-water: #8fb0ae;
+  --tc-water-front: rgb(120 160 160 / 0.8);
+  --tc-sky: #e3dcc6;
+  --tc-wood: #9b7a58;
+  --tc-wood-deep: #6f5439;
+}

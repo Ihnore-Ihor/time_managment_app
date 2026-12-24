@@ -1,0 +1,49 @@
+/* Мальована шкіра: пласкі площини 3–5 тонів, зрізані нерівні кути, тінь окремою формою. */
+.tc-stage[data-skin="painted"] {
+  --cut-0: polygon(11px 0, calc(100% - 5px) 2px, 100% 13px, calc(100% - 3px) calc(100% - 6px), calc(100% - 17px) 100%, 6px calc(100% - 2px), 0 calc(100% - 13px), 2px 8px);
+  --cut-1: polygon(4px 3px, calc(100% - 18px) 0, 100% 9px, calc(100% - 2px) calc(100% - 15px), calc(100% - 8px) calc(100% - 1px), 15px 100%, 1px calc(100% - 7px), 0 14px);
+  --cut-2: polygon(7px 0, calc(100% - 12px) 3px, calc(100% - 1px) 6px, 100% calc(100% - 11px), calc(100% - 10px) 100%, 9px calc(100% - 3px), 0 calc(100% - 5px), 3px 16px);
+  --cut-3: polygon(15px 1px, calc(100% - 7px) 0, 100% 17px, calc(100% - 4px) calc(100% - 9px), calc(100% - 13px) calc(100% - 2px), 4px 100%, 2px calc(100% - 17px), 0 6px);
+  --cut-btn: polygon(6px 0, calc(100% - 3px) 2px, 100% 9px, calc(100% - 5px) 100%, 3px calc(100% - 1px), 0 7px);
+}
+[data-skin="painted"] .tc-card { --cut: var(--cut-0); }
+[data-skin="painted"] .tc-card[data-cut="1"] { --cut: var(--cut-1); }
+[data-skin="painted"] .tc-card[data-cut="2"] { --cut: var(--cut-2); }
+[data-skin="painted"] .tc-card[data-cut="3"] { --cut: var(--cut-3); }
+[data-skin="painted"] :is(.tc-body, .tc-shadow, .tc-well, .tc-under, .tc-light) { clip-path: var(--cut, var(--cut-0)); }
+[data-skin="painted"] :is(.tc-btn, .tc-size)::before, [data-skin="painted"] :is(.tc-tag-note, .tc-undo) { clip-path: var(--cut-btn); }
+
+[data-skin="painted"] .tc-shadow { background: var(--tc-shadow); transform: translate(3px, 4px); }
+/* Важка сидить у воді: темна мокра смуга з косим краєм. */
+[data-skin="painted"] :is(.tc-card, .tc-fly)[data-heavy] { --wet: var(--tc-wet); }
+[data-skin="painted"] .tc-paint {
+  background:
+    linear-gradient(177.6deg, transparent 0 57%, var(--wet, transparent) calc(57% + 0.6px)),
+    linear-gradient(178.6deg, var(--tc-surface-lit) 0 5px, transparent 5.6px),
+    linear-gradient(1deg, var(--tc-surface-deep) 0 5px, transparent 5.6px),
+    linear-gradient(109deg, transparent 0 61%, rgb(0 0 0 / 0.07) 61.2%),
+    linear-gradient(101deg, rgb(255 255 255 / 0.045) 0 27%, transparent 27.2%),
+    linear-gradient(97deg, transparent 0 44%, rgb(255 255 255 / 0.025) 44.2% 73%, transparent 73.2%);
+}
+[data-skin="painted"] .tc-card[data-cut="1"] .tc-paint, [data-skin="painted"] .tc-card[data-cut="3"] .tc-paint {
+  background:
+    linear-gradient(182.2deg, transparent 0 57%, var(--wet, transparent) calc(57% + 0.6px)),
+    linear-gradient(181.4deg, var(--tc-surface-lit) 0 5px, transparent 5.6px),
+    linear-gradient(-1.2deg, var(--tc-surface-deep) 0 5px, transparent 5.6px),
+    linear-gradient(71deg, rgb(0 0 0 / 0.06) 0 33%, transparent 33.2%),
+    linear-gradient(83deg, transparent 0 58%, rgb(255 255 255 / 0.04) 58.2%);
+}
+[data-skin="painted"] .tc-cord { background: repeating-linear-gradient(118deg, var(--tc-wood) 0 4px, var(--tc-wood-deep) 4px 6px); }
+[data-skin="painted"] .tc-chip { clip-path: polygon(8% 0, 96% 10%, 100% 70%, 88% 100%, 4% 92%, 0 30%); }
+[data-skin="painted"] .tc-pile i { clip-path: polygon(3% 0, 98% 14%, 100% 100%, 0 90%); }
+[data-skin="painted"] .tc-pile i:nth-child(2n) { background: var(--tc-ink-soft); }
+[data-skin="painted"] .tc-bubble { clip-path: polygon(30% 0, 75% 8%, 100% 45%, 80% 92%, 32% 100%, 0 58%); }
+[data-skin="painted"] .tc-wave { clip-path: polygon(0 60%, 12% 20%, 28% 55%, 47% 10%, 63% 50%, 82% 15%, 100% 55%, 100% 100%, 0 100%); }
+[data-skin="painted"] .tc-slot { background: var(--tc-bg-deep); clip-path: var(--cut-2); }
+
+[data-skin="painted"] .tc-sky { background: linear-gradient(174deg, var(--tc-bg-deep) 0 24%, transparent 24.3%), linear-gradient(183deg, transparent 0 63%, rgb(255 255 255 / 0.05) 63.3%), var(--tc-sky); }
+[data-skin="painted"] .tc-hull { clip-path: polygon(0 6%, 3% 0, 88% 4%, 100% 0, 90% 58%, 82% 100%, 7% 100%, 2% 62%); background: linear-gradient(180.6deg, var(--tc-wood) 0 34%, transparent 34.5%), linear-gradient(179deg, transparent 0 66%, rgb(0 0 0 / 0.24) 66.5%), linear-gradient(var(--tc-wood), var(--tc-wood-deep) 90%); }
+[data-skin="painted"] .tc-mark { clip-path: polygon(0 20%, 46% 0, 100% 30%, 99% 100%, 30% 80%, 1% 100%); }
+[data-skin="painted"] .tc-crate::before { clip-path: polygon(0 5%, 100% 0, 100% 100%, 0 100%); }
+[data-skin="painted"] .tc-tide { clip-path: polygon(0 9%, 14% 0, 31% 10%, 52% 2%, 71% 11%, 88% 3%, 100% 9%, 100% 100%, 0 100%); }
+[data-skin="painted"] .tc-pier { clip-path: polygon(6% 0, 100% 3%, 100% 100%, 82% 100%, 80% 26%, 34% 24%, 33% 100%, 16% 100%, 15% 22%, 0 20%); }
