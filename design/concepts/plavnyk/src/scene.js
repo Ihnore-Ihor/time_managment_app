@@ -2,6 +2,7 @@
 // Матеріал дошки показує, наскільки справа справжня: кубики (думка), папір (план), дерево (зроблено).
 import * as THREE from 'three'
 import { SIGN } from '../../../shared/sign.js'
+import { Geo } from '../../../shared/geo.js'
 import { clamp, lerp, rng, calm } from '../../../shared/ui.js'
 
 const L = 6.4, B = 1.32
@@ -27,22 +28,6 @@ function hull(u, k, side) {
   return V(side * (0.05 + (B * plan(u)) * k ** e), keel(u) + k * (sheer(u) - keel(u)), -(u - 0.5) * L)
 }
 const U0 = 0.03, U1 = 0.955
-
-class Geo { // накопичує трикутники з кольорами
-  constructor() { this.p = []; this.c = [] }
-  tri(a, b, c, col) { for (const v of [a, b, c]) { this.p.push(v.x, v.y, v.z); this.c.push(col.r, col.g, col.b) } }
-  quad(a, b, c, d, col) { this.tri(a, b, c, col); this.tri(a, c, d, col) }
-  box(c, s, col, m = null) {
-    const v = []; for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) { const q = V(x * s[0] / 2, y * s[1] / 2, z * s[2] / 2); if (m) q.applyEuler(m); v.push(q.add(c)) }
-    const f = [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]
-    f.forEach((q) => this.quad(v[q[0]], v[q[1]], v[q[2]], v[q[3]], col))
-  }
-  mesh(mat) {
-    const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.computeVertexNormals()
-    return new THREE.Mesh(g, mat)
-  }
-}
 
 // одна дошка: латка обшивки між шпангоутами, з товщиною
 function plank(geo, u0, u1, k0, k1, thick, lift, colors, r) {

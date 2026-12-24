@@ -73,20 +73,21 @@ export function draggable(el, { start, move, end, tap, axis = 'both' }) {
     if (e.button || p) return
     p = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false, touch: e.pointerType === 'touch', t: performance.now() }
     if (p.touch) p.timer = setTimeout(() => begin(e), 220)
+    addEventListener('pointermove', onMove); addEventListener('pointerup', up); addEventListener('pointercancel', up) // на вікні: швидка миша встигає вийти за край картки
   })
+  const off = () => { removeEventListener('pointermove', onMove); removeEventListener('pointerup', up); removeEventListener('pointercancel', up) }
   const begin = (e) => { if (!p || p.on) return; p.on = true; p.moved = true; el.setPointerCapture(p.id); start?.({ x: p.x, y: p.y, el, e }) }
-  el.addEventListener('pointermove', (e) => {
+  function onMove(e) {
     if (!p || e.pointerId !== p.id) return
     const d = Math.hypot(e.clientX - p.x, e.clientY - p.y)
-    if (!p.on) { if (d > 8) { if (p.touch) { clearTimeout(p.timer); p = null; return } begin(e) } else return }
+    if (!p.on) { if (d > 8) { if (p.touch) { clearTimeout(p.timer); p = null; off(); return } begin(e) } else return }
     move?.({ x: e.clientX, y: e.clientY, dx: e.clientX - p.x, dy: e.clientY - p.y, vx: e.movementX, el })
-  })
-  const up = (e) => {
+  }
+  function up(e) {
     if (!p || e.pointerId !== p.id) return
-    clearTimeout(p.timer); const was = p; p = null
+    clearTimeout(p.timer); const was = p; p = null; off()
     if (was.on) { end?.({ x: e.clientX, y: e.clientY, el, cancel: e.type === 'pointercancel' }); el.addEventListener('click', (c) => { c.stopPropagation(); c.preventDefault() }, { capture: true, once: true }); setTimeout(() => {}, 0) }
   }
-  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up)
   el.addEventListener('touchmove', (e) => { if (p?.on) e.preventDefault() }, { passive: false })
 }
 
