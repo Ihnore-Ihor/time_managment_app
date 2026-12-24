@@ -19,7 +19,7 @@
 :is([data-look="plan"], [data-look="done"]) .tc-body { display: grid; grid-template-columns: 46px minmax(0, 1fr); color: var(--ink); }
 :is([data-look="plan"], [data-look="done"]) .tc-quick { grid-area: 1 / 1; display: grid; place-items: center; width: 46px; height: 100%; max-height: 62px; }
 /* Що не вміщується (ціль під довгою назвою), переходить у сусідній стовпчик і ховається цілим. */
-:is([data-look="plan"], [data-look="done"]) .tc-face { grid-area: 1 / 2; display: flex; flex-flow: column wrap; align-content: flex-start; gap: 5px; height: 100%; padding: 11px 14px 6px 0; overflow: hidden; }
+:is([data-look="plan"], [data-look="done"]) .tc-face { grid-area: 1 / 2; display: flex; flex-flow: column wrap; align-content: flex-start; gap: 5px 24px; height: 100%; padding: 11px 14px 6px 0; overflow: hidden; }
 :is([data-look="plan"], [data-look="done"]) .tc-title { width: 100%; padding-inline-end: var(--t, 96px); font-weight: 600; font-size: 18px; line-height: 21px; }
 :is([data-look="plan"], [data-look="done"]) .tc-info { display: contents; }
 :is([data-look="plan"], [data-look="done"]) .tc-time { position: absolute; right: 14px; top: 11px; font-weight: 600; line-height: 21px; white-space: nowrap; }
