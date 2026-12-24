@@ -1,6 +1,6 @@
 import { roundMin } from './forecast.ts'
 import {
-  capacityOf, countedOn, dayState, kindOf, levelOf, loadOf, usualFree, type DayState, type Level,
+  capacityOf, countedOn, dayState, kindOf, levelOf, loadOf, usualFree, type Level,
 } from './capacity.ts'
 import { addDays, daysBetween, weekday, weekOf } from './time.ts'
 import { apply, dayRec, energyOf, goalOf, isHome, isLive, repeatRoot, weekRec } from './world.ts'

@@ -1,5 +1,5 @@
-import { capacityOf, countedOn, homeOn, loadOf } from './capacity.ts'
-import { borrowDays, canFire, laterDay, optionsFor, place, placementId, type Option } from './day.ts'
+import { capacityOf, countedOn, homeOn } from './capacity.ts'
+import { borrowDays, canFire, laterDay, place, placementId, type Option } from './day.ts'
 import { roundMin } from './forecast.ts'
 import { addDays, daysBetween } from './time.ts'
 import { dayRec, goalOf, isHome, isLive, newCard, repeatRoot } from './world.ts'

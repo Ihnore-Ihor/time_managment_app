@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  accept, addDays, another, apply, borrow, borrowDays, capacityOf, cleanStart, closeDay, cut, dayBroke, dayState, deadlines, emptyWorld, finish, fixSession,
+  accept, addDays, another, apply, borrow, borrowDays, cleanStart, closeDay, cut, dayBroke, dayState, deadlines, emptyWorld, finish, fixSession,
   forgotten, goalDates, instantOf, joinBack, keep, letGo, look, lowPower, newCard, newDirection, newGoal, noteDone, openDay, opponent, pickOne, place, placeMany,
   powerBack, proposeDay, reopen, restore, reviewList, running, said, setFree, setStrict, setToday, sleep, smaller, start, stop, stuckBecause, stuckMap, stuckToAsk,
   suggestTune, swap, takeOffDays, timer, undo, waitFor, weekHours, weekState, welcome,

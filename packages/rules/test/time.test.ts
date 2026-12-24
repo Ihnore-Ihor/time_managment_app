@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  addDays, dayAt, dayState, daysBetween, finish, forgotten, instantOf, look, running, start, stop, timer, today, weekday, weekOf, workedOn,
+  addDays, dayAt, dayState, daysBetween, finish, forgotten, instantOf, running, stop, timer, today, weekday, weekOf, workedOn,
 } from '../src/index.ts'
 import { Kit } from './kit.ts'
 
