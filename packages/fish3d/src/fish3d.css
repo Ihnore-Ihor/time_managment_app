@@ -5,6 +5,11 @@
 .sea-lines { position: absolute; inset: 0; pointer-events: none; }
 .sea-lines polyline { fill: none; stroke: var(--on-sheet-2, #a9bdb4); stroke-width: 1.2; opacity: .75; }
 .sea-lines rect { fill: var(--on-sheet, #e4dcc6); }
+/* Удень виноска темна, а борт під нею теж темний: світла облямівка тримає її видною. */
+[data-theme="day"] .sea:not([data-station="bone"]) .sea-lines { filter: drop-shadow(0 0 .8px #f3ecd8) drop-shadow(0 0 .8px #f3ecd8); }
+/* Під водою темно і вдень, тому виноски кістки завжди світлі. */
+.sea[data-station="bone"] .sea-lines polyline { stroke: #a9bdb4; }
+.sea[data-station="bone"] .sea-lines rect { fill: #e4dcc6; }
 .sea-lines [data-on] polyline, .sea-lines polyline[data-on] { stroke: var(--lamp, #f0b45c); stroke-width: 2; opacity: 1; }
 .sea-lines [data-on] rect { fill: var(--lamp, #f0b45c); }
 .sea-labels { list-style: none; margin: 0; padding: 0; position: absolute; inset: 0; pointer-events: none; }

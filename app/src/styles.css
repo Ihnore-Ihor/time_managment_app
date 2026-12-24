@@ -222,7 +222,9 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 .ended span { font-size: 15px; color: #b9cfc4; }
 
 /* ---- накладки ---- */
-.focus, .low-box { position: absolute; inset: 0; z-index: 30; overflow: auto; background: rgb(8 18 23 / .96); color: #f3ecd8; display: flex; flex-direction: column; justify-content: center; gap: 16px; padding: 20px 16px max(26px, var(--sab)); }
+.focus, .low-box { position: absolute; inset: 0; z-index: 30; overflow: auto; background: rgb(8 18 23 / .96); color: #f3ecd8; display: flex; flex-direction: column; gap: 16px; padding: 20px 16px max(26px, var(--sab)); }
+/* Посередині, поки влазить; коли ні, верх лишається досяжним (center його зрізав би). */
+:is(.focus, .low-box) > :first-child { margin-top: auto; } :is(.focus, .low-box) > :last-child { margin-bottom: auto; }
 .signal { max-width: 640px; width: 100%; margin: 0 auto; font-size: 18px; border-left: 4px solid #f0b45c; padding: 4px 0 4px 12px; }
 .big { position: relative; background: #ddd6c1 var(--fibre); color: #17272d; min-height: 52%; max-width: 640px; width: 100%; margin: 0 auto; clip-path: polygon(0 5px, 45% 0, 100% 6px, calc(100% - 5px) 60%, 100% 100%, 40% calc(100% - 5px), 0 100%, 5px 40%); display: grid; }
 .grow { position: absolute; inset: 0; background: var(--wood-tex); box-shadow: inset 0 5px 0 var(--wood-hi), inset 0 -14px 0 var(--wood-lo); }
@@ -411,7 +413,6 @@ input[type=checkbox]:checked { background: linear-gradient(currentColor, current
 /* ---- низький екран: телефон боком або велике збільшення ---- */
 @media (max-height: 520px) {
   .head { height: 58px; } .eve h2, .launch h2 { font-size: 26px !important; } .big { min-height: 0; } .big h2 { font-size: 26px; }
-  .focus, .low-box { justify-content: flex-start; }
   .eve, .launch, .start { padding-top: 44px; background: linear-gradient(transparent, rgb(6 14 18 / .9) 44px); align-content: safe end; }
   .two { grid-template-columns: 1fr 1fr; } .two button, [data-mode=desk] .two button { min-height: 96px; }
 }

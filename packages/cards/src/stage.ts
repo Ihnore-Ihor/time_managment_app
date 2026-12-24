@@ -870,6 +870,12 @@ export class Stage {
       if (!isPage(m.scroller) && !inside(boxOf(m.scroller.getBoundingClientRect()), x, y, 6)) continue;
       if (!best || best.z.around || m.z.endOnly) best = m;
     }
+    // Щоб стати першою, картку тягнуть вище за першу, а там уже шапка аркуша. Це теж «перша», а не «передумав».
+    if (!best || best.z.around) for (const m of g.map) {
+      if (this.whole(m.z) || (best && best.z.id !== m.z.id)) continue;
+      const top = Math.max(m.r.y - this.scrolled(m), isPage(m.scroller) ? 0 : m.scroller.getBoundingClientRect().top);
+      if (x > m.r.x && x < m.r.x + m.r.w && y < top && y > top - 96) return m;
+    }
     return best;
   }
 

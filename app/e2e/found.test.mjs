@@ -189,6 +189,10 @@ const spilled = p => p.evaluate(() => {
     if (!cut && !away && (q.right > clip[1] + 1.5 || q.left < clip[0] - 1.5)) out.push(`${el.className || el.tagName}: ${n.data.trim().slice(0, 24)} [${Math.round(q.left)}…${Math.round(q.right)}] у [${Math.round(clip[0])}…${Math.round(clip[1])}]`)
   }
   if (document.scrollingElement.scrollWidth > innerWidth + 1) out.push('сторінка ширша за екран')
+  for (const box of document.querySelectorAll('.focus, .low-box, .eve, .launch, .start')) { // Верх, що виліз угору понад нульову прокрутку, вже не дістати.
+    const top = box.firstElementChild?.getBoundingClientRect().top + box.scrollTop - box.getBoundingClientRect().top
+    if (top < 0) out.push(`${box.className}: верх зрізано на ${Math.round(-top)}`)
+  }
   return [...new Set(out)]
 })
 for (const mode of ['phone', 'small', 'desk']) test(`довгі назви не вилазять: ${mode}`, async () => {

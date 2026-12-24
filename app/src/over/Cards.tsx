@@ -12,7 +12,8 @@ const TYPES: [WorkType, string][] = [['routine', 'Рутина'], ['assembly', '
 /** Куди належить справа: спершу ціль, потім відсік. */
 export function WherePicker({ value, onPick }: { value: Id | null; onPick: (id: Id | null) => void }) {
   const { world } = useApp(), dir = value ? world.directions[value] : undefined, [goal, setGoal] = useState<Id | null>(dir?.goalId ?? null)
-  const goals = goalsOf(world), dirs = goal ? dirsOf(world, goal) : []
+  const own = goal ? world.goals[goal] : undefined, live = goalsOf(world), dirs = goal ? dirsOf(world, goal) : []
+  const goals = own && !live.includes(own) ? [own, ...live] : live // Ціль уже на воді чи спить: справа все одно показує, чия вона.
   useEffect(() => { setGoal(value ? world.directions[value]?.goalId ?? null : null) }, [value]) // eslint-disable-line
   return (
     <fieldset className="choice where"><legend>Куди належить</legend>

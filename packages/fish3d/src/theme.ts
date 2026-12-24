@@ -26,7 +26,7 @@ export const DAY: Palette = {
   ...NIGHT,
   skyTop: '#8fb0ac', skyLow: '#d9d5b9', fog: '#cfd2bb', shallow: '#4d8480', deep: '#16343c',
   lamp: '#ffc070', moon: '#ffedc4', moonPower: 1.35, ambientUp: '#b9cbc2', ambientDown: '#6d7a6c', ambient: 1.05,
-  fogDensity: 0.034, night: 0,
+  fogDensity: 0.022, night: 0,
   pixels: [...NIGHT.pixels.slice(3), '#b9cbb8', '#e6dfc0', '#7fa8a0'],
 }
 
