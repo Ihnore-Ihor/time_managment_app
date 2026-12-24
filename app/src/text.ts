@@ -93,7 +93,6 @@ export function master(move: Move, now: Day): string {
     case 'full': return f.freeMin! < 5 ? 'Аркуш повний. Далі лише вечір.' : `Лишилось ${about(f.freeMin!)}. Сім раз відміряй.`
     case 'again': return `${t} повертається втретє. Щось її тримає.`
     case 'bare': return `Відсік ${t} стоїть голий ${count(f.n!, 'день', 'дні', 'днів')}. Одну дошку на завтра чи хай чекає?`
-    case 'fog': return `${t}: з чого це почнеться?`
     case 'low': return `Схожа «${f.pastTitle}» забрала ${about(f.pastMin!)}. Відмірюю ${about(f.min!)}.`
     case 'admit': return `Вийшло ${about(f.actualMin!)}. Твоя міра була точніша за мою.`
     case 'enough': return 'На сьогодні все.'

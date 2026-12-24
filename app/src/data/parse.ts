@@ -57,9 +57,9 @@ export function parseThought(line: string, today: Day): Thought | null {
   let estimateMin: Min | null = null
   let due: Day | null = null
   for (let i = 0; i < 2; i++) {
-    const t = estimateMin === null && words.length > 1 ? timeWord(words) : null
+    const t: ReturnType<typeof timeWord> = estimateMin === null && words.length > 1 ? timeWord(words) : null
     if (t && t.used < words.length) { estimateMin = t.min; words = words.slice(0, -t.used); continue }
-    const d = due === null && words.length > 1 ? dayWord(words, today) : null
+    const d: ReturnType<typeof dayWord> = due === null && words.length > 1 ? dayWord(words, today) : null
     if (d && d.used < words.length) { due = d.due; words = words.slice(0, -d.used); continue }
     break
   }

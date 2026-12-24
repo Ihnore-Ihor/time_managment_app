@@ -1,0 +1,621 @@
+/** Стан програми й усі дії людини. Екрани лише показують знімок і кличуть методи звідси. */
+import {
+  accept, another, apply, borrow, capacityOf, closeDay, dayBroke, dayRec, dayState, endOf, finish, fixSession, forecastOf, forgotten, goalOf, laterDay, leftOf, letGo,
+  look, lowPower, newCard, newDirection, newGoal, openDay, opponent, place, placementId, powerBack, reopen, restore, running, said, sleep, start, stop, stuckBecause,
+  swap, timer, undo, waitFor, weekOf, weekState, welcome, cut, addDays, placeMany, noteDone, deadlines, liveCards, scoreOf, setToday,
+  type Card, type Change, type Day, type Direction, type Finished, type Goal, type Id, type Min, type Move, type Now, type Option, type Outcome, type Pick, type Said, type StuckWhy, type View, type World,
+} from '@app/rules'
+import { newId } from '@app/sync'
+import { useSyncExternalStore } from 'react'
+import { memoryDb, openDb, type Db } from './db.ts'
+import { demoWorld } from './demo.ts'
+import { parseThoughts } from './parse.ts'
+import { atFor, rowsOf } from './sheet.ts'
+import { sound } from '../ui/sound.ts'
+import { about, count, dur, toDay } from '../text.ts'
+
+export type Place = 'day' | 'sea' | 'yard'
+export type Mode = 'phone' | 'tablet' | 'desk'
+
+export type Bar =
+  | { k: 'card'; id: Id }
+  | { k: 'size'; id: Id; then: 'place' | 'stay'; at: number | null; day: Day }
+  | { k: 'over'; id: Id; at: number | null; day: Day; why: Extract<Outcome, { ok: false }>['why']; options: Option[]; more: boolean }
+  | { k: 'shut'; id: Id; options: Option[] }
+  | { k: 'borrow'; id: Id; day: Day; at: number | null; payDays: Day[]; start: boolean }
+  | { k: 'cut'; id: Id; place: boolean }
+  | { k: 'first'; id: Id; place: boolean }
+  | { k: 'when'; id: Id; ask: 'day' | 'wait' }
+  | { k: 'measure'; id: Id; move: Move | null }
+  | { k: 'done'; id: Id; result: Finished; before: World; at: number; asked: boolean }
+  | { k: 'suggest' }
+  | { k: 'why' }
+  | { k: 'days' }
+  | { k: 'say'; move: Move }
+  | { k: 'risk'; cardIds: Id[] }
+  | { k: 'ask'; id: Id }
+  | { k: 'note'; title: string; text?: string }
+
+export type Over =
+  | { k: 'start'; step?: number }
+  | { k: 'low'; pick: Pick | null }
+  | { k: 'stuck'; id: Id }
+  | { k: 'evening' }
+  | { k: 'launch'; id: Id }
+  | { k: 'welcome' }
+  | { k: 'review' }
+  | { k: 'sort' }
+  | { k: 'settings' }
+  | { k: 'card'; id: Id }
+  | { k: 'goal'; id: Id | null }
+  | { k: 'forgot'; id: Id }
+  | { k: 'help' }
+
+export interface Slip { n: number; text: string; undo: boolean; act?: { label: string; run: () => void } }
+
+export interface Ui {
+  place: Place
+  /** Який день видно. null: сьогодні. */
+  day: Day | null
+  sel: Id | null
+  bar: Bar | null
+  over: Over | null
+  slip: Slip | null
+  /** Ціль на верфі: id, 'harbour' або null (перша). */
+  boat: Id | null
+  sec: Id | null
+  /** Таймер іде, але людина повернулась до аркуша. */
+  small: boolean
+  /** Розпочато багато: одна м'яка підказка за день. */
+  wip: Id | null
+  drag: Id | null
+  mode: Mode
+  w: number
+  h: number
+}
+
+export interface Snap { world: World; view: View; ui: Ui; demo: boolean; ready: boolean; trouble: Error | null; volatile: boolean; canUndo: boolean }
+interface Undo { before: World; changes: Change[]; label: string; ui?: Partial<Ui> }
+type Event = { t: 'splash'; n?: number } | { t: 'landed'; id: Id } | { t: 'nailed'; id: Id } | { t: 'focus-input' } | { t: 'say'; text: string }
+
+const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+const KEEP_MS = 10_000
+
+export class App {
+  db!: Db
+  private real: Db | null = null
+  private off: (() => void) | null = null
+  private subs = new Set<() => void>()
+  private ears = new Set<(e: Event) => void>()
+  private snap!: Snap
+  private seen: { world: World; at: number; view: View } | null = null
+  private undos: Undo[] = []
+  private asked = new Set<Id>()
+  private clock: ReturnType<typeof setTimeout> | null = null
+  private slipTimer: ReturnType<typeof setTimeout> | null = null
+  private slips = 0
+  private day: Day = ''
+  ui: Ui = { place: 'day', day: null, sel: null, bar: null, over: null, slip: null, boat: null, sec: null, small: false, wip: null, drag: null, mode: 'phone', w: 390, h: 844 }
+
+  /* ---------- життя програми ---------- */
+
+  async open(): Promise<void> {
+    this.real = await openDb()
+    this.use(this.real)
+    if (location.hash === '#demo' || location.hash === '#приклад' || decodeURIComponent(location.hash) === '#приклад') this.demo(true)
+    else this.arrive()
+    this.real.live?.sync?.engine.start()
+    void navigator.storage?.persist?.().catch(() => {})
+    addEventListener('resize', this.measure)
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.tick() })
+    addEventListener('focus', () => this.tick())
+    addEventListener('pageshow', () => this.tick())
+    this.tick()
+  }
+
+  private use(db: Db): void {
+    this.off?.()
+    this.db = db
+    this.seen = null
+    this.undos = []
+    this.off = db.subscribe(() => { this.seen = null; this.emit() })
+    this.measure()
+  }
+
+  get isDemo(): boolean { return this.db !== this.real }
+
+  /** Показ на прикладі поверх справжніх даних, які лежать недоторкані. */
+  demo(on: boolean): void {
+    if (on === this.isDemo) return
+    Object.assign(this.ui, { place: 'day', day: null, sel: null, bar: null, over: null, slip: null, boat: null, sec: null, small: false, wip: null })
+    if (on) this.use(memoryDb(demoWorld({ at: Date.now(), zone: zone() })))
+    else { this.use(this.real!); if (location.hash) history.replaceState(null, '', location.pathname + location.search) }
+    this.day = this.view.day
+    if (!on) this.arrive()
+    this.emit()
+  }
+
+  measure = (): void => {
+    const w = innerWidth, h = innerHeight
+    this.set({ w, h, mode: w >= 1060 ? 'desk' : w >= 700 ? 'tablet' : 'phone' })
+  }
+
+  now(): Now { return { at: this.db.now(), zone: zone() } }
+
+  /** Світ у цю мить. Рахується заново після зміни або коли минуло кілька секунд. */
+  get view(): View {
+    const world = this.db.world(), now = this.now()
+    if (!this.seen || this.seen.world !== world || Math.abs(now.at - this.seen.at) > 5000) this.seen = { world, at: now.at, view: look(world, now) }
+    return this.seen.view
+  }
+
+  private tick = (): void => {
+    if (this.clock) clearTimeout(this.clock)
+    const view = this.view
+    if (this.day && view.day !== this.day) this.arrive()
+    else this.emit()
+    if (!document.hidden) this.clock = setTimeout(this.tick, running(view.world) ? 20_000 : 60_000)
+  }
+
+  /** Людина відкрила програму або настав новий день: один екран, не більше. */
+  private arrive(): void {
+    this.day = this.view.day
+    Object.assign(this.ui, { day: null, sel: null, bar: null, over: null, place: 'day', slip: null, wip: null })
+    const w = this.view.world
+    if (!Object.keys(w.cards).length && !Object.keys(w.goals).length && w.me.free === null) { this.set({ over: { k: 'start' } }); return }
+    const back = welcome(this.view)
+    this.db.apply(openDay(this.view))
+    this.seen = null
+    const view = this.view
+    const lost = forgotten(view)[0]
+    const rec = dayRec(view.world, view.day)
+    if (lost) this.set({ over: { k: 'forgot', id: lost.id } })
+    else if (running(view.world)) this.set({ small: false })
+    else if (rec.closedAt !== null) this.set({ over: { k: 'evening' } })
+    else if (back && !local.get(`welcome:${view.day}`)) this.set({ over: { k: 'welcome' } })
+    else this.speak(opponent(view, { at: 'open' }))
+    this.emit()
+  }
+
+  /* ---------- підписка ---------- */
+
+  subscribe = (fn: () => void) => { this.subs.add(fn); return () => void this.subs.delete(fn) }
+  snapshot = (): Snap => this.snap
+  on(fn: (e: Event) => void): () => void { this.ears.add(fn); return () => void this.ears.delete(fn) }
+  ring(e: Event): void { this.ears.forEach(f => f(e)) }
+  say(text: string): void { this.ring({ t: 'say', text }) }
+
+  private emit(): void {
+    const view = this.view
+    this.snap = {
+      world: view.world, view, ui: { ...this.ui }, demo: this.isDemo, ready: true, trouble: this.db.problem(), volatile: !!this.db.live?.volatile, canUndo: this.undos.length > 0,
+    }
+    this.subs.forEach(f => f())
+  }
+  set(patch: Partial<Ui>): void { Object.assign(this.ui, patch); this.emit() }
+
+  /* ---------- зміни й повернення ---------- */
+
+  /** Записати зміни правил. label: як назвати дію у «Повернути». */
+  act(changes: readonly Change[], label?: string, ui?: Partial<Ui>): void {
+    if (!changes.length) return
+    const before = this.db.world()
+    this.db.apply(changes)
+    this.seen = null
+    if (label !== undefined) {
+      this.undos.push({ before, changes: [...changes], label, ui })
+      if (this.undos.length > 40) this.undos.shift()
+      this.slip(label, true)
+    }
+  }
+
+  slip(text: string, withUndo = false, act?: Slip['act']): void {
+    if (this.slipTimer) clearTimeout(this.slipTimer)
+    const n = ++this.slips
+    this.set({ slip: { n, text, undo: withUndo, act } })
+    this.slipTimer = setTimeout(() => { if (this.ui.slip?.n === n) this.set({ slip: null }) }, KEEP_MS)
+  }
+  dropSlip(): void { this.set({ slip: null }) }
+
+  undoLast(): void {
+    const u = this.undos.pop()
+    if (!u) return
+    this.db.apply(undo(u.before, u.changes))
+    this.seen = null
+    this.set({ slip: null, bar: null, sel: null, ...u.ui })
+    this.slip('Повернуто', false)
+    sound.paper()
+  }
+
+  /* ---------- місця, вибір ---------- */
+
+  go(place: Place): void {
+    if (this.ui.mode === 'desk' && place === 'sea') { this.ring({ t: 'focus-input' }); place = 'day' }
+    this.set({ place, sel: null, bar: null, sec: null })
+  }
+  bar(bar: Bar | null): void { this.set({ bar, sel: bar && 'id' in bar ? bar.id : null }) }
+  over(over: Over | null): void { this.set({ over, bar: null, sel: null }) }
+  select(id: Id): void { this.bar(this.ui.sel === id && this.ui.bar?.k === 'card' ? null : { k: 'card', id }) }
+  /** Крок назад для Esc. true, якщо було що закрити. */
+  back(): boolean {
+    const u = this.ui
+    if (u.over) return false // діалоги закривають себе самі
+    if (u.bar) { this.bar(null); return true }
+    if (u.sec) { this.set({ sec: null }); return true }
+    if (u.day) { this.set({ day: null }); return true }
+    if (u.place !== 'day') { this.go('day'); return true }
+    return false
+  }
+
+  card(id: Id): Card | undefined { return this.db.world().cards[id] }
+  /** День, з яким зараз працюють. */
+  get target(): Day { return this.ui.day ?? this.view.day }
+
+  /* ---------- думки ---------- */
+
+  capture(text: string, set: Partial<Card> = {}): Id[] {
+    const list = parseThoughts(text, this.view.day).slice(0, 60)
+    if (!list.length) return []
+    const now = this.now(), world = this.db.world(), ids: Id[] = []
+    const changes = list.map((t, i) => {
+      const id = newId()
+      ids.push(id)
+      return newCard(world, { ...now, at: now.at - i }, id, t.title, { estimateMin: t.estimateMin, due: t.due, ...set })
+    })
+    this.act(changes, list.length === 1 ? 'Думка у воді' : `${count(list.length, 'думка', 'думки', 'думок')} у воді`)
+    sound.drop()
+    this.ring({ t: 'splash', n: 16 })
+    return ids
+  }
+
+  edit(id: Id, set: Partial<Card>, label?: string): void {
+    this.act([{ table: 'cards', id, set: { ...set, touchedAt: this.now().at, touchedDay: this.view.day } }], label)
+    this.emit()
+  }
+
+  /** Записати вже зроблене: «зробив щойно». */
+  noteDone(title: string, min: Min | null, directionId: Id | null = null): void {
+    this.act(noteDone(this.view, title, min, newId, { directionId }), 'Записано на верф')
+    sound.nail(1)
+  }
+
+  /* ---------- на аркуш ---------- */
+
+  putOn(id: Id, o: { at?: number | null; day?: Day; portionMin?: Min | null; push?: boolean; sure?: boolean } = {}): void {
+    const day = o.day ?? this.target, at = o.at ?? null
+    const card = this.card(id)
+    if (!card) return
+    if (card.estimateMin === null && !o.sure && !o.portionMin && !this.asked.has(id)) { this.toDay(); this.bar({ k: 'size', id, then: 'place', at, day }); return }
+    const view = this.view
+    const was = view.world.placements[placementId(id, day)]
+    const r = place(view, id, { day, portionMin: o.portionMin ?? null, push: o.push })
+    if (!r.ok) {
+      this.toDay()
+      if (r.why === 'gone') { this.bar(null); return }
+      sound.low()
+      this.bar({ k: 'over', id, at, day, why: r.why, options: r.options, more: false })
+      this.say('Не влазить. Вибери, що зробити.')
+      return
+    }
+    const rows = rowsOf(view, dayState(view, day))
+    const changes = r.changes.map(c => (c.table === 'placements' && c.id === placementId(id, day)
+      ? { ...c, set: { ...c.set, at: at !== null ? atFor(rows, id, at, view.now.at) : was && was.offAt === null ? was.at : view.now.at } } as Change : c))
+    this.toDay()
+    const lessTomorrow = o.push ? Math.max(5, r.loadMin - r.capMin) : 0
+    this.act(changes, `Покладено ${toDay(day, view.day)}`)
+    this.landed(id)
+    if (lessTomorrow) { this.bar({ k: 'note', title: `Завтрашній метр коротший на ${dur(lessTomorrow)}`, text: 'Аркуш узяв більше, ніж відміряно. Завтра він це поверне.' }); return }
+    this.bar(null)
+    if (day === view.day) this.speak(opponent(this.view, { at: 'placed', cardId: id }))
+  }
+
+  private toDay(): void { if (this.ui.place !== 'day') Object.assign(this.ui, { place: 'day', sec: null }) }
+  private landed(id: Id): void { sound.paper(); this.ring({ t: 'landed', id }) }
+
+  /** Відповідь на «скільки забере?». null: не знаю. */
+  measureCard(id: Id, min: Min | null): void {
+    const bar = this.ui.bar
+    if (bar?.k !== 'size') return
+    this.asked.add(id)
+    if (min !== null) this.act([{ table: 'cards', id, set: { estimateMin: min, estimateGuessed: false, touchedAt: this.now().at, touchedDay: this.view.day } }])
+    if (bar.then === 'stay') { this.bar({ k: 'card', id }); return }
+    this.putOn(id, { at: bar.at, day: bar.day, sure: true })
+    const card = this.card(id)!
+    if (min === null || this.ui.bar?.k === 'over' || this.ui.bar?.k === 'say') return
+    if (forecastOf(this.view, card).min > min) this.bar({ k: 'measure', id, move: opponent(this.view, { at: 'estimated', cardId: id }) })
+  }
+
+  /** «Рівно стільки й стоп»: число стає межею часу, а не оцінкою. */
+  box(id: Id): void {
+    this.act([{ table: 'cards', id, set: { timebox: true } }])
+    const bar = this.ui.bar
+    if (bar?.k === 'over') { this.putOn(id, { at: bar.at, day: bar.day, sure: true }); return }
+    this.bar(null)
+  }
+
+  choose(o: Option): void {
+    const bar = this.ui.bar
+    if (!bar || (bar.k !== 'over' && bar.k !== 'shut')) return
+    const { id } = bar, day = bar.k === 'over' ? bar.day : this.view.day, at = bar.k === 'over' ? bar.at : null
+    const view = this.view
+    switch (o.kind) {
+      case 'swap': {
+        const off = o.cardIds.map(i => `«${this.card(i)?.title ?? ''}»`).join(' і ')
+        this.act(swap(view, id, o.cardIds, day), `${off} знов у воді`)
+        this.bar(null); this.landed(id)
+        return
+      }
+      case 'bite': this.putOn(id, { portionMin: o.portionMin, day, at }); return
+      case 'cut': this.bar({ k: 'cut', id, place: true }); return
+      case 'push': this.putOn(id, { push: true, day, at, sure: true }); return
+      case 'later': this.putOn(id, { day: o.day, sure: true }); return
+      case 'borrow': this.bar({ k: 'borrow', id, day, at, payDays: o.payDays, start: bar.k === 'shut' }); return
+      case 'fire': this.startCard(id, true)
+    }
+  }
+
+  borrowDay(pay: Day): void {
+    const bar = this.ui.bar
+    if (bar?.k !== 'borrow') return
+    this.act(borrow(this.view, null, pay, bar.day), 'День позичено у відпочинку')
+    if (bar.start) this.startCard(bar.id)
+    else this.putOn(bar.id, { day: bar.day, at: bar.at, sure: true })
+  }
+
+  /** Зняти з дня. Інша справа на її місце лише пропонується. */
+  toWater(id: Id): void {
+    const day = this.target, view = this.view
+    if (day !== view.day) { this.act([{ table: 'placements', id: placementId(id, day), set: { offAt: view.now.at, offWhy: 'back' } }], 'Справа знов у воді'); this.bar(null); return }
+    const r = another(view, id)
+    this.act(r.changes, 'Справа знов у воді')
+    this.ring({ t: 'splash', n: 10 })
+    if (r.ask) { this.bar({ k: 'ask', id }); return }
+    this.bar(null)
+    if (r.next && !dayRec(view.world, view.day).closedAt) {
+      const next = r.next, c = this.card(next.cardId)!
+      this.slip(`У воді. Замість неї ляже «${c.title}»`, true, { label: 'Покласти', run: () => { this.act(accept(this.view, [next]), `Покладено «${c.title}»`); this.landed(next.cardId) } })
+    }
+  }
+
+  acceptPicks(picks: Pick[]): void {
+    this.act(accept(this.view, picks), picks.length > 1 ? 'Аркуш складено' : 'Покладено')
+    this.bar(null)
+    picks.forEach((p, i) => setTimeout(() => this.landed(p.cardId), i * 70))
+  }
+
+  putMany(ids: Id[]): void {
+    const r = placeMany(this.view, ids, this.target)
+    this.act(r.changes, r.rest.length ? `Лягло ${r.placed.length} з ${ids.length}, решта у воді` : 'Покладено')
+    r.placed.forEach((id, i) => setTimeout(() => this.landed(id), i * 70))
+  }
+
+  reorder(id: Id, index: number): void {
+    const view = this.view, day = this.target, p = view.world.placements[placementId(id, day)]
+    if (!p) return
+    const at = atFor(rowsOf(view, dayState(view, day)), id, index, view.now.at)
+    if (at !== p.at) this.act([{ table: 'placements', id: p.id, set: { at } }])
+    this.landed(id)
+    this.emit()
+  }
+  nudge(id: Id, by: -1 | 1): void {
+    const rows = rowsOf(this.view, dayState(this.view, this.target)), i = rows.findIndex(r => r.cardId === id)
+    if (i >= 0 && rows[i + by]) this.reorder(id, i + by)
+  }
+
+  /* ---------- робота ---------- */
+
+  startCard(id: Id, fire = false): void {
+    const r = start(this.view, id, newId, { fire })
+    if (!r.ok) { this.toDay(); sound.low(); this.bar(r.why === 'gone' ? null : { k: 'shut', id, options: r.options }); return }
+    this.act(r.changes)
+    const key = `wip:${this.view.day}`
+    const wip = r.wip && !local.get(key) ? r.wip : null
+    if (wip) local.set(key, '1')
+    this.set({ over: null, bar: null, sel: null, small: false, place: 'day', day: null, wip })
+    sound.paper()
+    this.tick()
+  }
+  stopTimer(): void { this.act(stop(this.view)); this.set({ small: false }) }
+
+  finishCard(id: Id, how: { said?: Said; min?: Min } = {}): void {
+    const view = this.view, r = finish(view, id, how)
+    if (!r) return
+    const before = view.world, title = view.world.cards[id]!.title
+    this.ring({ t: 'nailed', id })
+    this.act(r.changes, 'Зроблено')
+    this.set({ over: null, small: false })
+    this.bar({ k: 'done', id, result: r, before, at: view.now.at, asked: r.actualMin !== null })
+    this.set({ sel: null })
+    this.say(`Зроблено: ${title}`)
+  }
+
+  /** Скільки вийшло насправді, відносно міри, яку видно. */
+  sayActual(how: { said?: Said; min?: Min }): void {
+    const bar = this.ui.bar
+    if (bar?.k !== 'done') return
+    const view = look(bar.before, { at: bar.at, zone: zone() })
+    const r = finish(view, bar.id, how)
+    if (!r) return
+    this.act(r.changes)
+    const last = this.undos[this.undos.length - 1]
+    if (last && last.before === bar.before) last.changes = r.changes
+    this.bar({ ...bar, result: r, asked: true })
+    this.set({ sel: null })
+  }
+
+  fixTime(sessionId: Id, min: Min, done: boolean): void {
+    const s = this.view.world.sessions[sessionId]
+    this.act(fixSession(this.view, sessionId, min))
+    this.set({ over: null })
+    if (done && s) this.finishCard(s.cardId)
+    const next = forgotten(this.view)[0]
+    if (next) this.set({ over: { k: 'forgot', id: next.id } })
+  }
+
+  openAgain(id: Id): void { this.act(reopen(this.view, id), 'Справа знов відкрита'); this.bar(null) }
+
+  /* ---------- розпиляти, відпустити, чекати ---------- */
+
+  cutCard(id: Id, parts: { title: string; min?: Min | null }[], put: boolean): void {
+    const view = this.view, day = this.target
+    const old = view.world.placements[placementId(id, day)], had = old?.offAt === null
+    const r = cut(view, id, parts, newId)
+    if (!r) return
+    const changes = r.changes.map(c => (c.table === 'placements' && c.id !== old?.id && had && old ? { ...c, set: { ...c.set, at: old.at } } as Change : c))
+    this.act(changes, r.as === 'checks' ? 'Кроки записано в картку' : r.as === 'direction' ? 'Справа стала новим відсіком' : 'Розпиляно')
+    sound.saw()
+    this.bar(null)
+    const first = r.partIds[0] ?? (r.as === 'checks' ? id : null)
+    if (put && !had && first) this.putOn(first, { sure: true })
+  }
+
+  letGo(id: Id): void { this.act(letGo(this.view, id), 'Відпущено'); this.bar(null); this.ring({ t: 'splash', n: 22 }) }
+  restore(id: Id): void { this.act(restore(this.view, id), 'Справа знов у воді'); this.bar(null) }
+  wait(id: Id, until: Day): void { this.act(waitFor(this.view, id, until), `Чекає ${toDay(until, this.view.day)}`); this.bar(null) }
+  rest(id: Id, until: Day | null): void { this.act(sleep(this.view, id, until), 'Справа спить'); this.bar(null) }
+
+  stuck(id: Id, why: StuckWhy): void {
+    const r = stuckBecause(this.view, id, why)
+    this.act(r.changes, r.next === 'release' ? 'Відпущено' : undefined)
+    this.set({ over: null })
+    if (r.next === 'cut') this.bar({ k: 'cut', id, place: true })
+    else if (r.next === 'firstStep') this.bar({ k: 'first', id, place: true })
+    else if (r.next === 'wait') this.bar({ k: 'when', id, ask: 'wait' })
+    else if (r.next === 'bite') this.putOn(id, { portionMin: 10, sure: true })
+  }
+  /** «Не зараз» у розборі: сьогодні більше не питати. */
+  notStuck(id: Id): void { this.act([{ table: 'cards', id, set: { stuckDay: this.view.day } }]); this.over(null) }
+
+  /* ---------- день ---------- */
+
+  tired(): void {
+    const r = lowPower(this.view)
+    this.act(r.changes, 'Решта повернулась у воду')
+    this.over({ k: 'low', pick: r.picks[0] ?? r.bite })
+  }
+  strong(): void { this.act(powerBack(this.view)); this.over(null) }
+
+  broke(): void {
+    const r = dayBroke(this.view)
+    this.act(r.changes, r.back.length ? 'Лишилось те, що справді влізе' : 'Усе лишається на місці')
+    this.bar(null)
+    if (r.stillDue.length) this.bar({ k: 'risk', cardIds: r.stillDue })
+  }
+
+  setFreeToday(min: Min): void {
+    const c = setToday(this.view, min)
+    if (c.length) this.act(c, `Вільного часу сьогодні ${dur(min)}`)
+  }
+
+  endDay(): void {
+    const { changes } = closeDay(this.view)
+    this.act(changes)
+    sound.dusk()
+    this.set({ over: { k: 'evening' }, bar: null, sel: null, slip: null, small: false, day: null, place: 'day' })
+  }
+  /** Розгорнути аркуш знову: те, що зняв вечір, повертається. */
+  reopenDay(): void {
+    const view = this.view, rec = dayRec(view.world, view.day)
+    if (rec.closedAt === null) { this.over(null); return }
+    const back = (view.byDay.get(view.day) ?? []).filter(p => p.offAt === rec.closedAt).map((p): Change => ({ table: 'placements', id: p.id, set: { offAt: null, offWhy: null } }))
+    this.act([{ table: 'days', id: view.day, set: { closedAt: null } }, ...back])
+    this.over(null)
+  }
+  tomorrowFirst(id: Id, step: string): void {
+    const day = addDays(this.view.day, 1), set: Change[] = step ? [{ table: 'cards', id, set: { firstStep: step } }] : []
+    const r = place(this.view, id, { day })
+    this.act([...set, ...(r.ok ? r.changes : [])])
+    this.emit()
+  }
+
+  /* ---------- опонент ---------- */
+
+  speak(move: Move | null): void {
+    if (!move || this.ui.over) return
+    this.db.apply(said(this.view, move))
+    this.seen = null
+    this.bar({ k: 'say', move })
+    this.set({ sel: null })
+  }
+  /** Показати справи, що не вміщаються до строку. */
+  showRisk(move: Move): void {
+    const all = deadlines(this.view, 28), hit = all.find(r => r.due === move.facts.due) ?? all[0]
+    this.set({ place: 'day' })
+    this.bar(hit ? { k: 'risk', cardIds: hit.cardIds } : null)
+  }
+  /** Одна дошка в голий відсік, на завтра. */
+  oneFrom(directionId: Id): void {
+    const c = liveCards(this.view).filter(x => x.directionId === directionId).sort((a, b) => scoreOf(this.view, b).score - scoreOf(this.view, a).score || leftOf(this.view, a) - leftOf(this.view, b))[0]
+    if (c) this.putOn(c.id, { day: addDays(this.view.day, 1), sure: true })
+  }
+  answer(move: Move, yes: boolean): void {
+    if (!move.reply) this.db.apply([{ table: 'says', id: `${this.view.day}:${move.kind}:${move.subject ?? ''}`, set: { answer: yes ? 'yes' : 'no' } }])
+    this.seen = null
+    this.bar(null)
+  }
+
+  /* ---------- цілі ---------- */
+
+  saveGoal(id: Id | null, set: Partial<Goal>, dirs: { id: Id | null; title: string }[]): Id {
+    const now = this.now(), gid = id ?? newId(), changes: Change[] = []
+    if (!id) changes.push(newGoal(now, gid, set.title ?? '', { ...set, order: String(now.at) }))
+    else changes.push({ table: 'goals', id: gid, set })
+    const old = Object.values(this.db.world().directions).filter(d => d.goalId === gid)
+    dirs.filter(d => d.title.trim()).forEach((d, i) => {
+      const order = `a${String(i).padStart(2, '0')}`, title = d.title.trim()
+      if (d.id) changes.push({ table: 'directions', id: d.id, set: { title, order } })
+      else changes.push(newDirection(now, newId(), gid, title, { order }))
+    })
+    for (const d of old) if (!dirs.some(x => x.id === d.id && x.title.trim())) changes.push({ table: 'directions', id: d.id, set: { state: 'done' } })
+    this.act(changes, id ? 'Ціль змінено' : 'Кіль закладено')
+    this.set({ boat: gid, sec: null })
+    return gid
+  }
+  goalState(id: Id, state: Goal['state']): void {
+    this.act([{ table: 'goals', id, set: { state } }], state === 'asleep' ? 'Ціль спить' : state === 'released' ? 'Ціль відпущено' : state === 'active' ? 'Ціль прокинулась' : 'Човен на воді', { over: null })
+    this.set({ over: null, bar: null, boat: state === 'active' ? id : state === 'done' ? 'harbour' : null, sec: null })
+  }
+  launch(id: Id): void {
+    this.act([{ table: 'goals', id, set: { state: 'done' } }], undefined)
+    this.set({ over: { k: 'launch', id }, bar: null, sel: null, boat: id, sec: null, slip: null })
+    sound.sail()
+  }
+}
+
+/** Дрібне, що належить пристрою, а не людині: тема, звук, що вже показано. */
+export const local = {
+  get(k: string): string | null { try { return localStorage.getItem(`plavnyk:${k}`) } catch { return null } },
+  set(k: string, v: string | null): void { try { if (v === null) localStorage.removeItem(`plavnyk:${k}`); else localStorage.setItem(`plavnyk:${k}`, v) } catch { /* приватне вікно */ } },
+}
+
+export const app = new App()
+export const useApp = (): Snap => useSyncExternalStore(app.subscribe, app.snapshot)
+
+/* ---------- невеликі відповіді для екранів ---------- */
+
+export const isToday = (s: Snap): boolean => !s.ui.day || s.ui.day === s.view.day
+export const shownDay = (s: Snap): Day => s.ui.day ?? s.view.day
+
+/** Де зараз справа: думка у воді, план на аркуші, зроблене на верфі. */
+export function placeOf(view: View, card: Card): 'idea' | 'plan' | 'done' {
+  if (card.state === 'done') return 'done'
+  return view.world.placements[placementId(card.id, view.day)]?.offAt === null ? 'plan' : 'idea'
+}
+
+/** Думки, яких людина ще не розбирала: ні цілі, ні оцінки, і до них не торкались. */
+export const rawThoughts = (view: View): Card[] => Object.values(view.world.cards)
+  .filter(c => c.state === 'open' && c.directionId === null && c.estimateMin === null && c.touchedAt <= c.createdAt && !c.parentId)
+  .sort((a, b) => b.createdAt - a.createdAt)
+
+export const goalsOf = (world: World, state: Goal['state'] = 'active'): Goal[] => Object.values(world.goals).filter(g => g.state === state)
+  .sort((a, b) => Number(a.kind === 'base') - Number(b.kind === 'base') || (a.order < b.order ? -1 : a.order > b.order ? 1 : a.createdAt - b.createdAt))
+export const dirsOf = (world: World, goalId: Id): Direction[] => Object.values(world.directions).filter(d => d.goalId === goalId && d.state !== 'done')
+  .sort((a, b) => (a.order < b.order ? -1 : a.order > b.order ? 1 : a.createdAt - b.createdAt))
+
+/** Чи пора запропонувати огляд: минулий тиждень був живий, а огляду ще не робили. */
+export function reviewWeek(view: View): Day | null {
+  const last = addDays(weekOf(view.day), -7)
+  return !view.world.weeks[last]?.reviewed && weekState(view, last).activeDays >= 2 ? last : null
+}
+
+export { about, apply, capacityOf, dayState, endOf, forecastOf, goalOf, laterDay, leftOf, timer }
