@@ -8,7 +8,9 @@ const dir = out ?? new URL(`./concepts/${name}/shots`, import.meta.url).pathname
 const SIZE = { phone: [390, 844], tablet: [820, 1180], desk: [1440, 900] }
 const states = (st && st !== 'all' ? st : 'day').split(','), sizes = (sz ?? 'phone,tablet,desk').split(',')
 const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
-for (const s of sizes) for (const id of states) {
+const jobs = sizes.flatMap((s) => states.map((id) => [s, id]))
+await Promise.all(Array.from({ length: 3 }, async () => { for (let j; (j = jobs.shift()); ) await shoot(...j) }))
+async function shoot(s, id) {
   const p = await b.newPage({ viewport: { width: SIZE[s][0], height: SIZE[s][1] }, deviceScaleFactor: scale, hasTouch: s !== 'desk' })
   p.on('pageerror', (e) => console.log(`ПОМИЛКА ${s}/${id}:`, e.message)); p.on('console', (m) => m.type() === 'error' && console.log(`консоль ${s}/${id}:`, m.text()))
   await p.goto(new URL(`./concepts/${name}/index.html?clean${q}#${id}`, import.meta.url).href); await p.waitForTimeout(id === 'launch' ? 5200 : id === 'evening' ? 2600 : 1100)

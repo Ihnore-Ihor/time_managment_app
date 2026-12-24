@@ -62,7 +62,7 @@ function measure() {
 function yardRect() {
   if (ui.evening || ui.launched) return [0, 0, M.W, M.H]
   const sec = ui.sec >= 0
-  if (ui.mode === 'desk') { const x = ui.place === 'yard' ? M.sx + 64 : M.sx + M.dw; return [x, 0, M.W - x - (sec && ui.place === 'yard' ? 380 : 0), sec && ui.place !== 'yard' ? M.H * 0.5 : M.H] }
+  if (ui.mode === 'desk') { const x = ui.place === 'yard' ? M.sx : M.sx + M.dw; return [x, 0, M.W - x - (sec && ui.place === 'yard' ? 380 : 0), ui.place === 'yard' ? M.H - 90 : sec ? M.H * 0.5 : M.H] }
   if (ui.place === 'yard') return sec ? [0, 40, M.W, M.H * 0.42] : [0, ui.mode === 'phone' ? 40 : 60, M.W, M.H - M.peek - (ui.mode === 'phone' ? 150 : 210)]
   return [0, 0, M.W, M.yard]
 }
@@ -95,7 +95,7 @@ const cap = () => S.state.cap - (S.state.debt ?? 0)
 
 function cardEl(b) {
   const { t } = b, done = t.state === 'done', cp = cap(), start = b.y, end = b.y + b.h, over = !done && end > cp, dream = !done && start >= cp - 1
-  const g = S.goal(t.goal), small = b.h * M.ppm < 62, el = h('article.card', { 'data-key': t.id, 'data-id': t.id, style: { transform: `translateY(${Math.round(b.y * M.ppm)}px)`, height: Math.round(b.h * M.ppm - 5) + 'px', left: b.x === 1 ? '50.5%' : 0, width: b.x == null ? '100%' : '49.5%', '--seed': (rng(t.id)() - 0.5).toFixed(2) } })
+  const g = S.goal(t.goal), small = b.h * M.ppm < (ui.mode === 'phone' ? 62 : 72), el = h('article.card', { 'data-key': t.id, 'data-id': t.id, style: { transform: `translateY(${Math.round(b.y * M.ppm)}px)`, height: Math.round(b.h * M.ppm - 5) + 'px', left: b.x === 1 ? '50.5%' : 0, width: b.x == null ? '100%' : '49.5%', '--seed': (rng(t.id)() - 0.5).toFixed(2) } })
   for (const [c, on] of Object.entries({ done, over, dream, small, half: b.x != null, sel: ui.sel === t.id, pending: ui.pending === t.id, run: ui.focus === t.id })) el.classList.toggle(c, !!on)
   const time = done ? (t.measured ? fmt(t.actual) : '') : fmt(S.forecast(t))
   const face = h('div.face', {},
@@ -133,12 +133,15 @@ function free(today, end, cp) {
 
 // ---------- вода ----------
 const ageWord = (t) => (t.fresh ? 'щойно' : t.wait ? 'чекає' : t.age >= 30 ? 'лежить на дні' : t.age >= 14 ? 'обросло мохом' : '')
+const ruler = document.createElement('canvas').getContext('2d')
+function wrapped(text, width) { ruler.font = '600 23px Handjet'; ruler.letterSpacing = '0.23px'; let n = 1, x = 0; for (const word of text.split(' ')) { const a = ruler.measureText(word + ' ').width; if (x && x + a > width + 5) { n++; x = 0 } x += a } return n }
 function seaItems() {
   const w = (ui.mode === 'desk' ? M.sx : M.W) - 28, pool = S.pool(), rows = []; let y = ui.mode === 'desk' ? 118 : 104, zone = ''
   for (const t of pool) {
     const z = t.age >= 30 ? 'Дно' : t.age >= 14 ? 'Глибше' : 'Під поверхнею'
     if (z !== zone) { rows.push({ zone: z, y }); y += 40; zone = z }
-    const f = S.forecast(t), ww = Math.round(clamp(0.42 + f / 330, 0.5, 1) * w), lines = t.title.length * 10.3 > ww - 34 ? 2 : 1, hh = lines === 2 ? 63 : 48
+    let ww = Math.round(clamp(0.42 + S.forecast(t) / 330, 0.5, 1) * w), lines = wrapped(t.title, ww - 44); while (lines > 2 && ww < w) lines = wrapped(t.title, (ww += 12) - 44)
+    const hh = 27 + 21 * Math.min(lines, 3) - (lines > 1 ? 6 : 0)
     rows.push({ t, y, h: hh, w: ww, x: 14 + Math.round(((parseInt(t.id.slice(1)) * 0.618) % 1) * (w - ww)) }); y += hh + (ageWord(t) || S.goal(t.goal) ? 34 : 18)
   }
   return { rows, total: y + 90 }
@@ -148,7 +151,7 @@ function renderSea() {
   seaRows = seaItems()
   const active = ui.mode === 'desk' || ui.place === 'sea', y = seaBody.scrollTop
   seaBody.replaceChildren(h('div.sea-in', { style: { height: seaRows.total + 'px' } }, seaRows.rows.map((r) => r.zone ? h('h2.zone', { style: { top: r.y + 'px' } }, r.zone)
-    : (() => { const { t } = r, g = S.goal(t.goal); const el = h('div.log', { 'data-key': 's' + t.id, 'data-id': t.id, class: `log${ui.sel === t.id ? ' sel' : ''}`, style: { top: r.y + 'px', left: r.x + 'px', width: r.w + 'px' } }, h('button', { type: 'button', style: { height: r.h + 'px' }, tabindex: active ? null : '-1', onclick: () => select(t.id) }, h('span', {}, t.title)), h('p', {}, [g && `${g.name}, ${g.parts[t.part].toLowerCase()}`, ageWord(t)].filter(Boolean).join('. '))); dragLog(el, t, r); return el })())))
+    : (() => { const { t } = r, g = S.goal(t.goal); const el = h('div.log', { 'data-key': 's' + t.id, 'data-id': t.id, class: `log${ui.sel === t.id ? ' sel' : ''}`, style: { top: r.y + 'px', left: r.x + 'px', width: r.w + 'px' } }, h('button', { type: 'button', style: { height: r.h + 'px' }, tabindex: active ? null : '-1', onclick: () => select(t.id) }, h('span', {}, t.title)), (g || ageWord(t)) && h('p', {}, [g && `${g.name}, ${g.parts[t.part].toLowerCase()}`, ageWord(t)].filter(Boolean).join('. '))); dragLog(el, t, r); return el })())))
   seaBody.scrollTop = y; seaBody.inert = !active
   $('.sea-open', seaHead).textContent = ui.place === 'sea' ? 'До аркуша' : 'Усі справи'
   drawSea()
@@ -241,7 +244,7 @@ function askOver(id, by) {
   const undo = () => { ui.pending = null; flip(sheet, () => { S.unplan(id, false); renderSheet() }); renderSea(); syncScene(); setBar(null) }
   const sw = S.swapFor(by).filter((t) => t.id !== id)[0]
   setBar([h('p.bar-t.warn', {}, `Не влазить ${fmt(by)}`), h('p.bar-s', {}, 'Те, що нижче риски, ще не план.'), h('div.acts.col', {}, sw && btn(`Зняти «${sw.title}»`, () => { ui.pending = null; toWater(sw.id); setBar(null) }, { note: `звільнить ${fmt(S.forecast(sw))}` }), btn('Розпиляти нову', () => { ui.pending = null; S.unplan(id, false); renderSheet(); openCut(id) }, { note: 'сьогодні лише перша частина' }), btn('Усе одно взяти', () => { ui.pending = null; S.state.debt2 = by; renderSheet(); setBar([master(`Завтрашній метр коротший на ${fmt(by)}.`), h('div.acts', {}, btn('Гаразд', () => setBar(null), { cls: 'main' }))]) }, { note: `завтра метр коротший на ${fmt(by)}` }), btn('Не брати', undo))], 'tall')
-  if (ui.mode !== 'desk') { const el = $('.scroll', sheet), pad = Math.max(0, bar.offsetHeight - M.sea); el.style.paddingBottom = pad + 14 + 'px'; const c = $(`.card[data-id="${id}"]`, sheet); el.scrollTop = Math.max(0, new DOMMatrix(c.style.transform).m42 + c.offsetHeight - (el.clientHeight - pad) + 14) }
+  { const el = $('.scroll', sheet), pad = Math.max(0, bar.offsetHeight - (ui.mode === 'desk' ? 0 : M.sea)); el.style.paddingBottom = pad + 14 + 'px'; const c = $(`.card[data-id="${id}"]`, sheet); el.scrollTop = Math.max(0, new DOMMatrix(c.style.transform).m42 + c.offsetHeight - (el.clientHeight - pad) + 14) }
   say(`Не влазить ${fmt(by)}. Вибери, що зробити.`)
 }
 function toWater(id) {
@@ -397,7 +400,7 @@ let turn = null
 gl.addEventListener('pointerdown', (e) => { if (ui.place !== 'yard' && ui.mode !== 'desk') return; turn = [e.clientX, e.clientY]; gl.setPointerCapture(e.pointerId) })
 gl.addEventListener('pointermove', (e) => { if (!turn) return; scene.turn(e.clientX - turn[0], e.clientY - turn[1]); turn = [e.clientX, e.clientY] })
 gl.addEventListener('pointerup', () => { turn = null })
-measure(); clean()
+measure(); clean(); document.fonts.load('600 23px Handjet', 'а').then(renderSea)
 
 const byTitle = (s) => S.state.tasks.find((t) => t.title.startsWith(s))
 const emptySeed = () => { const s = seed(); s.tasks = s.tasks.filter((t) => t.state !== 'plan'); return s }
