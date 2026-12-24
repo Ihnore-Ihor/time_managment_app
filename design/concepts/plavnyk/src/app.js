@@ -127,7 +127,8 @@ function renderSheet() {
 }
 function free(today, end, cp) {
   if (cp - end < 30 || ui.pending) return null
-  const el = h('button.free', { type: 'button', style: { transform: `translateY(${Math.round(end * M.ppm)}px)`, height: Math.round((cp - end) * M.ppm - 6) + 'px' }, onclick: () => openSuggest() }, h('span', {}, today.length ? 'Покласти ще щось' : 'Узяти щось із води'))
+  if (!today.length) return h('div.free.first', { style: { transform: `translateY(${Math.round(end * M.ppm)}px)`, height: Math.round((cp - end) * M.ppm - 6) + 'px' } }, h('p', {}, 'Ось що влізе сьогодні'), S.suggest().map((t) => h('button', { type: 'button', onclick: () => place(t.id) }, h('b', {}, t.title), h('small', {}, `${S.where(t)}. ${fmt(S.forecast(t))}`))), h('button.txt', { type: 'button', onclick: () => go('sea') }, 'Уся вода'))
+  const el = h('button.free', { type: 'button', style: { transform: `translateY(${Math.round(end * M.ppm)}px)`, height: Math.round((cp - end) * M.ppm - 6) + 'px' }, onclick: () => openSuggest() }, h('span', {}, 'Покласти ще щось'))
   return el
 }
 
@@ -342,7 +343,7 @@ function startFocus(id, mins = 0) {
 // ---------- кістка в горлі ----------
 function openStuck(id) {
   const t = S.task(id); ui.sel = null; setBar(null); ui.stuck = id
-  const vert = ui.mode === 'phone', side = [-1, 1, -1, 1, -1], L = vert ? 640 : 1040, half = vert ? 150 : 235, head = vert ? 176 : 250
+  const vert = M.H > M.W * 1.1, side = [-1, 1, -1, 1, -1], L = vert ? 640 : 1040, half = vert ? 150 : 235, head = vert ? 176 : 250
   const xs = vert ? [196, 246, 312, 362, 428] : [292, 345, 470, 523, 648], len = vert ? [104, 104, 98, 98, 88] : [185, 185, 175, 175, 150]
   const ribs = CAUSES.map((_, i) => ({ x: xs[i], side: vert ? side[i] : side[i], len: len[i] }))
   const vb = vert ? `${-half - 40} -12 ${half * 2 + 80} ${L + 24}` : `-20 ${-half - 20} ${L + 40} ${half * 2 + 40}`
@@ -400,7 +401,7 @@ let turn = null
 gl.addEventListener('pointerdown', (e) => { if (ui.place !== 'yard' && ui.mode !== 'desk') return; turn = [e.clientX, e.clientY]; gl.setPointerCapture(e.pointerId) })
 gl.addEventListener('pointermove', (e) => { if (!turn) return; scene.turn(e.clientX - turn[0], e.clientY - turn[1]); turn = [e.clientX, e.clientY] })
 gl.addEventListener('pointerup', () => { turn = null })
-measure(); clean(); document.fonts.load('600 23px Handjet', 'а').then(renderSea)
+document.documentElement.classList.add('still'); measure(); clean(); requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('still'))); document.fonts.load('600 23px Handjet', 'а').then(renderSea)
 
 const byTitle = (s) => S.state.tasks.find((t) => t.title.startsWith(s))
 const emptySeed = () => { const s = seed(); s.tasks = s.tasks.filter((t) => t.state !== 'plan'); return s }
