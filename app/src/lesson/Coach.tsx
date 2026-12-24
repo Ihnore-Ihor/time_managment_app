@@ -7,6 +7,11 @@ import { calm, clamp } from '../ui/motion.ts'
 import { sound } from '../ui/sound.ts'
 import { CHAPTERS, stepsOf } from './chapters.ts'
 
+/** Чим людина щойно ходила. Слухаємо завжди: клавіша, що відкрила навчання, натиснута ще до нього. */
+let byKey = false
+addEventListener('keydown', () => { byKey = true }, true)
+addEventListener('pointerdown', () => { byKey = false }, true)
+
 interface Box { x: number; y: number; w: number; h: number }
 interface Seen { say: string; box: Box | null; el: HTMLElement | null }
 
@@ -25,12 +30,15 @@ function find(aim: string[] = []): HTMLElement | null {
 }
 
 /** Догорнути до місця, але лише всередині того, що гортається: сама програма стоїть нерухомо. */
-function reveal(el: HTMLElement): void {
-  const pane = el.closest('.scroll, .water-body, .eve, .focus, .low-box, .panel, .tc-bar-in')
-  if (!pane || pane === el) return
-  const a = el.getBoundingClientRect(), b = pane.getBoundingClientRect(), top = b.top + (pane.matches('.water-body') ? 100 : 6), bottom = Math.min(b.bottom, innerHeight) - 8
-  const by = a.top < top ? a.top - top : a.bottom > bottom ? Math.min(a.bottom - bottom, a.top - top) : 0
-  if (by) pane.scrollBy({ top: by, behavior: calm() ? 'auto' : 'smooth' })
+function reveal(el: HTMLElement): boolean {
+  const pane = el.closest('.scroll, .water-body, .eve, .focus, .low-box, .panel, .tc-bar-in, .tabs, .days-row')
+  if (!pane || pane === el) return false
+  const a = el.getBoundingClientRect(), b = pane.getBoundingClientRect()
+  const by = (from: number, to: number, lo: number, hi: number) => (from < lo ? from - lo : to > hi ? Math.min(to - hi, from - lo) : 0)
+  const top = by(a.top, a.bottom, b.top + (pane.matches('.water-body') ? 100 : 6), Math.min(b.bottom, innerHeight) - 8), left = by(a.left, a.right, b.left, Math.min(b.right, innerWidth)), was = [pane.scrollTop, pane.scrollLeft]
+  if (Math.abs(top) < 2 && Math.abs(left) < 2) return false
+  pane.scrollBy({ top, left, behavior: calm() ? 'auto' : 'smooth' })
+  return !calm() || pane.scrollTop !== was[0] || pane.scrollLeft !== was[1]
 }
 
 /** Де стати записці: поруч із місцем, але не на ньому й не на смужці дій. */
@@ -51,29 +59,25 @@ function settle(w: number, h: number, aim: Box | null): { x: number; y: number }
 export function Coach() {
   const s = useApp(), l = s.ui.lesson!, steps = stepsOf(l.ch), step = steps[l.step], chapter = CHAPTERS[l.ch], key = `${l.ch}:${l.step}`
   const [seen, setSeen] = useState<Seen & { key: string }>({ key: '', say: '', box: null, el: null }), [did, setDid] = useState('')
-  const [at, setAt] = useState<{ x: number; y: number } | null>(null), note = useRef<HTMLElement>(null), byKey = useRef(false)
-
-  useEffect(() => {
-    const k = () => { byKey.current = true }, p = () => { byKey.current = false }
-    addEventListener('keydown', k, true); addEventListener('pointerdown', p, true)
-    return () => { removeEventListener('keydown', k, true); removeEventListener('pointerdown', p, true) }
-  }, [])
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null), note = useRef<HTMLElement>(null)
 
   // Місце може їхати: світло стає на нього, коли воно зупинилось. Стежимо лише під час навчання.
   const watch = useRef<{ box: Box | null; scrolled: Element | null }>({ box: null, scrolled: null })
-  const peek = useCallback(() => {
+  const peek = useCallback((timed: boolean) => {
     if (!step) return
     const hint = step.hint(app.snapshot()), el = find(hint.aim), box = el ? boxOf(el) : null, w = watch.current
-    const still = same(w.box, box)
-    if (el && still && w.scrolled !== el) { w.scrolled = el; reveal(el) }
-    w.box = box
+    // За краєм екрана місця ще немає: воно або саме в'їжджає, або до нього треба догорнути.
+    let still = timed && same(w.box, box)
+    if (el && still && w.scrolled !== el) { w.scrolled = el; if (reveal(el)) still = false }
+    if (timed) w.box = box
+    if (box && (box.y + box.h / 2 < 0 || box.y + box.h / 2 > innerHeight || box.x + box.w / 2 > innerWidth || box.x + box.w / 2 < 0)) still = false
     setSeen(old => {
-      const next = { key, say: hint.say, box: still ? box : old.key === key ? old.box : null, el }
+      const next = { key, say: hint.say, box: still ? box : old.key === key && old.el === el ? old.box : null, el }
       return old.key === key && old.say === next.say && old.el === el && same(old.box, next.box, 1) ? old : next
     })
   }, [key, step])
-  useLayoutEffect(() => { watch.current.scrolled = null; peek(); const every = setInterval(peek, 120); return () => clearInterval(every) }, [peek])
-  useLayoutEffect(peek, [s, peek])
+  useLayoutEffect(() => { watch.current = { box: null, scrolled: null }; peek(false); const every = setInterval(() => peek(true), 110); return () => clearInterval(every) }, [peek])
+  useLayoutEffect(() => peek(false), [s, peek])
 
   // Зроблено: світло гасне, щоб було видно, що сталось, і лише тоді йде наступна підказка.
   const done = did === key || !!step?.done?.(s, l.was)
@@ -92,8 +96,8 @@ export function Coach() {
   useEffect(() => {
     if (!ready || done) return
     const now = document.activeElement, lost = !now || now === document.body || note.current?.contains(now) || !!now.closest('[inert]')
-    if (!step?.done) { if (byKey.current || lost) note.current?.querySelector<HTMLElement>('.act')?.focus({ preventScroll: true }) }
-    else if (byKey.current && lost && seen.el) (seen.el.matches('button, input') ? seen.el : seen.el.querySelector<HTMLElement>('button, input'))?.focus({ preventScroll: true })
+    if (!step?.done) { if (byKey || lost) note.current?.querySelector<HTMLElement>('.act')?.focus({ preventScroll: true }) }
+    else if (byKey && lost && seen.el) (seen.el.matches('button, input') ? seen.el : seen.el.querySelector<HTMLElement>('.tc-face') ?? seen.el.querySelector<HTMLElement>('button, input'))?.focus({ preventScroll: true })
   }, [key, ready, done, seen.el]) // eslint-disable-line
 
   if (!step) return null

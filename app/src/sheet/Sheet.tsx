@@ -64,7 +64,7 @@ export function Sheet({ inert }: { inert: boolean }) {
   const full = Math.max(cap.min, cap.parts[0]!.min)
   const { ppm, evening } = scale(ui, full, (s.demo && !ui.lesson) || review ? 66 : 0, picks.length ? 116 + picks.length * 72 : hot.length ? 110 + Math.min(3, hot.length) * 72 : 0)
   const over = load.loadMin - cap.min, free = cap.min - load.loadMin
-  const words = pend ? t(`Не влазить ${dur(Math.max(5, over))}`, `Doesn't fit, ${dur(Math.max(5, over))} over`)
+  const words = pend ? t(`Не влазить ${dur(Math.max(5, over))}`, `${dur(Math.max(5, over))} too much`)
     : over > 5 ? t(`Понад метр на ${dur(over)}`, `${dur(over)} past the ruler`)
       : cap.kind !== 'work' && !rows.length ? t('Вихідний', 'Day off')
         : !rows.length ? `${ui.w < 360 ? t('Чисто', 'Clean') : t('Чистий аркуш', 'Clean sheet')}, ${dur(cap.min)}`

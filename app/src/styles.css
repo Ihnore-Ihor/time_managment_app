@@ -139,6 +139,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 .sizes button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
 .sizes button:disabled { opacity: .45; cursor: default; }
 .sizes .unknown { border-bottom-color: transparent; }
+.free-row button { min-width: 46px; }
 .sizes.even { display: grid; grid-template-columns: repeat(3, 1fr); } .sizes.even .unknown { grid-column: 1 / -1; }
 .parts { display: grid; gap: 4px; font-size: 17px; }
 .parts li { padding-left: 16px; position: relative; } .parts li::before { content: ''; position: absolute; left: 0; top: .52em; width: 8px; height: 4px; background: var(--brass-lo); }
@@ -348,6 +349,7 @@ input[type=checkbox]:checked { background: linear-gradient(currentColor, current
 .paper-body:last-child { padding-bottom: max(20px, var(--sab)); }
 .paper-foot { flex: none; padding: 10px 14px max(14px, var(--sab)); border-top: 2px solid color-mix(in srgb, var(--ink) 16%, transparent); }
 .paper-box .x { background: color-mix(in srgb, var(--paper), var(--ink) 10%); font-size: 16px; }
+.paper-box .x { min-width: 44px; text-align: center; }
 .paper-box .txt { min-height: 32px; }
 .paper-box .chip { background: color-mix(in srgb, var(--paper), var(--ink) 10%); color: var(--ink); }
 .paper-box .chip[aria-pressed=true] { background: var(--ink); color: var(--paper); }

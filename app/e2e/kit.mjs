@@ -35,16 +35,16 @@ export const SIZES = { phone: [390, 844], tablet: [820, 1180], desk: [1440, 900]
 /** Понеділок, 9 ранку в Києві: перевірки не залежать від того, коли їх пустили. */
 export const MONDAY = Date.parse('2026-12-21T09:00:00+02:00')
 
-export async function person(browser, mode = 'phone', { at = MONDAY, calm = true, theme = 'night', ctx: extra = {} } = {}) {
+export async function person(browser, mode = 'phone', { at = MONDAY, calm = true, theme = 'night', lang = 'uk', ctx: extra = {} } = {}) {
   const [width, height] = SIZES[mode], touch = mode !== 'desk'
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, locale: 'uk-UA', timezoneId: 'Europe/Kyiv', reducedMotion: calm ? 'reduce' : 'no-preference', ...extra })
-  await ctx.addInitScript(([start, look]) => {
+  await ctx.addInitScript(([start, look, lang]) => {
     const Real = Date, k = 'e2e:shift'
     let shift = Number(localStorage.getItem(k) ?? NaN)
-    if (Number.isNaN(shift)) { shift = start - Real.now(); localStorage.setItem(k, shift); localStorage.setItem('plavnyk:theme', look) }
+    if (Number.isNaN(shift)) { shift = start - Real.now(); localStorage.setItem(k, shift); localStorage.setItem('plavnyk:theme', look); if (lang) localStorage.setItem('plavnyk:lang', lang) }
     globalThis.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + shift) } static now() { return Real.now() + shift } }
     globalThis.jump = ms => { shift += ms; localStorage.setItem(k, shift) }
-  }, [at, theme])
+  }, [at, theme, lang])
   const page = await ctx.newPage()
   page.setDefaultTimeout(6000)
   page.errors = []
@@ -70,3 +70,24 @@ export const titles = (p, zone) => p.locator(zone === 'day' ? '.sheet li.tc-card
 export const onDay = p => data(p, a => (a.view.byDay.get(a.view.day) ?? []).filter(x => x.offAt === null).map(x => a.view.world.cards[x.cardId].title))
 export const cardOf = (p, title) => data(p, (a, t) => Object.values(a.db.world().cards).find(c => c.title === t) ?? null, title)
 export const saved = p => p.evaluate(() => window.plavnyk.db.flush())
+
+/** Знайомство позаду, вода порожня. */
+export const own = p => data(p, a => { a.act([{ table: 'me', id: 'me', set: { free: [240, 240, 240, 240, 240, 0, 0] } }]); a.over(null) })
+export const world = p => data(p, a => JSON.stringify(a.db.world()))
+export const lesson = p => data(p, a => a.ui.lesson && `${a.ui.lesson.ch}:${a.ui.lesson.step}`)
+
+
+/* ---------- пробне плавання ---------- */
+
+/** Записка стоїть, світло на місці (або кроку світло не треба), попередній крок уже минув. */
+export const settled = (p, was) => p.waitForFunction(was => {
+  const l = window.plavnyk.ui.lesson, c = document.querySelector('.coach')
+  if (!l) return 'end'
+  const say = c?.querySelector('p').textContent, key = `${l.ch}:${l.step}|${say}`
+  if (!c || key === was || c.matches('.did') || c.style.visibility === 'hidden') return false
+  const s = document.querySelector('.spot'), box = e => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } }, free = `${l.ch}:${l.step}` === '2:4'
+  if (!s && !free) return false
+  const spot = s && box(s), old = window.lastSpot; window.lastSpot = JSON.stringify(spot)
+  if (old !== window.lastSpot) return false
+  return { key, at: `${l.ch}:${l.step}`, say, spot, note: box(c), told: !!c.querySelector('.act.main') }
+}, was, { polling: 90, timeout: 6000 }).then(h => h.jsonValue())

@@ -182,7 +182,7 @@ function CutBar({ card, put }: { card: Card; put: boolean }) {
     <T>{t(`Розпиляти «${card.title}»`, `Cut up “${card.title}”`)}</T>
     <S>{t('Перша частина має бути такою, щоб почати вже сьогодні.', 'Make the first part small enough to start today.')}</S>
     <div className="cut-rows" ref={rows}>{parts.map((v, i) => <label key={i}><small>{i === 0 ? t('спершу', 'first') : t('потім', 'then')}</small>
-      <input type="text" value={v} onChange={e => set(i, e.target.value)} placeholder={[t('Наприклад: зібрати матеріали 30 хв', 'For example: gather materials 30 min'), t('Зробити начорно', 'Make a rough draft'), t('Перевірити й віддати', 'Check and hand it in')][i] ?? ''} enterKeyHint={i < parts.length - 1 ? 'next' : 'done'}
+      <input type="text" value={v} onChange={e => set(i, e.target.value)} placeholder={[t('Наприклад: зібрати матеріали 30 хв', 'Gather materials 30 min'), t('Зробити начорно', 'Make a rough draft'), t('Перевірити й віддати', 'Check and hand it in')][i] ?? ''} enterKeyHint={i < parts.length - 1 ? 'next' : 'done'}
         onKeyDown={e => { if (e.key === 'Enter' && v.trim() && !e.metaKey && !e.ctrlKey) { const next = rows.current?.querySelectorAll('input')[i + 1]; if (next && !next.value) { e.preventDefault(); next.focus() } } }} /></label>)}</div>
     <Acts><Act main type="submit" disabled={names.length < 1}>{names.length === 1 ? t('Записати крок', 'Save the step') : t('Розпиляти', 'Cut up')}</Act><Act onClick={shut}>{t('Лишити цілою', 'Keep it whole')}</Act></Acts>
   </form>
