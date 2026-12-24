@@ -14,11 +14,11 @@ function Advice({ tune, week, done }: { tune: Tune; week: Day; done: () => void 
   const { view } = useApp(), quiet = tune.kind === 'quiet' || tune.kind === 'overrun'
   const text = tune.kind === 'lower' ? `Зазвичай виходить близько ${dur(tune.typicalMin)} на день. Метр можна вкоротити, щоб він не дражнив.`
     : tune.kind === 'raise' ? 'Метр щодня повний і без перебору. Його можна трохи подовжити.'
-      : tune.kind === 'reserve' ? `Щодня прилітає несподіване, хвилин на ${tune.unplannedMin}. Лишити під нього місце?`
+      : tune.kind === 'reserve' ? `Щодня прилітає щось несподіване, приблизно на ${dur(tune.unplannedMin)}. Лишити під нього місце?`
         : tune.kind === 'quiet' ? `Уже ${count(tune.weeks, 'тиждень', 'тижні', 'тижнів')} без перепочинку. Зробити цей тихим, з половинним метром?`
           : 'Кілька тижнів поспіль дні виходять довші за метр. Можна зробити цей тиждень тихим або переглянути свій час у налаштуваннях.'
   const yes = () => { app.act('free' in tune ? setFree(view, tune.free) : [{ table: 'weeks', id: week, set: { quiet: true } }], quiet ? 'Тиждень буде тихий' : 'Метр змінено'); done() }
-  return <div className="ask"><p>{text}</p><div className="acts"><Act onClick={yes}>{quiet ? 'Тихий тиждень' : tune.kind === 'raise' ? 'Подовжити' : 'Вкоротити'}</Act><Act onClick={done}>Лишити, як є</Act></div></div>
+  return <div className="ask"><p>{text}</p><div className="acts"><Act onClick={yes}>{quiet ? 'Тихий тиждень' : tune.kind === 'raise' ? 'Подовжити' : tune.kind === 'reserve' ? 'Лишити місце' : 'Вкоротити'}</Act><Act onClick={done}>Лишити, як є</Act></div></div>
 }
 
 export function Review() {

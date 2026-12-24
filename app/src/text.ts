@@ -63,6 +63,9 @@ export const WHY: Record<Reason, string> = {
   goal: 'рухає ціль', pull: 'тягне', old: 'давно лежить', any: '',
 }
 
+/** Причина словами. Опора не є ціллю, що росте, тож про неї так не кажемо. */
+export const whyOf = (world: World, card: Pick<Card, 'directionId'>, why: Reason): string => (why === 'goal' && whereOf(world, card)?.goal.kind === 'base' ? '' : WHY[why])
+
 /** Чому метр сьогодні саме такий. */
 export function capReason(why: CapWhy, min: Min): string {
   const less = `мінус ${dur(-min)}`

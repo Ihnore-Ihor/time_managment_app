@@ -17,6 +17,7 @@ export const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms))
 
 export function rng(seed: string): () => number {
   let s = [...seed].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7)
+  s = Math.imul(s ^ (s >>> 15), 2246822519) >>> 0 // схожі імена мають давати несхожі числа
   return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296
 }
 

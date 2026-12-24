@@ -1,22 +1,26 @@
 /** Думка одним рядком: «Подзвонити мамі 15 хв завтра». Розуміє лише час і день наприкінці, решту лишає як є. */
 import { addDays, weekday, type Day, type Min } from '@app/rules'
 
-export interface Thought { title: string; estimateMin: Min | null; due: Day | null }
+/**
+ * due: «до п'ятниці», тобто строк. on: «у п'ятницю», «завтра», тобто день, коли робити.
+ * «На п'ятницю» лишається в назві: «квитки на п'ятницю» і «звіт на п'ятницю» означають різне.
+ */
+export interface Thought { title: string; estimateMin: Min | null; due: Day | null; on: Day | null }
+type When = { day: Day; due: boolean; used: number }
 
 const WD: [RegExp, number][] = [
   [/^понеділ(ок|ка)$/, 0], [/^вівтор(ок|ка)$/, 1], [/^серед[иу]$/, 2], [/^четвер(га)?$/, 3], [/^п['ʼ’]?ятниц[юі]$/, 4], [/^субот[уи]$/, 5], [/^неділ[юі]$/, 6],
 ]
 const MONTHS = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня']
 
-function dayWord(words: string[], today: Day): { due: Day; used: number } | null {
+function dayWord(words: string[], today: Day): When | null {
   const last = words.at(-1)!.toLowerCase(), prev = words.at(-2)?.toLowerCase()
-  const pre = (i: number) => (/^(до|на|у|в)$/.test(words.at(-1 - i)?.toLowerCase() ?? '') ? 1 : 0)
-  if (last === 'сьогодні') return { due: today, used: 1 + pre(1) }
-  if (last === 'завтра') return { due: addDays(today, 1), used: 1 + pre(1) }
-  if (last === 'післязавтра') return { due: addDays(today, 2), used: 1 + pre(1) }
+  const pre = (i: number) => words.at(-1 - i)?.toLowerCase() ?? ''
+  const near = { сьогодні: 0, завтра: 1, післязавтра: 2 }[last]
+  if (near !== undefined) return { day: addDays(today, near), due: pre(1) === 'до', used: /^(до|на)$/.test(pre(1)) ? 2 : 1 }
   // День тижня без прийменника може бути частиною назви: «Кіно неділя».
   const wd = WD.find(([r]) => r.test(last))
-  if (wd && pre(1)) return { due: addDays(today, ((wd[1] - weekday(today) + 6) % 7) + 1), used: 2 }
+  if (wd && /^(до|у|в)$/.test(pre(1))) return { day: addDays(today, ((wd[1] - weekday(today) + 6) % 7) + 1), due: pre(1) === 'до', used: 2 }
   const m = MONTHS.indexOf(last)
   if (m >= 0 && prev && /^\d{1,2}$/.test(prev)) {
     const d = Number(prev), y = Number(today.slice(0, 4))
@@ -26,8 +30,8 @@ function dayWord(words: string[], today: Day): { due: Day; used: number } | null
       return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === s ? s : null
     }
     const own = make(y)
-    const due = own && own >= today ? own : make(y + 1)
-    return due ? { due, used: 2 + pre(2) } : null
+    const day = own && own >= today ? own : make(y + 1)
+    return day && pre(2) !== 'на' ? { day, due: pre(2) === 'до', used: pre(2) === 'до' ? 3 : 2 } : null
   }
   return null
 }
@@ -55,16 +59,16 @@ export function parseThought(line: string, today: Day): Thought | null {
   let words = line.trim().split(/\s+/).filter(Boolean)
   if (!words.length) return null
   let estimateMin: Min | null = null
-  let due: Day | null = null
+  let when: When | null = null
   for (let i = 0; i < 2; i++) {
     const t: ReturnType<typeof timeWord> = estimateMin === null && words.length > 1 ? timeWord(words) : null
     if (t && t.used < words.length) { estimateMin = t.min; words = words.slice(0, -t.used); continue }
-    const d: ReturnType<typeof dayWord> = due === null && words.length > 1 ? dayWord(words, today) : null
-    if (d && d.used < words.length) { due = d.due; words = words.slice(0, -d.used); continue }
+    const d: When | null = when === null && words.length > 1 ? dayWord(words, today) : null
+    if (d && d.used < words.length) { when = d; words = words.slice(0, -d.used); continue }
     break
   }
   const title = words.join(' ').replace(/[,;\s]+$/, '').slice(0, 300)
-  return title ? { title: title[0]!.toUpperCase() + title.slice(1), estimateMin, due } : null
+  return title ? { title: title[0]!.toUpperCase() + title.slice(1), estimateMin, due: when?.due ? when.day : null, on: when && !when.due ? when.day : null } : null
 }
 
 /** Кілька думок одразу: по одній на рядок або через крапку з комою. */

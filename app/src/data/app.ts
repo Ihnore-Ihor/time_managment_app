@@ -20,7 +20,7 @@ export type Mode = 'phone' | 'tablet' | 'desk'
 export type Bar =
   | { k: 'card'; id: Id }
   | { k: 'size'; id: Id; then: 'place' | 'stay'; at: number | null; day: Day }
-  | { k: 'over'; id: Id; at: number | null; day: Day; why: Extract<Outcome, { ok: false }>['why']; options: Option[]; more: boolean }
+  | { k: 'over'; id: Id; at: number | null; day: Day; why: Extract<Outcome, { ok: false }>['why']; options: Option[]; /** Спершу один рядок, вибір відкриває дотик. */ open: boolean; more: boolean }
   | { k: 'shut'; id: Id; options: Option[] }
   | { k: 'borrow'; id: Id; day: Day; at: number | null; payDays: Day[]; start: boolean }
   | { k: 'cut'; id: Id; place: boolean }
@@ -257,12 +257,19 @@ export class App {
     const list = parseThoughts(text, this.view.day).slice(0, 60)
     if (!list.length) return []
     const now = this.now(), world = this.db.world(), ids: Id[] = []
-    const changes = list.map((t, i) => {
+    const changes: Change[] = list.map((t, i) => {
       const id = newId()
       ids.push(id)
       return newCard(world, { ...now, at: now.at - i }, id, t.title, { estimateMin: t.estimateMin, due: t.due, ...set })
     })
-    this.act(changes, list.length === 1 ? 'Думка у воді' : `${count(list.length, 'думка', 'думки', 'думок')} у воді`)
+    // «У п'ятницю» означає день, коли робити: справа лягає туди, а як не влазить, спить до того дня.
+    let laid = ''
+    list.forEach((t, i) => {
+      if (!t.on) return
+      const view = look(apply(world, changes), now), r = place(view, ids[i]!, { day: t.on })
+      if (r.ok) { changes.push(...r.changes); laid = t.on } else if (t.on > view.day) changes.push(...sleep(view, ids[i]!, t.on))
+    })
+    this.act(changes, list.length > 1 ? `${count(list.length, 'думка', 'думки', 'думок')} у воді` : laid ? `Покладено ${toDay(laid, this.view.day)}` : 'Думка у воді')
     sound.drop()
     this.ring({ t: 'splash', n: 16 })
     return ids
@@ -293,8 +300,8 @@ export class App {
       this.toDay()
       if (r.why === 'gone') { this.bar(null); return }
       sound.low()
-      this.bar({ k: 'over', id, at, day, why: r.why, options: r.options, more: false })
-      this.say('Не влазить. Вибери, що зробити.')
+      this.bar({ k: 'over', id, at, day, why: r.why, options: r.options, open: false, more: false })
+      this.say('Не влазить. Справа лишається у воді.')
       return
     }
     const rows = rowsOf(view, dayState(view, day))

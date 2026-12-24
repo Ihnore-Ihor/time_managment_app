@@ -36,7 +36,7 @@ export function Yard({ inert }: { inert: boolean }) {
     goal: shownGoal ? steady(boatOf(view, shownGoal, full === 'launch')) : null,
     harbour: harbourOf(view),
     stuck: stuck ? { id: stuck.id, name: stuck.title, causes: CAUSES.map(c => ({ id: c.id, name: c.name })) } : null,
-    load: st.capacity.min ? Math.min(1.25, st.loadMin / st.capacity.min) : 0, closed: full === 'evening',
+    load: st.capacity.min ? Math.min(0.6, st.loadMin / st.capacity.min) : 0, closed: full === 'evening',
   }), [view, shownGoal, full, stuck, st])
   const data = useFlight(useSame(live))
 
@@ -44,7 +44,7 @@ export function Yard({ inert }: { inert: boolean }) {
     : full === 'welcome' || full === 'start' ? { bottom: Math.round(ui.h * 0.5) }
       : full === 'launch' ? { bottom: Math.round(ui.h * 0.24) }
         : full === 'stuck' ? { top: 96, bottom: 84 }
-          : desk ? { left: ui.place === 'yard' ? sx : sx + dw, top: 100, bottom: ui.sec ? Math.round(ui.h * 0.5) : 118, right: 14 }
+          : desk ? { left: ui.place === 'yard' ? sx : sx + dw, top: 100, ...(ui.place === 'yard' ? { bottom: 100, right: ui.sec ? 394 : 14 } : { bottom: ui.sec ? Math.round(ui.h * 0.5) : 118, right: 14 }) }
             : ui.place === 'yard' ? { top: 84, bottom: ui.sec ? Math.round(ui.h * 0.5) + 62 : 62 + 104 }
               : { bottom: ui.h - tops(ui).yard, right: Math.round(ui.w * 0.18), left: Math.round(ui.w * 0.18) }
   const labels: Label[] | null | undefined = full === 'stuck' ? CAUSES.map(c => ({ id: c.id, name: c.name, note: c.act })) : full || !open || ui.sec ? null : station === 'yard' && goal ? sections(view, goal) : station === 'harbour' ? undefined : null
@@ -100,7 +100,7 @@ function YardUi({ goal, harbour, open }: { goal: Goal | null; harbour: boolean; 
   const dir = ui.sec ? world.directions[ui.sec] : null
   const asleep = goalsOf(world, 'asleep'), moored = goalsOf(world, 'done').length
   return (
-    <div className="yard-ui">
+    <div className={dir ? 'yard-ui in-sec' : 'yard-ui'}>
       {harbour ? <header className="boat-head"><h2>Гавань</h2><p>{moored ? 'Тут стоять цілі, які вже на воді.' : 'Перший човен прийде сюди, коли ти спустиш його на воду.'}</p></header>
         : goal ? <GoalHead goal={goal} />
           : <header className="boat-head"><h2>Порожній стапель</h2><p>Ціль тут росте човном: кожна зроблена справа стає дошкою.</p><button type="button" className="plate" onClick={() => app.over({ k: 'goal', id: null })}>Закласти першу ціль</button></header>}

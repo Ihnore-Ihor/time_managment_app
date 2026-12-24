@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  addDays, capacityOf, dayBroke, dayRec, dayState, daysBetween, forecastOf, isLive, kindOf, leftOf, placementId, proposeDay, returnsOf, rhythm, weekHours,
+  addDays, capacityOf, dayBroke, dayRec, dayState, daysBetween, forecastOf, isLive, kindOf, leftOf, loadOf, placementId, proposeDay, returnsOf, rhythm, weekHours,
   type Card, type Day, type Id, type Option,
 } from '@app/rules'
 import { app, isToday, placeOf, shownDay, useApp, type Bar as BarState } from '../data/app.ts'
-import { about, cap, capReason, count, date, DAYS_SHORT, dur, lower, master, nextDays, onDay, tillDay, toDay, where, WHY } from '../text.ts'
+import { about, cap, capReason, count, date, DAYS_SHORT, dur, lower, master, nextDays, onDay, tillDay, toDay, where, whyOf } from '../text.ts'
 import { Act, cx, Master } from '../ui/bits.tsx'
 import { EASE, SPRING, anim, calm } from '../ui/motion.ts'
 import { sound } from '../ui/sound.ts'
@@ -17,12 +17,12 @@ export function Bar({ inert }: { inert: boolean }) {
   const last = useRef<BarState | null>(null)
   if (ui.bar) last.current = ui.bar
   const bar = ui.bar ?? last.current
-  const key = bar ? `${bar.k}:${'id' in bar ? bar.id : ''}` : ''
+  const key = bar ? `${bar.k}:${'id' in bar ? bar.id : ''}:${bar.k === 'over' && bar.open}` : ''
 
   useEffect(() => {
     if (!ui.bar) return
     void anim(box.current, [{ opacity: 0.4 }, { opacity: 1 }], { duration: 140, easing: EASE })
-    const ms = ui.bar.k === 'done' ? (ui.bar.asked ? 6000 : 14000) : LIVES[ui.bar.k]
+    const ms = ui.bar.k === 'done' ? (ui.bar.asked ? 6000 : 14000) : ui.bar.k === 'over' && !ui.bar.open ? 9000 : LIVES[ui.bar.k]
     if (!ms) return
     let left = ms
     const mine = ui.bar, el = box.current!
@@ -154,15 +154,17 @@ function OptionAct({ o, card, day, main }: { o: Option; card: Card; day: Day; ma
 }
 
 function Over({ bar, card }: { bar: Extract<BarState, { k: 'over' }>; card: Card }) {
-  const { view } = useApp(), st = dayState(view, bar.day), need = st.loadMin + leftOf(view, card) - st.capacity.min
+  const { view } = useApp(), st = dayState(view, bar.day), need = loadOf(view, bar.day, { card, portionMin: null }).loadMin - st.capacity.min
   // Найлегша відмова перша: перенести мусить бути простіше, ніж перебрати.
   const rank: Record<Option['kind'], number> = { later: 0, swap: 1, bite: 2, cut: 3, push: 4, borrow: 5, fire: 6 }
   const options = [...bar.options].sort((a, b) => rank[a.kind] - rank[b.kind])
   if (card.due && daysBetween(view.day, card.due) <= 1) options.sort((a, b) => Number(a.kind === 'later') - Number(b.kind === 'later'))
   const shown = bar.more ? options : options.slice(0, 3)
   const f = forecastOf(view, card), box = !card.timebox && card.estimateMin && card.estimateMin < f.min && st.loadMin + card.estimateMin <= st.capacity.min + 5 ? card.estimateMin : null
+  const line = bar.why === 'rest' ? `Вихідний, до ${dur(st.capacity.min)} без питань` : `Не влазить ${dur(Math.max(5, need))}`
+  if (!bar.open) return <button type="button" className="line-out" onClick={() => app.bar({ ...bar, open: true })}><b>{line}</b><small>Справа лишилась у воді. Що можна зробити?</small></button>
   return <>
-    <T warn>{bar.why === 'rest' ? `Вихідний, до ${dur(st.capacity.min)} без питань` : `Не влазить ${dur(Math.max(5, need))}`}</T>
+    <T warn>{line}</T>
     <S>Те, що нижче риски, ще не план.</S>
     <Acts col>
       {box && <Act onClick={() => app.box(card.id)} note="відміряний час замість міри Майстра">Рівно {dur(box)} і стоп</Act>}
@@ -252,6 +254,7 @@ function Why() {
     <ul className="parts">{c.parts.map((p, i) => <li key={i}>{capReason(p.why, p.min)}</li>)}
       {st.cards.some(x => x.heavyMin > 0) && <li>Третя важка справа займає в півтора раза більше місця</li>}
       {worked > 0 && <li>Уже зроблено {dur(worked)}</li>}
+      {c.homeMin > 0 && <li>І окремо {dur(c.homeMin)} для дому: побут метра не займає</li>}
       {w.level === 'red' && <li>За сім днів разом вийшло {dur(w.min)}. Понад 55 годин на тиждень зроблене вже не додається, а помилок більшає</li>}</ul>
     {today && <><S>Скільки вільного часу сьогодні насправді?</S>
       <div className="sizes free-row">{[60, 120, 180, 240, 360, 480].map(m => <button key={m} type="button" aria-pressed={m === now} disabled={m > now && worked > 0} onClick={() => app.setFreeToday(m)}>{dur(m)}</button>)}</div>
@@ -268,7 +271,7 @@ function Suggest() {
   const rest = kindOf(view, day) !== 'work'
   return <>
     <T>{rest ? 'Вихідний. Що забажаєш' : `Що ляже в ${dur(Math.max(15, st.freeMin))}`}</T>
-    {picks.length > 0 ? <div className="sug">{picks.map(p => { const c = view.world.cards[p.cardId]!; return <button key={p.cardId} type="button" onClick={() => app.acceptPicks([p])}><span>{c.title}</span><small>{[p.portionMin !== null ? `шматок на ${dur(p.portionMin)}` : dur(p.costMin), where(view.world, c), WHY[p.why]].filter(Boolean).join(', ')}</small></button> })}</div>
+    {picks.length > 0 ? <div className="sug">{picks.map(p => { const c = view.world.cards[p.cardId]!; return <button key={p.cardId} type="button" onClick={() => app.acceptPicks([p])}><span>{c.title}</span><small>{[p.portionMin !== null ? `шматок на ${dur(p.portionMin)}` : dur(p.costMin), where(view.world, c), whyOf(view.world, c, p.why)].filter(Boolean).join(', ')}</small></button> })}</div>
       : <S>{today && !rest ? 'Нічого не проситься. Порожнє місце теж добре.' : 'Вибери у воді й поклади сюди.'}</S>}
     <Acts><Act onClick={() => app.go('sea')}>Уся вода</Act><Act onClick={shut}>Лишити вільним</Act></Acts>
   </>

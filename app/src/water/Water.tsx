@@ -105,7 +105,7 @@ export function Water({ inert }: { inert: boolean }) {
       <form className="water-head" onSubmit={e => { e.preventDefault(); send() }}>
         <input
           ref={input} className="add" type="text" enterKeyHint={find ? 'search' : 'done'} autoComplete="off" value={text}
-          placeholder={find ? 'Що шукаємо' : desk ? 'Кинь думку у воду' : 'Кинь у воду, що в голові'} aria-label={find ? 'Шукати у воді' : 'Нова думка'}
+          placeholder={find ? 'Що шукаємо' : desk ? 'Кинь думку у воду' : ui.place === 'sea' ? 'Нова думка' : 'Кинь у воду, що в голові'} aria-label={find ? 'Шукати у воді' : 'Нова думка'}
           onChange={e => setText(e.target.value)}
           onPaste={e => { const t = e.clipboardData.getData('text'); if (!find && /\n/.test(t.trim())) { e.preventDefault(); app.capture(t) } }}
           onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); if (find || text) { setText(''); setFind(false) } else e.currentTarget.blur() } }}

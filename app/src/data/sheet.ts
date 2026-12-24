@@ -34,7 +34,7 @@ export interface Layout {
   endMin: Min
   height: number
   /** Ланки метра: година за годиною. folded: сьогодні цієї години немає. */
-  links: { n: number; y: number; h: number; folded: boolean }[]
+  links: { n: number; y: number; h: number; folded: boolean; home?: boolean }[]
 }
 
 export const HALF_MAX = 15
@@ -43,7 +43,7 @@ export const HALF_MAX = 15
  * Висота картки дорівнює її часу, але палець мусить у неї влучити. Тож короткі розтягують аркуш,
  * і метр разом із рискою межі розтягується так само: видиме завжди збігається з полічиним.
  */
-export function layoutDay(rows: readonly { cardId: Id; costMin: Min }[], o: { cap: Min; full: Min; ppm: number; min: number; evening: number }): Layout {
+export function layoutDay(rows: readonly { cardId: Id; costMin: Min }[], o: { cap: Min; full: Min; ppm: number; min: number; evening: number; /** Скільки окремого місця вже зайняв побут: метр довшає на окрему ланку. */ home?: Min }): Layout {
   const boxes: Box[] = []
   const marks: [Min, number][] = [[0, 0]]
   let m = 0, y = 0
@@ -67,14 +67,22 @@ export function layoutDay(rows: readonly { cardId: Id; costMin: Min }[], o: { ca
     }
     return y + (min - m) * o.ppm
   }
-  const capY = Math.round(at(o.cap))
-  const links = []
+  const home = o.home ?? 0, end = o.cap + home, capY = Math.round(at(end))
+  const links: Layout['links'] = []
+  const link = (n: number, from: Min, to: Min, more: { folded?: boolean; home?: boolean } = {}) => {
+    const a = Math.round(at(from)), b = Math.round(at(to))
+    links.push({ n, y: a, h: b - a, folded: false, ...more })
+  }
   const top = Math.max(o.full, o.cap)
   for (let n = 0; n * 60 < top; n++) {
-    const a = at(n * 60), b = at(Math.min(top, (n + 1) * 60))
-    links.push({ n: n + 1, y: Math.round(a), h: Math.round(b - a), folded: n * 60 >= o.cap - 1 })
+    const from = n * 60, to = Math.min(top, from + 60), folded = from >= o.cap - 1
+    if (folded && home && !links.some(l => l.home)) link(0, o.cap, end, { home: true })
+    // Ланка, яку сьогодні складено частково, ділиться на дві: видно, скільки саме забрано.
+    if (!folded && to > o.cap + 1) { link(n + 1, from, o.cap); if (home) link(0, o.cap, end, { home: true }); link(0, end, to + home, { folded: true }) }
+    else link(n + 1, from + (folded ? home : 0), to + (folded ? home : 0), { folded })
   }
-  return { boxes: boxes.map(b => ({ ...b, y: Math.round(b.y), h: Math.round(b.h) })), capY, capMin: o.cap, endY: Math.round(y), endMin: m, links, height: Math.round(Math.max(capY + o.evening, y + 12)) }
+  if (home && !links.some(l => l.home)) link(0, o.cap, end, { home: true })
+  return { boxes: boxes.map(b => ({ ...b, y: Math.round(b.y), h: Math.round(b.h) })), capY, capMin: end, endY: Math.round(y), endMin: m, links, height: Math.round(Math.max(capY + o.evening, y + 12)) }
 }
 
 /** Між якими справами ляже нова, якщо відпустити її на висоті y. */
