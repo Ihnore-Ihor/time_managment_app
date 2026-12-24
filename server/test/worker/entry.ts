@@ -3,11 +3,34 @@ import worker, { Person as RealPerson, Registry as RealRegistry, type Env } from
 
 let shift = 0;
 
+/** Лічить записані рядки так, як їх рахує Cloudflare. */
+function counting(sql: SqlStorage, count: { written: number }): SqlStorage {
+  return new Proxy(sql, {
+    get(target, key) {
+      if (key !== "exec") {
+        const value = Reflect.get(target, key, target) as unknown;
+        return typeof value === "function" ? value.bind(target) : value;
+      }
+      return (query: string, ...bindings: unknown[]) => {
+        const cursor = target.exec(query, ...bindings);
+        count.written += cursor.rowsWritten;
+        return cursor;
+      };
+    },
+  });
+}
+
 export class Person extends RealPerson {
+  private readonly count = { written: 0 };
+  constructor(ctx: DurableObjectState, env: unknown) {
+    super(ctx, env);
+    (this as unknown as { sql: SqlStorage }).sql = counting(ctx.storage.sql, this.count);
+  }
   protected override now(): number {
     return Date.now() + shift;
   }
-  override fetch(): Response {
+  override fetch(request: Request): Response {
+    if (request.url.endsWith("/cost")) return Response.json({ ...this.count, bytes: this.ctx.storage.sql.databaseSize });
     return dump(this.ctx.storage.sql);
   }
 }
@@ -36,6 +59,9 @@ export default {
     if (url.pathname === "/test/shift") {
       shift = Number(url.searchParams.get("ms"));
       return new Response(null);
+    }
+    if (url.pathname === "/test/cost") {
+      return env.PERSON.get(env.PERSON.idFromString(url.searchParams.get("person")!)).fetch("http://x/cost");
     }
     if (url.pathname === "/test/dump") {
       // Усе, що сервер тримає в себе: щоб перевірити, що секретів там немає.
