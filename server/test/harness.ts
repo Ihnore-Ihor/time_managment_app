@@ -21,7 +21,7 @@ export type Mishap = "lost-request" | "lost-response" | "html-instead" | null;
 export class TestServer {
   private constructor(
     private readonly harness: TestHarness,
-    private readonly base: string,
+    readonly base: string,
   ) {}
 
   static async start(options: { ownerCode?: string | null } = {}): Promise<TestServer> {

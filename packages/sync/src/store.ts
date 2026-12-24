@@ -123,7 +123,7 @@ export class Store<S extends Schema> {
     store.adopt(snapshot.records, snapshot.meta, snapshot.rev);
     if (options.channel && typeof BroadcastChannel !== "undefined") {
       store.channel = new BroadcastChannel(options.channel);
-      store.channel.onmessage = (event: MessageEvent<Message>) => void store.onMessage(event.data);
+      store.channel.onmessage = (event: { data: Message }) => void store.onMessage(event.data);
     }
     if (isNew) store.setMeta({ device });
     // Поки читали, інша вкладка могла записати своє, а повідомлення ми ще не слухали.

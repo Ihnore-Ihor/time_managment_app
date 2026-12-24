@@ -40,6 +40,6 @@ export function normalizeCode(input: string, length: number): string | null {
 }
 
 /** Сервер зберігає лише відбиток коду. Призначення входить у відбиток, щоб коди не плуталися. */
-export function hashCode(kind: "invite" | "link", code: string): Promise<string> {
+export function hashCode(kind: "invite" | "link" | "agent", code: string): Promise<string> {
   return sha256Text(`${kind}-code-v1:${code}`);
 }

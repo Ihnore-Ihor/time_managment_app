@@ -35,7 +35,7 @@ export class Person extends RealPerson {
   }
 }
 
-const TABLES = ["people", "invites", "links", "failures", "meta", "devices", "records"];
+const TABLES = ["people", "invites", "links", "failures", "meta", "devices", "records", "agents", "agent_keys", "agent_adds", "agent_codes"];
 
 function dump(sql: SqlStorage): Response {
   const known = new Set(sql.exec<{ name: string }>("SELECT name FROM sqlite_master").toArray().map((row) => row.name));

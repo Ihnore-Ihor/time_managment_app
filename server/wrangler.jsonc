@@ -19,10 +19,11 @@
     "Registry": { "type": "durable-object", "storage": "sqlite" }
   },
   // Файли програми віддаються без участі коду, тож не витрачають денної межі.
+  // /mcp і /.well-known потрібні Claude: там відповідає код, а не програма.
   "assets": {
     "directory": "./public",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/mcp", "/.well-known/*"]
   },
   "observability": { "enabled": false }
 }

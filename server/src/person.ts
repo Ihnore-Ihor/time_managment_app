@@ -11,6 +11,8 @@ import {
   type Op, type RecordChange, type RejectedOp, type SyncRequest, type SyncResponse,
 } from "../../packages/sync/src/protocol.ts";
 import { stampDevice, stampMs, wins, type Stamp } from "../../packages/sync/src/stamp.ts";
+import { Agents, type Agent, type NewAgent } from "./agents.ts";
+import { Desk } from "./desk.ts";
 import { failure, type Result } from "./errors.ts";
 
 /** Поле в базі: значення, мітка, номер зміни і, для довгих текстів, мітка попередньої версії. */
@@ -45,6 +47,8 @@ export class Person extends DurableObject<unknown> {
   private ready = false;
   /** Відра частоти: у пам'яті, бо після сну об'єкта все одно минув час. */
   private readonly buckets = new Map<string, { tokens: number; at: number }>();
+  private readonly agents = new Agents(() => this.sql, () => this.now());
+  private desk: Desk | null = null;
 
   constructor(ctx: DurableObjectState, env: unknown) {
     super(ctx, env);
@@ -57,7 +61,11 @@ export class Person extends DurableObject<unknown> {
 
   /** Об'єкт без бази не створює її від самого запиту: чужі спроби не залишають сліду. */
   private exists(): boolean {
-    this.ready ||= this.sql.exec("SELECT 1 FROM sqlite_master WHERE name = 'meta'").toArray().length > 0;
+    if (!this.ready && this.sql.exec("SELECT 1 FROM sqlite_master WHERE name = 'meta'").toArray().length > 0) {
+      // Таблиці, яких не було в першій версії: у давніших баз вони з'являються тут.
+      this.sql.exec(Agents.schema);
+      this.ready = true;
+    }
     return this.ready;
   }
 
@@ -171,6 +179,7 @@ export class Person extends DurableObject<unknown> {
     if (!known) return failure("not-found");
     // Прохання стерти можна додати й згодом, але не зняти.
     this.sql.exec("UPDATE devices SET revoked = 1, wipe = max(wipe, ?) WHERE id = ?", wipe ? 1 : 0, target);
+    if (wipe) this.agents.dropFrom(target);
     this.buckets.delete(target);
     return { ok: { done: true } };
   }
@@ -182,7 +191,60 @@ export class Person extends DurableObject<unknown> {
   /** Стерти все. Після цього жоден ключ не діє. */
   async destroy(): Promise<void> {
     this.ready = false;
+    this.desk = null;
     await this.ctx.storage.deleteAll();
+  }
+
+  // ── Claude ─────────────────────────────────────────────────────────────
+
+  addAgent(agent: NewAgent): Result<{ done: true }> {
+    if (!this.exists()) return failure("unauthorized");
+    if (this.meta("blocked") === "1") return failure("blocked");
+    this.ctx.storage.transactionSync(() => this.agents.add(agent));
+    return { ok: { done: true } };
+  }
+
+  /** Код або ключ поновлення на нову пару ключів. false: не діє, людина має дозволити знову. */
+  renewAgent(
+    from: { code: string; client: string; redirect: string; challenge: string } | { refresh: string },
+    next: { access: string; refresh: string },
+  ): boolean {
+    if (!this.exists()) return false;
+    return this.ctx.storage.transactionSync(() =>
+      "code" in from ? this.agents.redeem(from.code, from, next) : this.agents.refresh(from.refresh, next));
+  }
+
+  agent(access: string): Result<Agent> {
+    const agent = this.exists() ? this.agents.find(access) : null;
+    if (!agent) return failure("unauthorized");
+    const wait = this.takeToken(`agent:${agent.id}`, 120, 1);
+    return wait > 0 ? failure("rate-limited", { retryAfter: wait }) : { ok: agent };
+  }
+
+  agentList(device: string, hash: string): Result<{ agents: ReturnType<Agents["list"]> }> {
+    const session = this.authorize(device, hash);
+    return session.error ? session : { ok: { agents: this.agents.list() } };
+  }
+
+  dropAgent(device: string, hash: string, id: string): Result<{ done: true }> {
+    const session = this.authorize(device, hash);
+    if (session.error) return session;
+    return this.agents.drop(id) ? { ok: { done: true } } : failure("not-found");
+  }
+
+  /** Одна дія Claude: ті самі правила й те саме злиття, що й для пристрою людини. */
+  async act(access: string, tool: string, args: string): Promise<Result<{ text: string; failed: boolean }>> {
+    const found = this.agent(access);
+    if (found.error) return found;
+    if (this.meta("blocked") === "1") return failure("blocked");
+    if (this.sql.databaseSize > Desk.maxBytes) return failure("storage-full");
+    this.desk ??= new Desk({
+      now: () => this.now(),
+      exchange: (cursor, ops) => this.ctx.storage.transactionSync(() => this.exchange(cursor, ops, this.now())),
+      answered: (key) => this.agents.answered(key),
+      remember: (key, answer) => this.agents.remember(key, answer),
+    });
+    return this.desk.run(tool, args, found.ok.zone);
   }
 
   // ── Синхронізація ──────────────────────────────────────────────────────
@@ -213,21 +275,24 @@ export class Person extends DurableObject<unknown> {
       // Мітка з майбутнього перемагала б усіх, доки той час не настане.
       if (typeof op?.s === "string" && opProblem(op) === null && stampMs(op.s) > latest) return failure("clock", { now });
     }
-    return this.ctx.storage.transactionSync(() => {
-      // Записи ніколи не зникають, тож найбільший номер і є лічильником.
-      const last = this.sql.exec<{ last: number | null }>("SELECT max(seq) AS last FROM records").one().last ?? 0;
-      if (cursor > last) {
-        return { ok: JSON.stringify({ now, cursor: 0, more: false, reset: true, changes: [], rejected: [] } satisfies SyncResponse) };
-      }
-      const pushed = this.push(ops, last, now);
-      if (pushed.error) return pushed;
-      const page = this.pull(cursor, pushed.ok.echo);
-      const response: SyncResponse = {
+    const answer = this.ctx.storage.transactionSync(() => this.exchange(cursor, ops, now));
+    return answer.error ? answer : { ok: JSON.stringify(answer.ok) };
+  }
+
+  /** Прийняти зміни й віддати те, чого той, хто питає, ще не бачив. */
+  private exchange(cursor: number, ops: Op[], now: number): Result<SyncResponse> {
+    // Записи ніколи не зникають, тож найбільший номер і є лічильником.
+    const last = this.sql.exec<{ last: number | null }>("SELECT max(seq) AS last FROM records").one().last ?? 0;
+    if (cursor > last) return { ok: { now, cursor: 0, more: false, reset: true, changes: [], rejected: [] } };
+    const pushed = this.push(ops, last, now);
+    if (pushed.error) return pushed;
+    const page = this.pull(cursor, pushed.ok.echo);
+    return {
+      ok: {
         now, cursor: page.cursor, more: page.more,
         changes: [...pushed.ok.corrections, ...page.changes], rejected: pushed.ok.rejected,
-      };
-      return { ok: JSON.stringify(response) };
-    });
+      },
+    };
   }
 
   private push(

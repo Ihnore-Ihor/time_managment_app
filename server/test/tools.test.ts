@@ -1,0 +1,109 @@
+/** Тисячі випадкових дій Claude поспіль: правила людини мають вистояти після кожної. */
+import { expect, test } from "vitest";
+import {
+  addDays, apply, closeDay, dayState, emptyWorld, look, newCard, place, start, stop,
+  type Change, type View, type World,
+} from "../../packages/rules/src/index.ts";
+import { TOOLS, readArgs, tooHeavy } from "../src/tools.ts";
+
+function random(seed: number) {
+  const next = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const int = (max: number) => Math.floor(next() * max);
+  const pick = <T>(list: readonly T[]): T | undefined => list[int(list.length)];
+  return { next, int, pick, maybe: <T>(share: number, value: () => T) => (next() < share ? value() : undefined) };
+}
+type Random = ReturnType<typeof random>;
+
+const clean = (value: object) => Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined));
+
+function randomArgs(name: string, view: View, r: Random): object {
+  const { world } = view;
+  const card = () => r.pick(Object.keys(world.cards)) ?? "нема";
+  const goal = () => r.pick(Object.keys(world.goals)) ?? "нема";
+  const section = () => r.pick(Object.keys(world.directions)) ?? "нема";
+  const day = () => addDays(view.day, r.int(9) - (r.next() < 0.1 ? 3 : 0));
+  const min = () => 1 + r.int(r.next() < 0.1 ? 900 : 150);
+  const many = <T>(most: number, make: () => T) => Array.from({ length: 1 + r.int(most) }, make);
+  switch (name) {
+    case "get_plan": return clean({ from: r.maybe(0.5, day), days: r.maybe(0.7, () => 1 + r.int(14)), suggest: r.maybe(0.5, () => true) });
+    case "list_tasks": return clean({ status: r.pick(["open", "waiting", "sleeping", "done"]), goal_id: r.maybe(0.2, goal), unplanned: r.maybe(0.3, () => true), query: r.maybe(0.2, () => "справа") });
+    case "add_tasks": return { tasks: many(5, () => { const done = r.maybe(0.1, () => true); return clean({
+      title: `Справа ${r.int(1000)}`, estimate_min: r.maybe(0.7, min), day: done ? undefined : r.maybe(0.7, day), due: r.maybe(0.3, day), section_id: r.maybe(0.2, section), energy: r.maybe(0.4, () => r.pick(["light", "heavy"])),
+      repeat_every_days: r.maybe(0.1, () => 1 + r.int(9)), steps: r.maybe(0.2, () => ["а", "б"]), done, actual_min: done && r.maybe(0.5, min),
+    }); }) };
+    case "update_task": return clean({ id: card(), title: r.maybe(0.3, () => "Інша"), estimate_min: r.maybe(0.5, () => r.pick([null, min()])), due: r.maybe(0.3, () => r.pick([null, day()])), energy: r.maybe(0.3, () => r.pick(["light", "heavy"])), section_id: r.maybe(0.2, () => r.pick([null, section()])), repeat_every_days: r.maybe(0.1, () => r.pick([null, 2])), add_steps: r.maybe(0.1, () => ["ще"]) });
+    case "move_tasks": return { moves: many(5, () => clean({ id: card(), day: r.next() < 0.2 ? null : day(), portion_min: r.maybe(0.2, () => 5 + r.int(90)) })) };
+    case "set_task_status": return clean({ id: card(), status: r.pick(["done", "open", "waiting", "sleeping"]), until: r.maybe(0.5, day), actual_min: r.maybe(0.3, min) });
+    case "split_task": return { id: card(), parts: Array.from({ length: 2 + r.int(4) }, (_, n) => clean({ title: `Частина ${n}`, estimate_min: r.maybe(0.8, min) })) };
+    case "add_goal": return clean({ title: "Ціль", sections: many(4, () => "Відсік"), due: r.maybe(0.3, day) });
+    case "update_goal": return clean({ id: goal(), state: r.maybe(0.5, () => r.pick(["active", "asleep"])), title: r.maybe(0.3, () => "Нова назва"), add_sections: r.maybe(0.3, () => ["Ще відсік"]), due: r.maybe(0.2, () => null) });
+  }
+  return {};
+}
+
+/** Скільки незробленого лежить понад межу. */
+const excess = (view: View, day: string) => { const { loadMin, capacity } = dayState(view, day); return Math.max(0, loadMin - capacity.min - 5); };
+const openMin = (view: View, day: string) => dayState(view, day).cards.reduce((sum, card) => sum + (card.done ? 0 : card.costMin), 0);
+
+test.each([1, 2, 3, 4, 5, 6, 7, 8])("жодна дія не перевантажує день, не видаляє й не закриває (насіння %i)", (seed) => {
+  const r = random(seed);
+  let world: World = emptyWorld({ free: [240, 180, 300, 120, 240, 60, 0] });
+  let at = Date.UTC(2026, 9, 19, 6);
+  let ids = 0;
+  const newId = () => `id${seed}x${(ids += 1)}`;
+  const see = () => look(world, { at, zone: "Europe/Kyiv" });
+  let changed = 0;
+
+  for (let step = 0; step < 250; step++) {
+    at += r.int(40) * 60_000;
+    let view = see();
+    if (r.next() < 0.15) {
+      // Людина теж щось робить, зокрема й те, чого Claude не може.
+      const cardId = r.pick(Object.keys(world.cards));
+      const own: (() => Change[])[] = [
+        () => { const put = cardId ? place(view, cardId, { push: true }) : null; return put?.ok ? put.changes : []; },
+        () => { const work = cardId ? start(view, cardId, newId) : null; return work?.ok ? work.changes : []; },
+        () => stop(view),
+        () => closeDay(view).changes,
+        () => [newCard(world, view.now, newId(), "Моя", { estimateMin: 30 })],
+      ];
+      world = apply(world, r.pick(own)!());
+      view = see();
+    }
+    const tool = r.pick(TOOLS)!;
+    const args = readArgs(tool, JSON.stringify(randomArgs(tool.name, view, r)));
+    if (typeof args === "string") throw new Error(args);
+    const answer = tool.run(view, args, newId);
+    if (typeof answer === "string") { expect(answer.length).toBeGreaterThan(20); continue; }
+    if (tooHeavy(view, answer.changes)) continue;
+    if (tool.reads) expect(answer.changes).toEqual([]);
+    world = apply(world, answer.changes);
+    const after = see();
+    expect(JSON.stringify(answer.data(after)).length).toBeLessThan(150_000);
+    changed += answer.changes.length > 0 ? 1 : 0;
+
+    for (const change of answer.changes) expect(["cards", "placements", "sessions", "goals", "directions", "moves"], `${tool.name}: ${change.table}`).toContain(change.table);
+    for (const [id, was] of Object.entries(view.world.cards)) {
+      expect(world.cards[id], tool.name).toBeDefined();
+      if (was.state !== "released") expect(world.cards[id]!.state, tool.name).not.toBe("released");
+    }
+    for (const id of Object.keys(view.world.goals)) expect(["active", "asleep"]).toContain(world.goals[id]!.state);
+    expect(world.days).toEqual(view.world.days);
+    // Зроблене уточнює прогнози решти, тож важчим може стати й те, чого Claude не чіпав. Нового понад межу не буває ніколи.
+    const learned = Object.values(world.cards).some((card) => card.state === "done" && card !== view.world.cards[card.id]);
+    for (let n = 0; n < 12; n++) {
+      const day = addDays(view.day, n);
+      if (excess(after, day) === 0) continue;
+      const words = `${tool.name} ${JSON.stringify(args)}: ${day} ${JSON.stringify([dayState(view, day), dayState(after, day)])}`;
+      if (!learned) expect(openMin(after, day), words).toBeLessThanOrEqual(openMin(view, day));
+      const had = new Set(dayState(view, day).cards.map((card) => card.cardId));
+      if (learned) expect(dayState(after, day).cards.filter((card) => !card.done && !had.has(card.cardId)), words).toEqual([]);
+    }
+  }
+  expect(changed).toBeGreaterThan(50);
+});

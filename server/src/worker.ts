@@ -1,11 +1,13 @@
 /**
- * Вхідні двері. Програму Cloudflare віддає сама, не будячи цей код;
- * сюди доходить лише /api/*.
+ * Вхідні двері. Програму Cloudflare віддає сама, не будячи цей код; сюди
+ * доходять лише /api/* і двері для Claude: /mcp та /.well-known/*.
  */
 import { hashCode, normalizeCode, INVITE_LENGTH, LINK_LENGTH } from "../../packages/sync/src/codes.ts";
 import { sha256Text } from "../../packages/sync/src/bytes.ts";
 import { LIMITS } from "../../packages/sync/src/protocol.ts";
 import { failure, reply, respond, type Result } from "./errors.ts";
+import { answerMcp, MCP_BODY_BYTES } from "./mcp.ts";
+import { askToSignIn, authorize, register, resourceMetadata, serverMetadata, token, unpack, type Doors } from "./oauth.ts";
 import { Person } from "./person.ts";
 import { Registry } from "./registry.ts";
 
@@ -43,9 +45,12 @@ export default {
 async function route(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const [root, area, item, ...rest] = url.pathname.split("/").slice(1);
+  if (url.pathname === "/mcp") return mcp(request, env, url.origin);
+  if (root === ".well-known" && request.method === "GET") return wellKnown(url);
   if (root !== "api" || rest.length > 0) return respond(failure("not-found"));
   const what = `${request.method} ${area}${item === undefined ? "" : "/*"}`;
   const registry = env.REGISTRY.get(env.REGISTRY.idFromName("registry"));
+  if (area === "oauth") return oauth(request, env, registry, `${request.method} ${item}`);
 
   switch (what) {
     case "GET health":
@@ -75,6 +80,9 @@ async function route(request: Request, env: Env): Promise<Response> {
     return respond(answer);
   }
 
+  if (what === "GET agents") return respond(await key.stub.agentList(key.device, key.hash));
+  if (what === "DELETE agents/*") return respond(await key.stub.dropAgent(key.device, key.hash, item!));
+
   const kind = what === "DELETE me" ? "leaving" : request.method === "GET" ? "usual" : "rare";
   const session = await key.stub.authorize(key.device, key.hash, kind);
   if (session.error) return respond(session);
@@ -84,6 +92,13 @@ async function route(request: Request, env: Env): Promise<Response> {
       return reply({ person: key.person, ...session.ok });
     case "POST link-codes":
       return reply(await registry.createLink(key.person));
+    case "POST agent-codes": {
+      const body = await readJson(request);
+      if (body.error) return respond(body);
+      const { zone, language } = body.ok;
+      if (!isZone(zone) || (language !== "uk" && language !== "en")) return respond(failure("bad-request"));
+      return reply(await registry.createAgentCode(key.person, { device: key.device, zone, language }));
+    }
     case "PUT recovery": {
       const body = await readJson(request);
       if (body.error) return respond(body);
@@ -125,6 +140,57 @@ async function route(request: Request, env: Env): Promise<Response> {
     }
   }
   return respond(failure("not-found"));
+}
+
+// ── Claude ───────────────────────────────────────────────────────────────
+
+function wellKnown(url: URL): Response {
+  if (["/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"].includes(url.pathname)) return resourceMetadata(url.origin);
+  if (url.pathname === "/.well-known/oauth-authorization-server") return serverMetadata(url.origin);
+  return respond(failure("not-found"));
+}
+
+async function oauth(request: Request, env: Env, registry: RegistryStub, what: string): Promise<Response> {
+  const doors: Doors = { registry, person: (id) => personStub(env, id), address: () => addressOf(request) };
+  if (what === "GET authorize") return authorize(request, null, doors);
+  if (what === "POST register") {
+    const body = await readJson(request);
+    return body.error ? respond(body) : register(body.ok);
+  }
+  if (what !== "POST authorize" && what !== "POST token") return respond(failure("not-found"));
+  const body = await readBody(request, LIMITS.smallBodyBytes, "application/x-www-form-urlencoded");
+  if (body.error) return respond(body);
+  const form = new URLSearchParams(body.ok);
+  return what === "POST token" ? token(new URL(request.url).origin, form, doors) : authorize(request, form, doors);
+}
+
+/** Сюди пише Claude. Чужа сторінка в браузері теж могла б, тому незнайоме походження відкидаємо. */
+async function mcp(request: Request, env: Env, origin: string): Promise<Response> {
+  const from = request.headers.get("origin");
+  if (from !== null && ![origin, "https://claude.ai", "https://claude.com"].includes(from) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(from)) {
+    return respond(failure("forbidden"));
+  }
+  const header = request.headers.get("authorization");
+  const key = unpack("pa", /^Bearer +(\S+)$/i.exec(header ?? "")?.[1] ?? "");
+  const stub = key && personStub(env, key.person);
+  if (!key || !stub) return askToSignIn(origin, header !== null);
+  const access = await sha256Text(key.secret);
+  const agent = await stub.agent(access);
+  if (agent.error) return agent.error.code === "unauthorized" ? askToSignIn(origin, true) : respond(agent);
+
+  if (request.method !== "POST") return new Response(null, { status: 405, headers: { allow: "POST" } });
+  const body = await readBody(request, MCP_BODY_BYTES);
+  if (body.error) return respond(body);
+  return answerMcp(request, body.ok, { language: agent.ok.language, act: (tool, args) => stub.act(access, tool, args) });
+}
+
+function isZone(value: unknown): value is string {
+  if (typeof value !== "string" || value.length > 64) return false;
+  try {
+    return Boolean(new Intl.DateTimeFormat("en", { timeZone: value }));
+  } catch {
+    return false;
+  }
 }
 
 // ── Вхід ─────────────────────────────────────────────────────────────────
@@ -213,9 +279,9 @@ async function readKey(request: Request, env: Env): Promise<Key | null> {
 }
 
 /** Читає не більше, ніж дозволено, хоч би що казав заголовок. */
-async function readBody(request: Request, limit: number): Promise<Result<string>> {
-  // Лише JSON: звичайна форма на чужому сайті такого запиту надіслати не може.
-  if (!request.headers.get("content-type")?.startsWith("application/json")) return failure("bad-request");
+async function readBody(request: Request, limit: number, type = "application/json"): Promise<Result<string>> {
+  // Зазвичай лише JSON: звичайна форма на чужому сайті такого запиту надіслати не може.
+  if (!request.headers.get("content-type")?.toLowerCase().startsWith(type)) return failure("bad-request");
   if (Number(request.headers.get("content-length") ?? 0) > limit) return failure("too-large");
   if (!request.body) return failure("bad-request");
   const chunks: Uint8Array[] = [];

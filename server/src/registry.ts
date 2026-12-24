@@ -5,7 +5,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { newCode, hashCode, INVITE_LENGTH, LINK_LENGTH } from "../../packages/sync/src/codes.ts";
 import { randomNode } from "../../packages/sync/src/bytes.ts";
-import { LIMITS } from "../../packages/sync/src/protocol.ts";
+import { LIMITS, type Language } from "../../packages/sync/src/protocol.ts";
 import { failure, type Result } from "./errors.ts";
 
 export type Role = "owner" | "friend";
@@ -24,6 +24,13 @@ export interface InviteRow {
   created: number;
   expires: number;
   usedBy: string | null;
+}
+
+/** Звідки взявся дозвіл: який пристрій його дав, де живе людина і якою мовою вона читає. */
+export interface AgentOrigin {
+  device: string;
+  zone: string;
+  language: Language;
 }
 
 const MINUTE = 60_000;
@@ -50,6 +57,10 @@ export class Registry extends DurableObject<unknown> {
       ) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS links (
         code TEXT PRIMARY KEY, person TEXT NOT NULL, expires INTEGER NOT NULL, device TEXT
+      ) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS agent_codes (
+        code TEXT PRIMARY KEY, person TEXT NOT NULL, expires INTEGER NOT NULL,
+        device TEXT NOT NULL, zone TEXT NOT NULL, language TEXT NOT NULL, request TEXT
       ) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS failures (
         address TEXT PRIMARY KEY, count INTEGER NOT NULL, until INTEGER NOT NULL
@@ -186,6 +197,38 @@ export class Registry extends DurableObject<unknown> {
 
   dropLinks(person: string): void {
     this.sql.exec("DELETE FROM links WHERE person = ? AND device IS NULL", person);
+    this.sql.exec("DELETE FROM agent_codes WHERE person = ? AND request IS NULL", person);
+  }
+
+  /** Код, яким людина дозволяє Claude працювати зі своїми справами. */
+  async createAgentCode(person: string, from: AgentOrigin): Promise<{ code: string; expires: number }> {
+    const code = newCode(LINK_LENGTH);
+    const hash = await hashCode("agent", code);
+    const now = this.now();
+    const expires = now + LIMITS.linkMinutes * MINUTE;
+    this.sql.exec("DELETE FROM agent_codes WHERE expires <= ? OR (person = ? AND request IS NULL)", now, person);
+    this.sql.exec(
+      "INSERT INTO agent_codes (code, person, expires, device, zone, language) VALUES (?, ?, ?, ?, ?, ?)",
+      hash, person, expires, from.device, from.zone, from.language,
+    );
+    return { code, expires };
+  }
+
+  /** `request` є відбитком запиту на дозвіл: двічі натиснута кнопка не спалює коду, а інший запит його вже не візьме. */
+  useAgentCode(input: { codeHash: string; request: string; address: string }): Result<{ person: string } & AgentOrigin> {
+    const wait = this.locked(input.address);
+    if (wait > 0) return failure("rate-limited", { retryAfter: wait });
+    const row = this.sql
+      .exec<{ person: string; expires: number; device: string; zone: string; language: Language; request: string | null }>(
+        "SELECT person, expires, device, zone, language, request FROM agent_codes WHERE code = ?", input.codeHash,
+      )
+      .toArray()[0];
+    if (!row) return this.failed(input.address, "bad-code");
+    if (row.expires <= this.now()) return this.failed(input.address, "expired-code");
+    if (row.request !== null && row.request !== input.request) return this.failed(input.address, "used-code");
+    if (row.request === null) this.sql.exec("UPDATE agent_codes SET request = ? WHERE code = ?", input.request, input.codeHash);
+    const { person, device, zone, language } = row;
+    return { ok: { person, device, zone, language } };
   }
 
   setRecovery(person: string, recovery: string): Result<{ done: true }> {
@@ -197,6 +240,7 @@ export class Registry extends DurableObject<unknown> {
 
   removePerson(person: string): void {
     this.sql.exec("DELETE FROM links WHERE person = ?", person);
+    this.sql.exec("DELETE FROM agent_codes WHERE person = ?", person);
     this.sql.exec("DELETE FROM people WHERE id = ?", person);
   }
 

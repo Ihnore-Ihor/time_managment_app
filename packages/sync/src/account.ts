@@ -7,6 +7,7 @@
  */
 import { randomBytes, randomNode, sha256Text, toBase64Url } from "./bytes.ts";
 import { INVITE_LENGTH, LINK_LENGTH, normalizeCode } from "./codes.ts";
+import type { Language } from "./protocol.ts";
 import type { SyncEngine } from "./engine.ts";
 import type { Schema, Store } from "./store.ts";
 import { HttpTransport, ServerError, type Credentials } from "./transport.ts";
@@ -27,6 +28,15 @@ export interface DeviceInfo {
   /** Коли востаннє звертався до сервера, з точністю до години. */
   seen: number;
   current: boolean;
+}
+
+/** Підключення Claude: читає план і вносить зміни від імені людини. */
+export interface AgentInfo {
+  id: string;
+  /** Куди віддано дозвіл: `claude.ai` або `localhost` (програма на комп'ютері). */
+  host: string;
+  created: number;
+  seen: number;
 }
 
 export interface InviteInfo {
@@ -190,6 +200,26 @@ export class Account<S extends Schema> {
    */
   async revokeDevice(id: string, wipe = false): Promise<void> {
     await this.authed("DELETE", `/api/devices/${encodeURIComponent(id)}${wipe ? "?wipe=1" : ""}`);
+  }
+
+  // ── Claude ─────────────────────────────────────────────────────────────
+
+  /**
+   * Код, яким людина дозволяє Claude бачити план і вносити зміни: 8 знаків,
+   * 10 хвилин, один раз. Його вводять на сторінці, яку відкриє Claude.
+   */
+  createAgentCode(language: Language): Promise<{ code: string; expires: number }> {
+    const { timeZone: zone } = Intl.DateTimeFormat().resolvedOptions();
+    return this.authed("POST", "/api/agent-codes", { zone, language });
+  }
+
+  agents(): Promise<AgentInfo[]> {
+    return this.authed<{ agents: AgentInfo[] }>("GET", "/api/agents").then((body) => body.agents);
+  }
+
+  /** Забрати в Claude доступ. Діє одразу; те, що він уже записав, лишається. */
+  async disconnectAgent(id: string): Promise<void> {
+    await this.authed("DELETE", `/api/agents/${encodeURIComponent(id)}`);
   }
 
   /** Вийти на цьому пристрої. Дані лишаються, якщо не попросити стерти. */
