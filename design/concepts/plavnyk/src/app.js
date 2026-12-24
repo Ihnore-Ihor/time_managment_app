@@ -19,7 +19,7 @@ const WOOD = texture(420, 180, (g, r) => {
 const FIBRE = texture(260, 260, (g, r) => { for (let i = 0; i < 420; i++) { g.strokeStyle = `rgba(${r() > 0.5 ? '60,48,30' : '255,255,255'},${0.03 + r() * 0.05})`; g.beginPath(); const x = r() * 260, y = r() * 260; g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 26, y + (r() - 0.5) * 12); g.stroke() } })
 const BLOT = texture(520, 520, (g, r) => { for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(${r() > 0.45 ? '255,255,255' : '0,0,0'},${0.018 + r() * 0.03})`; const x = r() * 520, y = r() * 520; g.beginPath(); for (let k = 0; k < 7; k++) { const a = (k / 7) * 6.28, q = 40 + r() * 100; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q * 0.7) } g.fill() } })
 // маска, за якою папір розсипається: що нижче риски, то менше його лишається
-const MELT = texture(480, 240, (g, r) => { for (let y = 0; y < 30; y++) for (let x = 0; x < 60; x++) if (r() < 0.12 + (y / 30) ** 0.7 * 0.8) g.fillRect(x * 8, y * 8, 8, 8) })
+const MELT = texture(480, 240, (g, r) => { for (let y = 0; y < 40; y++) for (let x = 0; x < 80; x++) if (r() < 0.12 + (y / 40) ** 0.7 * 0.8) g.fillRect(x * 6, y * 6, 6, 6) })
 for (const [k, v] of [['--melt', MELT], ['--wood', WOOD], ['--fibre', FIBRE], ['--blot', BLOT]]) document.documentElement.style.setProperty(k, v)
 
 // ---------- дрібні малюнки ----------
