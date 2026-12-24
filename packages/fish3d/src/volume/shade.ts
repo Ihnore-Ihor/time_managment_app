@@ -37,7 +37,7 @@ vec3 haze(vec3 eye, vec3 p){
 // Плями замість плавних переходів, межа плями рвана, як мазок
 vec3 paint(vec3 c, vec3 p, float n){
   float l = lum(c); if(l<1e-4) return c;
-  float g = pow(l,.4545); float k = noise(p*vec3(4.,7.,4.))*.42+noise(p*15.)*.18+.2;
+  float g = pow(l,.4545); float k = noise(p*vec3(3.,6.,3.))*.3+noise(p*13.)*.12+.29;
   float q = (floor(g*n+k))/n; return c*mix(1., pow(max(q,.02),2.2)/l, .62);
 }
 vec3 toS(vec3 c){ return mix(12.92*c, 1.055*pow(max(c,vec3(.0031308)),vec3(1./2.4))-.055, step(.0031308,c)); }

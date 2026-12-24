@@ -1,0 +1,6 @@
+export { Sea, describe, hasWebGL, labelsOf, preloadVolume, type Label, type SeaProps } from './Sea.tsx'
+export { FlatSea, BoatFlat, type FlatProps } from './flat/FlatSea.tsx'
+export { BoatIcon } from './flat/BoatIcon.tsx'
+export { DAY, NIGHT, readPalette, type Palette } from './theme.ts'
+export { SIGN } from './bone.ts'
+export * from './types.ts'

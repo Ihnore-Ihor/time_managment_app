@@ -136,10 +136,13 @@ function BoneFlat({ d: s, p, up, selected }: { d: NonNullable<SeaData['stuck']>;
   </g>
 }
 
-export interface FlatProps { data: SeaData; station: Station; selected?: string | null; palette: Palette; width: number; height: number }
+export interface FlatProps { data: SeaData; station: Station; selected?: string | null; palette: Palette; width: number; height: number
+  /** Вільна від підписів частина; типово все полотно. */
+  inner?: { x: number; y: number; w: number; h: number } }
 
-export const FlatSea = memo(function FlatSea({ data, station, selected, palette: p, width: W, height: H }: FlatProps) {
-  const f = frameOf(station, W, H), m = p.mats, low = f.y - f.h
+export const FlatSea = memo(function FlatSea({ data, station, selected, palette: p, width: FW, height: FH, inner }: FlatProps) {
+  const q0 = inner ?? { x: 0, y: 0, w: FW, h: FH }, W = q0.w, H = q0.h, g0 = frameOf(station, W, H)
+  const f = { k: g0.k, x: g0.x - q0.x / g0.k, y: g0.y + q0.y / g0.k, w: FW / g0.k, h: FH / g0.k }, m = p.mats, low = f.y - f.h
   let body: ReactNode = null
   if (station === 'yard') {
     const on = !!data.goal?.launched
@@ -183,7 +186,7 @@ export const FlatSea = memo(function FlatSea({ data, station, selected, palette:
       {clumps(data.thoughts ?? [], 28).map((c) => <g key={c.id} data-thought={c.id} opacity={(selected && selected !== c.id ? 0.35 : 1) * c.fade}>{c.cells.map(([x, k]) => <Box key={x + ',' + k} x={c.x + x * CELL} y={c.y + k * CELL} w={CELL * 0.93} h={CELL * 0.93} f={m.idea} />)}</g>)}
     </g>
   }
-  return <svg className="sea-flat" width={W} height={H} viewBox={`${n(f.x)} ${n(-f.y)} ${n(f.w)} ${n(f.h)}`} aria-hidden="true" focusable="false">{body}</svg>
+  return <svg className="sea-flat" width={FW} height={FH} viewBox={`${n(f.x)} ${n(-f.y)} ${n(f.w)} ${n(f.h)}`} aria-hidden="true" focusable="false">{body}</svg>
 })
 
 const WORK: Goal = { id: 'work', name: '', kind: 'shalanda', launched: true, sections: [0, 1, 2].map((i) => ({ id: `w${i}`, name: '', planks: [0, 1, 2].map((k) => ({ id: `w${i}${k}`, state: 'done' as const })) })) }

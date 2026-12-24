@@ -122,7 +122,7 @@ export class World {
     this.put('shore', y, [0, 0, 0], 0, 1, this.double); this.put('yard', y, [0, 0, 0])
     const pines: [number, number, number, number, number][] = []
     for (let i = 0; i < 17; i++) { // за корабельнею, подалі від човна
-      const a = rnd(i), x = 5.6 + rnd(i + 30) * 13.5, z = -6.1 - a * 3.2
+      const a = rnd(i), r = rnd(i + 30), x = r < 0.35 ? 5.4 + r * 5.5 : 14.2 + (r - 0.35) * 7.5, z = -5.2 - a * 3.6 // середину лишаємо вільною: звідти дивиться камера
       pines.push([x, 0.75 + a * 0.35, z, rnd(i + 60) * 6, 0.85 + rnd(i + 90) * 0.85])
     }
     pines.push([5.9, 0.62, -3.4, 1, 1.0], [16.8, 0.7, -3.6, 2, 1.35], [17.9, 0.7, -1.6, 3, 1.05])
@@ -299,7 +299,7 @@ export class World {
     this.lampOnTo = [1, 0.8]
     if (this.station === 'yard' && this.boat) {
       const M = MARKS.yard.lamp
-      a.set(YARD.x - M[2], M[1], YARD.z + M[0], 2.5); b.set(2, 6, -4, 1); this.lampOnTo[1] = 0
+      a.set(YARD.x - M[2], M[1], YARD.z + M[0], 2.5); b.set(YARD.x + 3.1, 1.0, YARD.z - 1.6, 2.1); this.lampOnTo = [1, 0.55] // вогонь під казаном
       const s = this.boat.plan.sections.find((q) => q.id === this.selected)
       const p = this.boat.group.position
       if (this.launch >= 0 || this.launched) {
