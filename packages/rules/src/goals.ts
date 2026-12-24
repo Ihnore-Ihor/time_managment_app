@@ -111,7 +111,8 @@ export function deadlines(view: View, within = 28): DueRisk[] {
     const mine = items.filter(i => i.due === due)
     const need = sumForecast(before, view.history)
     let have = 0
-    for (let d = view.day; d <= due; d = addDays(d, 1)) {
+    // Сам день строку не рахуємо, якщо він не сьогодні: здають зазвичай зранку.
+    for (let d = view.day; d < due || d === view.day; d = addDays(d, 1)) {
       const cap = capacityOf(view, d)
       if (cap.kind === 'work') have += Math.max(0, cap.min - (d === view.day ? workedOn(view, d) : 0))
     }

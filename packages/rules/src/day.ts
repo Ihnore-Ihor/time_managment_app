@@ -92,13 +92,31 @@ export function place(view: View, cardId: Id, ask: PlaceAsk = {}): Outcome {
   }
 }
 
+/**
+ * Покласти багато одразу: лягає те, що влазить, спершу найважливіше. Решта лишається на своїх місцях без жодного запитання.
+ */
+export function placeMany(view: View, cardIds: readonly Id[], day: Day = view.day): { changes: Change[]; placed: Id[]; rest: Id[] } {
+  let v = view
+  const changes: Change[] = []
+  const placed: Id[] = []
+  const rest: Id[] = []
+  const rank = (id: Id) => { const c = view.world.cards[id]; return c ? scoreOf(view, c, day).score : -1 }
+  for (const id of [...new Set(cardIds)].sort((a, b) => rank(b) - rank(a))) {
+    const r = place(v, id, { day })
+    if (!r.ok) { rest.push(id); continue }
+    changes.push(...r.changes); placed.push(id)
+    v = look(apply(v.world, r.changes), v.now)
+  }
+  return { changes, placed, rest }
+}
+
 /** Що запропонувати, коли не влазить. Перший варіант є найлегшим. */
 export function optionsFor(view: View, card: Card, day: Day, portionMin: Min | null): Option[] {
   const cap = capacityOf(view, day)
   const load = loadOf(view, day, { card, portionMin })
   const need = load.loadMin - cap.min
   const out: Option[] = []
-  const urgent = dueMatters(view, card) && card.due! <= day
+  const urgent = dueMatters(view, card) && card.due! <= addDays(day, 1)
   const swap = swapFor(view, card, day, portionMin)
   if (swap) out.push(swap)
   const room = cap.min - loadOf(view, day).loadMin
@@ -111,7 +129,7 @@ export function optionsFor(view: View, card: Card, day: Day, portionMin: Min | n
   const pay = borrowDays(view, day)
   if (pay.length) out.push({ kind: 'borrow', payDays: pay })
   if (leftOf(view, card) > view.limits.cutFrom || !out.length) out.push({ kind: 'cut' })
-  // Строк сьогодні: «потім» не є виходом, тож іде останнім.
+  // Строк сьогодні чи завтра: «потім» не є виходом, тож іде останнім.
   if (urgent) out.sort((a, b) => Number(a.kind === 'later') - Number(b.kind === 'later'))
   return out
 }
@@ -264,6 +282,7 @@ export function proposeDay(view: View, max = view.limits.proposeCards, skip: rea
     .map(card => ({ card, ...scoreOf(view, card) }))
     .filter(x => x.score >= 90 || returnsOf(view, x.card) < L.returnsToAsk)
     .sort((a, b) => b.score - a.score || b.card.touchedAt - a.card.touchedAt || (a.card.id < b.card.id ? -1 : 1))
+  if (coldStart(view)) return onDay.size ? [] : smallDay(view, list).slice(0, max)
   const out: Pick[] = []
   let heavy = loadOf(view).cards.filter(c => energyOf(view.world.cards[c.cardId]!) === 'heavy').length
   const strong = list.some(x => x.score >= 20)
@@ -273,14 +292,44 @@ export function proposeDay(view: View, max = view.limits.proposeCards, skip: rea
     const left = leftOf(view, x.card)
     if (low && !isEasy(view, x.card)) continue
     const isHeavy = energyOf(x.card) === 'heavy'
-    if (isHeavy && heavy >= L.heavyFree) continue
-    const portion = left <= room + TOLERANCE ? null : biteOf(room, left, x.score >= 60)
+    // Третя важка лише заради строку, що вже пече, і займає вона в півтора раза більше.
+    if (isHeavy && heavy >= L.heavyFree && x.score < 90) continue
+    const weight = isHeavy && heavy >= L.heavyFree ? L.heavyFactor : 1
+    const portion = left * weight <= room + TOLERANCE ? null : biteOf(room / weight, left, x.score >= 60)
     if (portion === 0) continue
     out.push({ cardId: x.card.id, portionMin: portion, costMin: portion ?? left, why: x.why })
-    room -= portion ?? left
+    room -= (portion ?? left) * weight
     if (isHeavy) heavy++
   }
   return out
+}
+
+/** Кілька днів поспіль людина приходила, а зробити нічого не вдалось. Повний план був би стіною. */
+export function coldStart(view: View): boolean {
+  const last = lastDay(view)
+  if (!last || daysBetween(last, view.day) > view.limits.awayDays) return false // після перерви діє екран повернення
+  let n = 0
+  for (let i = view.seen.length - 1; i >= 0 && n < view.limits.coldDays; i--) {
+    const d = view.seen[i]!
+    if (d >= view.day || kindOf(view, d) !== 'work') continue
+    if (workedOn(view, d) > 0) return false
+    n++
+  }
+  return n >= view.limits.coldDays && workedOn(view, view.day) === 0
+}
+
+/** Найменша легка справа, щоб зрушити, і пів години головної. Що пече, те перше. */
+function smallDay(view: View, list: { card: Card; score: number; why: Reason }[]): Pick[] {
+  const left = (x: { card: Card }) => leftOf(view, x.card)
+  const easy = list.filter(x => isEasy(view, x.card)).sort((a, b) => left(a) - left(b) || b.score - a.score)[0]
+  const main = list.find(x => x !== easy)
+  const bite = view.limits.coldBite
+  const row = (x: typeof list[number], whole: boolean): Pick => {
+    const portionMin = whole || left(x) <= bite + 15 ? null : bite
+    return { cardId: x.card.id, portionMin, costMin: portionMin ?? left(x), why: x.why }
+  }
+  const out = [...(easy ? [row(easy, true)] : []), ...(main ? [row(main, false)] : [])]
+  return main && main.score >= 90 ? out.reverse() : out
 }
 
 /** Шматок великої справи: для строку все вільне місце, інакше година. 0: не варто. */

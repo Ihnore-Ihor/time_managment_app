@@ -58,8 +58,12 @@ export function opponent(view: View, moment: Moment): Move | null {
   const quiet = running(view.world) !== null || capacityOf(view).kind !== 'work' || rec.closedAt !== null
   if (!quiet && !moves.length) {
     if (moment.at === 'open' || moment.at === 'idle') {
-      const risk = deadlines(view, 21).find(r => r.state === 'short' && r.shortMin >= 30)
-      if (risk) say(1, 'deadline', risk.goalId ?? risk.due, { due: risk.due, needMin: risk.needMin, haveMin: risk.haveMin, shortMin: risk.shortMin })
+      const risks = deadlines(view, 21)
+      const risk = risks.find(r => r.state === 'short' && r.shortMin >= 30)
+      const facts = (r: typeof risks[number]) => ({ due: r.due, needMin: r.needMin, haveMin: r.haveMin, shortMin: r.shortMin })
+      if (risk) say(1, 'deadline', risk.goalId ?? risk.due, facts(risk))
+      const tight = risks.find(r => r.state !== 'ok' && daysBetween(view.day, r.due) <= view.limits.tightWithin)
+      if (tight && !risk) say(0.8, 'tight', tight.goalId ?? tight.due, facts(tight))
       if (!welcome(view)) {
         const stuck = stuckToAsk(view)
         if (stuck) say(0.7, 'again', stuck, { title: view.world.cards[stuck]!.title, n: view.limits.returnsToAsk })

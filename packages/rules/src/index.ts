@@ -14,7 +14,7 @@ export {
   type Capacity, type CapWhy, type DayKind, type DayState, type Level, type OnDay,
 } from './capacity.ts'
 export {
-  accept, another, borrow, borrowDays, canFire, closeDay, dayBroke, endOf, isEasy, laterDay, lowPower, openDay, pickOne, place, placementId,
+  accept, another, borrow, borrowDays, canFire, closeDay, coldStart, dayBroke, endOf, isEasy, laterDay, lowPower, openDay, pickOne, place, placeMany, placementId,
   powerBack, proposeDay, scoreOf, setToday, swap, takeOff, type DayEnd, type Option, type Outcome, type Pick, type PlaceAsk, type Reason,
 } from './day.ts'
 export {

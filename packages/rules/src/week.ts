@@ -1,4 +1,4 @@
-import { capacityOf, kindOf, loadOf, overOf, usualFree } from './capacity.ts'
+import { capacityOf, kindOf, overOf, usualFree } from './capacity.ts'
 import { activeOn, isEasy, proposeDay, scoreOf, takeOff, type Pick } from './day.ts'
 import { deadlines, goalState, sharesOf } from './goals.ts'
 import { addDays, daysBetween, weekday, weekOf } from './time.ts'
@@ -24,7 +24,8 @@ export function welcome(view: View): Welcome | null {
   if (!last) return null
   const away = daysBetween(last, view.day) - 1
   if (away < view.limits.awayDays) return null
-  const passed = liveCards(view).filter(c => c.due && c.due > last && c.due < view.day).map(c => c.id)
+  // Повторювані не питаємо: пропущене забуто, лишилась одна, на сьогодні.
+  const passed = liveCards(view).filter(c => c.due && !c.repeat && c.due > last && c.due < view.day).map(c => c.id)
   const picks = proposeDay(view, view.limits.proposeCards, passed)
   const easy = (p: Pick) => Number(isEasy(view, view.world.cards[p.cardId]!))
   const three = picks.sort((a, b) => easy(b) - easy(a) || a.costMin - b.costMin).slice(0, 3)
@@ -74,7 +75,7 @@ export interface ReviewItem { cardId: Id; why: ReviewWhy }
 export function reviewList(view: View): ReviewItem[] {
   const items: (ReviewItem & { n: number })[] = []
   for (const c of liveCards(view)) {
-    if (c.due && c.due < view.day) items.push({ cardId: c.id, why: 'passed', n: 1000 - daysBetween(c.due, view.day) })
+    if (c.due && !c.repeat && c.due < view.day) items.push({ cardId: c.id, why: 'passed', n: 1000 - daysBetween(c.due, view.day) })
     else if (returnsOf(view, c) >= view.limits.returnsToAsk) items.push({ cardId: c.id, why: 'returned', n: 500 + returnsOf(view, c) })
     // Щойно занурені перші: про них ще пам'ятають. Старіші лежать на дні й не просяться.
     else if (stageOf(view, c) === 'stale') items.push({ cardId: c.id, why: 'stale', n: Math.max(0, 400 - ageOf(view, c)) })
@@ -166,7 +167,10 @@ export function suggestTune(view: View): Tune | null {
       const c = view.world.cards[id]!
       if (!p || (c.touchedDay === day && c.createdAt > firstWork)) unplanned += min
     }
-    days.push({ cap: Math.round(usualFree(view, day) * L.share), worked, planned: loadOf(view, day).loadMin, unplanned })
+    // План разом із тим, до чого руки не дійшли: зняте на ніч теж було планом.
+    let planned = 0
+    for (const p of placed.values()) if (p.offWhy !== 'swap' && p.offWhy !== 'back' && p.offWhy !== 'low') planned += p.portionMin ?? p.forecastMin
+    days.push({ cap: Math.round(usualFree(view, day) * L.share), worked, planned, unplanned })
   }
   if (days.length < 6) return quietWeek(view)
   const mid = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]!
@@ -178,7 +182,8 @@ export function suggestTune(view: View): Tune | null {
     return { kind: 'reserve', unplannedMin: r15(unplanned), free: r15(Math.max(60, free - unplanned / L.share)) }
   }
   const calm = days.filter(d => d.worked <= d.cap + 10).length
-  if (worked < cap * 0.6 && calm === days.length) return { kind: 'lower', typicalMin: r15(worked), free: r15(Math.max(60, (worked * 1.15) / L.share)) }
+  // Мало зроблено, хоча планів було багато. Якщо й планів мало, межа ні до чого.
+  if (worked < cap * 0.6 && mid(days.map(d => d.planned)) >= cap * 0.8 && calm === days.length) return { kind: 'lower', typicalMin: r15(worked), free: r15(Math.max(60, (worked * 1.15) / L.share)) }
   const quiet = quietWeek(view)
   if (quiet) return quiet
   if (worked >= cap * 0.93 && calm >= days.length * 0.9) return { kind: 'raise', typicalMin: r15(worked), free: r15(free + L.tuneUp / L.share) }

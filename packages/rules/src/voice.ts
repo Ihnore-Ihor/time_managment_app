@@ -6,6 +6,7 @@ import type { MoveKind } from './types.ts'
  */
 export const VOICE: Record<MoveKind, string[]> = {
   deadline: ['До {due} роботи на {need}, а місця {have}. Що зменшити?', '{due}: бракує {short}. Легше прибрати щось зараз, ніж тоді.'],
+  tight: ['До {due} впритул: роботи {need}, місця {have}. Почати з цього?'],
   monster: ['«{title}» займе {min}. Відрізати перший шматок?'],
   full: ['Ще {free}, і вода по борт.', 'Місця лишилось {free}.'],
   again: ['«{title}» повертається {n} раз. Що не так зі справою?'],

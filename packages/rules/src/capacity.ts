@@ -1,4 +1,4 @@
-import { addDays, instantOf, weekday, weekOf } from './time.ts'
+import { addDays, daysBetween, instantOf, weekday, weekOf } from './time.ts'
 import { dayRec, energyOf, weekRec } from './world.ts'
 import { leftOf, spentOn, workedOn, type View } from './view.ts'
 import type { Card, Day, Id, Min } from './types.ts'
@@ -7,7 +7,7 @@ const r5 = (m: Min): Min => Math.max(0, Math.round(m / 5) * 5)
 
 export type DayKind = 'work' | 'rest' | 'off'
 /** Чому сьогодні саме стільки. Програма має вміти це пояснити. */
-export type CapWhy = 'usual' | 'today' | 'outside' | 'run' | 'fire' | 'borrowed' | 'rest' | 'off' | 'quiet' | 'yesterday' | 'low' | 'evening'
+export type CapWhy = 'usual' | 'today' | 'outside' | 'max' | 'run' | 'fire' | 'borrowed' | 'rest' | 'off' | 'quiet' | 'yesterday' | 'low' | 'evening'
 
 export interface Capacity {
   day: Day
@@ -47,24 +47,45 @@ export function tooLongRun(view: View, day: Day): boolean {
 export function outsideOf(view: View, day: Day): Min {
   const rec = dayRec(view.world, day)
   if (rec.outside !== null) return rec.outside
-  return rec.kind === 'off' ? 0 : view.world.me.outside?.[weekday(day)] ?? 0
+  return rec.kind === 'off' ? 0 : usualOutside(view, day)
 }
 
-/** Скільки на день лишається плану, щоб разом із роботою поза програмою вийшло до 10 годин на день і 48 на тиждень. */
-function roomBeside(view: View, day: Day): Min {
+function shiftOf(view: View, day: Day): { free: Min; outside: Min } | null {
+  const s = view.world.me.shifts
+  if (!s || !s.days.length) return null
+  const n = s.days.length
+  return s.days[((daysBetween(s.from, day) % n) + n) % n]!
+}
+
+const usualOutside = (view: View, day: Day): Min =>
+  shiftOf(view, day)?.outside ?? view.world.me.outside?.[weekday(day)] ?? 0
+
+/**
+ * Скільки з бажаного плану лишити, щоб разом із роботою поза програмою вийшло до 10 годин на день і 48 на тиждень.
+ * У тижні (або циклі змін) підрізаємо найдовші дні до спільного рівня; короткі дні не чіпаємо.
+ */
+function squeeze(view: View, day: Day, own: Min): Min {
   const L = view.limits
-  const out = outsideOf(view, day)
-  let room = L.dayAll - out
-  if (view.world.me.outside) {
-    let week = 0
-    let days = 0
-    for (let i = 0; i < 7; i++) {
-      week += view.world.me.outside[i] ?? 0
-      if (usualFree(view, addDays(weekOf(day), i)) > 0) days++
-    }
-    if (week > 0) room = Math.min(room, (L.weekAll - week) / Math.max(1, days))
+  const span = view.world.me.shifts?.days.length || 7
+  const fit = (want: Min, out: Min) => Math.max(0, Math.min(want, L.dayAll - out))
+  let left = L.weekAll * span / 7
+  const wants: Min[] = []
+  for (let i = 0; i < span; i++) {
+    const d = addDays(weekOf(day), i)
+    left -= usualOutside(view, d)
+    if (usualFree(view, d) > 0) wants.push(fit(usualFree(view, d) * L.share, usualOutside(view, d)))
   }
-  return Math.max(L.crumbs, room)
+  wants.sort((a, b) => a - b)
+  if (wants.length > L.workRun * span / 7) wants.pop() // сьомий день поспіль однаково вихідний
+  let level = Infinity
+  for (let i = 0; i < wants.length; i++) {
+    const even = Math.max(0, left) / (wants.length - i)
+    if (wants[i]! > even) { level = even; break }
+    left -= wants[i]!
+  }
+  const today = outsideOf(view, day)
+  // Побут мусить кудись лягти. У день без роботи поза програмою лишається не менше, ніж у вихідний.
+  return Math.min(own, Math.max(today > 0 ? L.crumbs : L.restMin, Math.min(level, fit(own, today))))
 }
 
 /** Години за сім днів до цього дня включно, разом із роботою поза програмою. */
@@ -76,6 +97,8 @@ export function weekHours(view: View, day: Day = view.day): { min: Min; level: '
 
 export function usualFree(view: View, day: Day): Min {
   const wd = weekday(day)
+  const shift = shiftOf(view, day)
+  if (shift) return shift.free
   return view.world.me.free?.[wd] ?? (wd < 5 ? view.limits.freeWork : 0)
 }
 
@@ -87,8 +110,8 @@ function base(view: View, day: Day): { min: Min; why: CapWhy } {
   if (kind !== 'work') return { min: L.restMin, why: kind }
   if (rec.borrowed) return { min: r5(borrowedMax(view, day) * L.share), why: 'borrowed' }
   const own = (rec.free ?? (usualFree(view, day) || L.freeWork)) * L.share
-  const room = roomBeside(view, day)
-  if (room < own) return { min: r5(room), why: 'outside' }
+  const room = squeeze(view, day, own)
+  if (r5(room) < r5(own)) return { min: r5(room), why: outsideOf(view, day) > 0 ? 'outside' : 'max' }
   return { min: r5(own), why: rec.free !== null ? 'today' : 'usual' }
 }
 

@@ -24,6 +24,8 @@ export interface Me {
   free: number[] | null
   /** Хвилини роботи, якої в програмі немає (зміна, пари, офіс), на Пн…Нд. null: ще не питали. */
   outside: number[] | null
+  /** Змінний графік, що повторюється: день from є першим у переліку. Замінює free й outside. null: звичайний тиждень. */
+  shifts: { from: Day; days: { free: Min; outside: Min }[] } | null
   /** Коли починається новий день, хвилин від опівночі. */
   dayStartMin: Min
   /** Звична година завершення, хвилин від опівночі. null: не відомо. */
@@ -177,7 +179,7 @@ export interface Week {
 }
 
 export type MoveKind =
-  | 'deadline' | 'monster' | 'full' | 'again' | 'bare' | 'fog' | 'low' | 'admit' | 'enough'
+  | 'deadline' | 'tight' | 'monster' | 'full' | 'again' | 'bare' | 'fog' | 'low' | 'admit' | 'enough'
 
 /** Сказане опонентом: потрібне, щоб не повторюватись. */
 export interface Say {

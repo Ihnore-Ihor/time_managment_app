@@ -5,7 +5,7 @@ import type {
 } from './types.ts'
 
 export function newMe(set: Partial<Me> = {}): Me {
-  return { id: 'me', free: null, outside: null, dayStartMin: 240, endsAt: null, mute: false, tune: {}, ...set }
+  return { id: 'me', free: null, outside: null, shifts: null, dayStartMin: 240, endsAt: null, mute: false, tune: {}, ...set }
 }
 
 export function emptyWorld(me: Partial<Me> = {}): World {

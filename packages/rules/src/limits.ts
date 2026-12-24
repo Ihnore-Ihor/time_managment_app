@@ -51,6 +51,9 @@ export interface Limits {
   cutFrom: number
   proposeFill: number
   proposeCards: number
+  /** Після стількох днів поспіль, коли нічого не вийшло, пропозиція стає маленькою: одна легка й шматок головної. */
+  coldDays: number
+  coldBite: number
 
   // Позичений день
   /** Не частіше ніж раз на стільки днів. 0: позичати не можна. */
@@ -88,6 +91,8 @@ export interface Limits {
   refusalsToMute: number
   muteDays: number
   knowsAfter: number
+  /** За скільки днів до строку казати, що все впритул. */
+  tightWithin: number
 }
 
 export const LIMITS: Limits = {
@@ -97,7 +102,7 @@ export const LIMITS: Limits = {
   freeWork: 345, share: 0.7, ceil: 1.25, pushesPer7: 2, carryFloor: 0.5,
   restMin: 120, dayAll: 600, dayAllMax: 660, weekAll: 2880, weekRed: 3300, crumbs: 45, workRun: 6, nightRest: 660, firesPer7: 2,
   lowShare: 0.5, nearAt: 0.85, heavyFree: 2, heavyFactor: 1.5, cutFrom: 240,
-  proposeFill: 0.85, proposeCards: 5,
+  proposeFill: 0.85, proposeCards: 5, coldDays: 2, coldBite: 30,
 
   borrowPer: 7, borrowMax: 480, borrowPayWithin: 7,
 
@@ -107,7 +112,7 @@ export const LIMITS: Limits = {
 
   softBreak: 50, hardBreak: 90, forgotFactor: 3, forgotMin: 60, forgotMax: 300,
 
-  saysPerDay: 2, themeDays: 7, refusalsToMute: 3, muteDays: 30, knowsAfter: 6,
+  saysPerDay: 2, themeDays: 7, refusalsToMute: 3, muteDays: 30, knowsAfter: 6, tightWithin: 7,
 }
 
 export function limitsOf(world: World): Limits {
