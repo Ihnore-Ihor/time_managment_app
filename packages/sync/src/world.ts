@@ -9,6 +9,7 @@ import type { Card, Change, Check, TableName, World } from "../../rules/src/type
 import { emptyDay, emptyWeek, newCard, newDirection, newGoal, newMe, emptyWorld } from "../../rules/src/world.ts";
 import { CONFLICTS } from "./protocol.ts";
 import { Store, type CollectionOptions, type Entity, type StoreChange, type StoreOptions, type Tx } from "./store.ts";
+import { t } from "../../lang/src/index.ts";
 
 type Row<T extends TableName> = Omit<World[T][string], "id">;
 type Rows = { [T in TableName]: Row<T> };
@@ -192,7 +193,7 @@ export class WorldStore {
 
 /** Усі справи звичайним текстом (Markdown): щоб прочитати без програми. */
 export function worldToText(world: World): string {
-  const lines: string[] = ["# Мої справи", ""];
+  const lines: string[] = [t("# Мої справи", "# My tasks"), ""];
   const cards = Object.values(world.cards).filter((card) => card.state !== "split");
   const order = <T extends { order: string; id: string }>(a: T, b: T) =>
     a.order < b.order ? -1 : a.order > b.order ? 1 : a.id < b.id ? -1 : 1;
@@ -201,8 +202,8 @@ export function worldToText(world: World): string {
   const line = (card: Card) => {
     const mark = card.state === "done" ? "x" : " ";
     const extra = [
-      card.estimateMin ? `${card.estimateMin} хв` : "", card.due ? `до ${card.due}` : "",
-      card.state === "waiting" ? "чекає" : card.state === "sleeping" ? "спить" : card.state === "released" ? "відпущено" : "",
+      card.estimateMin ? t(`${card.estimateMin} хв`, `${card.estimateMin} min`) : "", card.due ? t(`до ${card.due}`, `by ${card.due}`) : "",
+      card.state === "waiting" ? t("чекає", "waiting") : card.state === "sleeping" ? t("спить", "asleep") : card.state === "released" ? t("відпущено", "let go") : "",
     ].filter(Boolean);
     lines.push(`- [${mark}] ${plain(card.title)}${extra.length ? ` (${extra.join(", ")})` : ""}`);
     for (const check of card.checks) lines.push(`  - [${check.done ? "x" : " "}] ${plain(check.title)}`);
@@ -219,7 +220,7 @@ export function worldToText(world: World): string {
   const known = new Set(Object.values(world.directions).filter((d) => world.goals[d.goalId]).map((d) => d.id));
   const loose = cards.filter((card) => !card.directionId || !known.has(card.directionId)).sort(order);
   if (loose.length > 0) {
-    lines.push("## Вільні справи", "");
+    lines.push(t("## Вільні справи", "## Loose tasks"), "");
     loose.forEach(line);
     lines.push("");
   }

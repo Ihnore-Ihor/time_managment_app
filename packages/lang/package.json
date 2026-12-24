@@ -1,0 +1,11 @@
+{
+  "name": "@app/lang",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Дві мови програми: українська й англійська. Обидва тексти стоять поруч у коді.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "sideEffects": false
+}

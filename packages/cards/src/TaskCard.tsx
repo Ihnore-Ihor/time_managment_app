@@ -1,10 +1,11 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent } from "react";
 import type { ActionId, CardView } from "./types";
 import { T, describe, faceMin, goalLine, short, timerLine, waterWord } from "./text";
 import { lookOf, seedOf } from "./looks";
 import { meltMask } from "./masks";
 import { Hull } from "./Hull";
 import { useStage } from "./CardStage";
+import { lang, onLang, t } from "../../lang/src/index";
 
 export interface TaskCardProps {
   card: CardView;
@@ -60,6 +61,7 @@ const same = (a: TaskCardProps, b: TaskCardProps) => {
 
 export const TaskCard = memo(function TaskCard({ card, zone, place, quick = null, selected = false, onToggle, onAction, box, small, roomy, lines, melt = 0, dream, fixed, tabbable = true }: TaskCardProps) {
   const stage = useStage();
+  useSyncExternalStore(onLang, lang); // картка памʼятає свій вигляд, тож про нову мову дізнається сама
   const li = useRef<HTMLLIElement>(null);
   const shift = useRef<HTMLDivElement>(null);
   const plank = useRef<HTMLDivElement>(null);
@@ -105,7 +107,7 @@ export const TaskCard = memo(function TaskCard({ card, zone, place, quick = null
         {word && <span className="tc-word">{word}</span>}
         {look === "idea" && card.due && <span className="tc-due">{card.due}</span>}
       </span>
-      <span className="tc-sr">. {describe(card)}{dream || melt > 2 ? ", не влазить у день" : ""}</span>
+      <span className="tc-sr">. {describe(card)}{dream || melt > 2 ? t(", не влазить у день", `, doesn't fit in the day`) : ""}</span>
     </button>
   );
 

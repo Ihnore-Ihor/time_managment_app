@@ -4,10 +4,12 @@ import { CardStage } from '@app/cards'
 import { app, useApp, type Over } from './data/app.ts'
 import { fitOf } from './data/cards.ts'
 import { Bar } from './bar/Bar.tsx'
+import { Coach } from './lesson/Coach.tsx'
+import { Guide } from './lesson/Guide.tsx'
 import { CardSheet, Forgot, GoalSheet, Sort } from './over/Cards.tsx'
 import { Evening, Focus, Launch, Low, Stuck, Welcome } from './over/Full.tsx'
 import { Review } from './over/Review.tsx'
-import { Help, Settings } from './over/Settings.tsx'
+import { Settings } from './over/Settings.tsx'
 import { Start } from './over/Start.tsx'
 import { peekOf, Sheet, tops } from './sheet/Sheet.tsx'
 import { Slip } from './ui/bits.tsx'
@@ -15,6 +17,7 @@ import { useTheme } from './ui/theme.ts'
 import { onMove, Wire } from './ui/Wire.tsx'
 import { Water } from './water/Water.tsx'
 import { sides, Yard } from './yard/Yard.tsx'
+import { t } from '@app/lang'
 
 /** Екрани, за якими видно верф: аркуш і вода тоді розступаються. */
 const SCENE = new Set<Over['k']>(['evening', 'launch', 'stuck', 'welcome', 'start'])
@@ -34,7 +37,7 @@ function Overlay({ over }: { over: Over }) {
     case 'card': return <CardSheet key={over.id} id={over.id} />
     case 'goal': return <GoalSheet key={over.id ?? 'new'} id={over.id} />
     case 'forgot': return <Forgot key={over.id} id={over.id} />
-    case 'help': return <Help />
+    case 'help': return <Guide />
   }
 }
 
@@ -61,9 +64,10 @@ function Screens() {
       <Sheet inert={full} />
       <Water inert={full} />
       <Bar inert={full} />
-      {!over && !focus && <Slip />}
+      {!over && !focus && !ui.lesson && <Slip />}
       {focus && <Focus />}
       {over && <Overlay over={over} />}
+      {ui.lesson && <Coach />}
       {(trouble || (volatile && !demo)) && !over && <Trouble hard={!!trouble} />}
       <p className="sr" role="status" aria-live="polite">{said}</p>
     </div>
@@ -76,8 +80,8 @@ function Trouble({ hard }: { hard: boolean }) {
   if (off && !hard) return null
   return (
     <div className="alarm" role="alert">
-      <p>{hard ? 'Останню зміну не записано на пристрій: місце скінчилось або браузер не дає писати.' : 'Це вікно нічого не збереже після закриття. Відкрий програму у звичайному.'}</p>
-      <div>{hard && <button type="button" onClick={() => void app.db.retry()}>Спробувати ще</button>}<button type="button" onClick={() => (hard ? app.over({ k: 'settings' }) : setOff(true))}>{hard ? 'Забрати копію' : 'Зрозуміло'}</button></div>
+      <p>{hard ? t('Останню зміну не записано на пристрій: місце скінчилось або браузер не дає писати.', `The last change wasn't saved on this device: it's out of space or the browser won't allow writing.`) : t('Це вікно нічого не збереже після закриття. Відкрий програму у звичайному.', `This window won't keep anything once it's closed. Open the app in a regular one.`)}</p>
+      <div>{hard && <button type="button" onClick={() => void app.db.retry()}>{t('Спробувати ще', 'Try again')}</button>}<button type="button" onClick={() => (hard ? app.over({ k: 'settings' }) : setOff(true))}>{hard ? t('Забрати копію', 'Save a backup') : t('Зрозуміло', 'Got it')}</button></div>
     </div>
   )
 }

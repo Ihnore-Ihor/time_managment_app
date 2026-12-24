@@ -1,13 +1,16 @@
 /**
- * Ключ відновлення: 12 українських слів.
+ * Ключ відновлення: 12 слів, українських або англійських.
  *
- * Словник власний, 512 іменників. Перші чотири літери кожного слова унікальні,
- * тож програма впізнає слово за початком; будь-які два слова відрізняються
- * щонайменше двома літерами. 12 слів = 96 випадкових бітів + 12 контрольних:
- * описку видно одразу, без звернення до сервера.
+ * Обидва словники власні, по 512 іменників. Перші чотири літери кожного слова
+ * унікальні, тож програма впізнає слово за початком; будь-які два слова
+ * відрізняються щонайменше двома літерами. 12 слів = 96 випадкових бітів +
+ * 12 контрольних: описку видно одразу, без звернення до сервера.
  *
- * НЕ ЗМІНЮЙ порядок і склад словника: старі ключі перестануть читатися.
+ * Мову ключа видно з літер, тож він читається, якою б мовою не була програма.
+ *
+ * НЕ ЗМІНЮЙ порядок і склад словників: старі ключі перестануть читатися.
  */
+import { lang, type Lang } from "../../lang/src/index.ts";
 import { randomBytes, sha256, sha256Text } from "./bytes.ts";
 
 export const WORDS: readonly string[] = `
@@ -50,6 +53,45 @@ export const WORDS: readonly string[] = `
 ящірка
 `.trim().split(/\s+/);
 
+export const WORDS_EN: readonly string[] = `
+acorn actor album alley almond amber anchor angel ankle antler apple apron arrow artist atlas attic
+autumn axle bacon badger bagel bakery ballet bamboo banana banjo barley basket beach beaver beetle
+berry bison boat bottle bowl brick bridge broom brush bubble bucket bulb bundle burrow butter cabin
+cactus camel canal candle canoe canvas carpet carrot cashew castle cavern cedar celery cello cement
+chair chalk cheese cherry cinema circus citrus clay cliff clock cloud clover coast cobweb cocoa
+coffee collar comet cookie copper coral couch cousin coyote cradle crane crayon creek crown cuddle
+cymbal daisy dancer dawn deck deer denim desert diary dinner donkey dove dragon drawer dream drum
+dune dynamo eagle easel echo elbow engine eraser fabric falcon family farmer fence fern fiddle field
+finger fjord fleet flour flute foam forest fork fossil frog frost fruit galaxy garden garlic gate
+geyser ghost giant glass glider globe goose grain grape gravel grove guitar gulf hammer harbor harp
+hawk helmet hill hippo hive hockey honey hotel house husky icicle igloo iguana insect iris iron
+island ivory jacket jaguar jelly jewel jigsaw juice jungle jury kayak kennel kettle kite kitten
+knight knot koala label ladder ladle lagoon lake lamp laptop larch lava leaf lemon lentil letter
+lilac lily linen lion lizard locket lotus lumber lynx magnet magpie mango maple marble market marsh
+meadow medal melon meteor milk mirror moon mosaic moss muffin mural music myth napkin nature nebula
+needle nephew nest nickel noodle north nose nugget nutmeg oasis ocean office olive omelet onion opal
+opera orange orbit oregano organ ostrich otter oven oxygen oyster paddle pagoda painter palace
+pancake panda panther papaya paper parsley pasture patio peacock peanut pear pebble pelican pencil
+penguin pepper perch petal phoenix photo piano pickle picnic pigeon pillow pilot pine pirate pizza
+planet plaza plum poem pollen pond popcorn poppy potato pottery powder prairie pretzel prism pulley
+pumpkin puppet purse puzzle pyramid quail quarry queen quill quiver rabbit raccoon radar radio raft
+rainbow raisin ranch raven reef reptile resin rhubarb rhythm ribbon rice ring river road robin rodeo
+roof rooster rowboat ruby rudder ruler runway safari saffron sail salad salmon sandal sardine saturn
+sauce sausage savanna sawdust scarf school seagull season seaweed sesame shadow shark shelf shield
+ship shoe shovel shrimp shutter silver sketch skirt slate sled slipper sloth smoke sneaker snow soap
+soccer sofa solar sonnet sparrow spider spinach sponge spoon spring spruce squash stable stadium
+stairs statue steam stew stone storm street studio subway sugar summer swan sweater swing sword
+syrup tablet tadpole tailor target taxi teacher teapot temple tennis tent terrace theater thicket
+thimble thistle throne thumb thunder tiger timber tomato tongue toolbox topaz tornado totem toucan
+tower tractor trail trellis trophy trout truck trumpet tulip tundra tunnel turbine turkey turnip
+turtle tuxedo tweed twig ukulele uncle unicorn uniform urchin utensil vanilla vase vault velvet
+veranda vessel village vinegar violet visitor vitamin volcano voyage vulture waffle wagon waist
+walnut walrus wasabi watch wave weekend whale wheat whisker wicker wildcat winter wolf wombat wonder
+wood world wreath wren yacht yard yeast yellow yogurt zebra zero zigzag zinnia zipper
+`.trim().split(/\s+/);
+
+const DICTIONARY: Record<Lang, readonly string[]> = { uk: WORDS, en: WORDS_EN };
+
 export const WORD_COUNT = 12;
 const ENTROPY_BYTES = 12;
 const BITS_PER_WORD = 9n;
@@ -59,23 +101,27 @@ const LATIN: Record<string, string> = {
   a: "а", b: "в", c: "с", e: "е", h: "н", i: "і", k: "к", m: "м", o: "о", p: "р", t: "т", x: "х", y: "у",
 };
 
-function cleanWord(input: string): string {
-  return [...input.toLowerCase().normalize("NFC")].map((letter) => LATIN[letter] ?? letter).join("");
+/** Хоч одна українська літера, і ключ український: решту могли набрати схожими латинськими. */
+const languageOf = (input: string): Lang => (/[\u0400-\u04ff]/.test(input) ? "uk" : "en");
+
+function cleanWord(input: string, language: Lang): string {
+  const word = input.toLowerCase().normalize("NFC");
+  return language === "en" ? word : [...word].map((letter) => LATIN[letter] ?? letter).join("");
 }
 
 /** Слова, що починаються так, як надруковано: для підказок під полем. */
 export function suggestWords(start: string, limit = 5): string[] {
-  const clean = cleanWord(start.trim());
+  const language = languageOf(start), clean = cleanWord(start.trim(), language);
   if (clean === "") return [];
-  return WORDS.filter((word) => word.startsWith(clean)).slice(0, limit);
+  return DICTIONARY[language].filter((word) => word.startsWith(clean)).slice(0, limit);
 }
 
-function findWord(input: string): number {
-  const clean = cleanWord(input);
-  const exact = WORDS.indexOf(clean);
+function findWord(input: string, language: Lang): number {
+  const words = DICTIONARY[language], clean = cleanWord(input, language);
+  const exact = words.indexOf(clean);
   if (exact >= 0) return exact;
   // Достатньо перших чотирьох літер, якщо далі немає суперечності.
-  return clean.length >= 4 ? WORDS.findIndex((word) => word.startsWith(clean)) : -1;
+  return clean.length >= 4 ? words.findIndex((word) => word.startsWith(clean)) : -1;
 }
 
 async function checkBits(entropy: Uint8Array): Promise<bigint> {
@@ -83,14 +129,15 @@ async function checkBits(entropy: Uint8Array): Promise<bigint> {
   return ((BigInt(hash[0]!) << 8n) | BigInt(hash[1]!)) >> (16n - CHECK_BITS);
 }
 
-export async function entropyToWords(entropy: Uint8Array): Promise<string[]> {
+/** Той самий ключ будь-якою з двох мов; типово мовою програми. */
+export async function entropyToWords(entropy: Uint8Array, language: Lang = lang()): Promise<string[]> {
   if (entropy.length !== ENTROPY_BYTES) throw new Error("bad entropy length");
   let bits = 0n;
   for (const byte of entropy) bits = (bits << 8n) | BigInt(byte);
   bits = (bits << CHECK_BITS) | (await checkBits(entropy));
   const words: string[] = [];
   for (let n = 0; n < WORD_COUNT; n++) {
-    words.unshift(WORDS[Number(bits & ((1n << BITS_PER_WORD) - 1n))]!);
+    words.unshift(DICTIONARY[language][Number(bits & ((1n << BITS_PER_WORD) - 1n))]!);
     bits >>= BITS_PER_WORD;
   }
   return words;
@@ -109,9 +156,10 @@ export async function parseWords(
 ): Promise<{ ok: true; entropy: Uint8Array } | { ok: false; problem: WordsProblem }> {
   const parts = input.split(/[\s,.;:\d()]+/).filter((part) => part !== "");
   if (parts.length !== WORD_COUNT) return { ok: false, problem: { kind: "count", found: parts.length } };
+  const language = languageOf(input);
   let bits = 0n;
   for (const [index, word] of parts.entries()) {
-    const position = findWord(word);
+    const position = findWord(word, language);
     if (position < 0) return { ok: false, problem: { kind: "unknown", index, word } };
     bits = (bits << BITS_PER_WORD) | BigInt(position);
   }

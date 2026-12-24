@@ -7,6 +7,7 @@ import { NO_INSET, isTall, nearest, type Inset } from './stations.ts'
 import { FlatSea } from './flat/FlatSea.tsx'
 import { flatShapes } from './flat/layout.ts'
 import type { CanvasProps, SeaHandle } from './volume/SeaCanvas.tsx'
+import { t } from '../../lang/src/index.ts'
 
 const load = () => import('./volume/index.ts')
 const SeaCanvas = lazy(load) as ComponentType<CanvasProps>
@@ -59,9 +60,9 @@ export interface SeaProps {
 
 const NOTE = (s: { planks: { state: string }[] }) => {
   const n = (k: string) => s.planks.filter((p) => p.state === k).length
-  if (!s.planks.length) return 'порожньо'
-  if (n('done') === s.planks.length) return 'обшито'
-  return n('done') ? `${n('done')} з ${s.planks.length}` : n('plan') ? 'на аркуші' : 'задумано'
+  if (!s.planks.length) return t('порожньо', 'empty')
+  if (n('done') === s.planks.length) return t('обшито', 'planked')
+  return n('done') ? t(`${n('done')} з ${s.planks.length}`, `${n('done')} of ${s.planks.length}`) : n('plan') ? t('на аркуші', 'on the sheet') : t('задумано', 'imagined')
 }
 /** Типові підписи місця. */
 export function labelsOf(d: SeaData, s: Station): Label[] {
@@ -72,11 +73,11 @@ export function labelsOf(d: SeaData, s: Station): Label[] {
 }
 /** Опис для тих, хто не бачить полотна. */
 export function describe(d: SeaData, s: Station): string {
-  if (s === 'yard' && d.goal) return d.goal.launched ? `Човен «${d.goal.name}» на воді, на вітрилі риб'яча кістка` : `Човен «${d.goal.name}» на стапелі. ${d.goal.sections.map((q) => `${q.name}: ${NOTE(q)}`).join('. ')}`
-  if (s === 'bone' && d.stuck) return `Застрягла справа «${d.stuck.name}», причин: ${d.stuck.causes.length}`
-  if (s === 'harbour') return `Гавань, завершених цілей: ${d.harbour?.length ?? 0}`
-  if (s === 'deep') return `Вода, справ у ній: ${d.thoughts?.length ?? 0}`
-  return d.closed ? 'Причал увечері, світиться лише вікно' : 'Причал, човен чекає'
+  if (s === 'yard' && d.goal) return d.goal.launched ? t(`Човен «${d.goal.name}» на воді, на вітрилі риб'яча кістка`, `Boat “${d.goal.name}” afloat, a fishbone on its sail`) : t(`Човен «${d.goal.name}» на стапелі. ${d.goal.sections.map((q) => `${q.name}: ${NOTE(q)}`).join('. ')}`, `Boat “${d.goal.name}” on the slipway. ${d.goal.sections.map((q) => `${q.name}: ${NOTE(q)}`).join('. ')}`)
+  if (s === 'bone' && d.stuck) return t(`Застрягла справа «${d.stuck.name}», причин: ${d.stuck.causes.length}`, `Stuck task “${d.stuck.name}”, possible reasons: ${d.stuck.causes.length}`)
+  if (s === 'harbour') return t(`Гавань, завершених цілей: ${d.harbour?.length ?? 0}`, `Harbor, finished goals: ${d.harbour?.length ?? 0}`)
+  if (s === 'deep') return t(`Вода, справ у ній: ${d.thoughts?.length ?? 0}`, `Water, tasks in it: ${d.thoughts?.length ?? 0}`)
+  return d.closed ? t('Причал увечері, світиться лише вікно', 'The pier in the evening, only a window is lit') : t('Причал, човен чекає', 'The pier, a boat is waiting')
 }
 const KIND: Partial<Record<Station, Hit['kind']>> = { yard: 'section', bone: 'cause', harbour: 'boat', deep: 'thought' }
 
@@ -200,7 +201,7 @@ function Labels({ list, marks, side, across, col, size, pad, right, selected, on
       <svg className="sea-lines" width={size.w} height={size.h} aria-hidden="true">{put.map(({ l, x, y, m }) => <polyline key={l.id} data-on={selected === l.id || undefined} points={`${m.x},${m.y} ${Math.min(x + 20, Math.max(x - 20, m.x))},${y - 4}`} />)}</svg>
       <ul className="sea-labels" data-free>{list.map((l) => {
         const p = put.find((q) => q.l.id === l.id)
-        return <li key={l.id} style={p ? { transform: `translate(${Math.round(p.x)}px, ${Math.round(p.y - H)}px) translate(-50%)` } : { opacity: 0, pointerEvents: 'none' }}><button type="button" aria-pressed={selected === l.id} onClick={() => onPick(l.id)}><b>{l.name}</b>{l.note && <span>{l.note}</span>}</button></li>
+        return <li key={l.id} data-id={l.id} style={p ? { transform: `translate(${Math.round(p.x)}px, ${Math.round(p.y - H)}px) translate(-50%)` } : { opacity: 0, pointerEvents: 'none' }}><button type="button" aria-pressed={selected === l.id} onClick={() => onPick(l.id)}><b>{l.name}</b>{l.note && <span>{l.note}</span>}</button></li>
       })}</ul>
     </>
   }
@@ -211,6 +212,6 @@ function Labels({ list, marks, side, across, col, size, pad, right, selected, on
   const x = size.w - right - col + 6
   return <>
     {marks && <svg className="sea-lines" width={size.w} height={size.h} aria-hidden="true">{sorted.map((l, i) => { const m = ys.get(l.id); if (!m) return null; const y = y0 + step * (i + 0.5); return <g key={l.id} data-on={selected === l.id || undefined}><polyline points={`${m.x},${m.y} ${x - 14},${y} ${x},${y}`} /><rect x={m.x - 3} y={m.y - 3} width={6} height={6} /></g> })}</svg>}
-    <ul className="sea-labels" data-side>{sorted.map((l, i) => <li key={l.id} style={{ left: x, top: y0 + step * i, width: col - 12, height: step }}><button type="button" style={{ minHeight: Math.min(H, step - 2), maxHeight: step - 2 }} data-lines={step >= 67 || (!l.note && step >= 54) ? 2 : 1} title={step < 104 ? l.name : undefined} aria-pressed={selected === l.id} onClick={() => onPick(l.id)}><b>{l.name}</b>{l.note && <span hidden={step < 54}>{l.note}</span>}</button></li>)}</ul>
+    <ul className="sea-labels" data-side>{sorted.map((l, i) => <li key={l.id} data-id={l.id} style={{ left: x, top: y0 + step * i, width: col - 12, height: step }}><button type="button" style={{ minHeight: Math.min(H, step - 2), maxHeight: step - 2 }} data-lines={step >= 67 || (!l.note && step >= 54) ? 2 : 1} title={step < 104 ? l.name : undefined} aria-pressed={selected === l.id} onClick={() => onPick(l.id)}><b>{l.name}</b>{l.note && <span hidden={step < 54}>{l.note}</span>}</button></li>)}</ul>
   </>
 }

@@ -6,6 +6,7 @@ import { count } from '../text.ts'
 import { onAction } from '../ui/Wire.tsx'
 import { sides } from '../yard/Yard.tsx'
 import { PixelSea } from './pixel.ts'
+import { t } from '@app/lang'
 
 export function Water({ inert }: { inert: boolean }) {
   const s = useApp(), { view, ui } = s, stage = useStage(), desk = ui.mode === 'desk', open = ui.place === 'sea' || desk
@@ -40,27 +41,27 @@ export function Water({ inert }: { inert: boolean }) {
 
   const send = () => { if (find || !text.trim()) return; app.capture(text); setText(''); body.current?.scrollTo({ top: 0 }) }
   return (
-    <section ref={whole} className="water" aria-label="Вода: думки" inert={inert}>
+    <section ref={whole} className="water" aria-label={t('Вода: думки', 'Water: thoughts')} inert={inert}>
       <canvas ref={canvas} className="pix" aria-hidden="true" />
       <div ref={body} className="water-body" inert={!open} onScroll={draw}>
         <div ref={inner} className="water-in">
-          {raw > 0 && !find && <button type="button" className="pix-btn sort" onClick={() => app.over({ k: 'sort' })}>Розібрати {count(raw, 'думку', 'думки', 'думок')}</button>}
-          {!cards.length && <p className="still">{find ? 'Такого у воді немає' : 'Вода чиста. Кинь сюди все, що в голові'}</p>}
-          <CardList zone="water" label="Справи у воді" cards={cards} quick={c => (about.get(c.id)?.free ? 'today' : null)} openId={ui.sel} onToggle={id => app.select(id)} onAction={onAction}
+          {raw > 0 && !find && <button type="button" className="pix-btn sort" onClick={() => app.over({ k: 'sort' })}>{t(`Розібрати ${count(raw, ['думку', 'думки', 'думок'], ['thought', 'thoughts'])}`, `Sort ${count(raw, ['думку', 'думки', 'думок'], ['thought', 'thoughts'])}`)}</button>}
+          {!cards.length && <p className="still">{find ? t('Такого у воді немає', 'Nothing like that in the water') : t('Вода чиста. Кинь сюди все, що в голові', `The water is clear. Toss in whatever's on your mind`)}</p>}
+          <CardList zone="water" label={t('Справи у воді', 'Tasks in the water')} cards={cards} quick={c => (about.get(c.id)?.free ? 'today' : null)} openId={ui.sel} onToggle={id => app.select(id)} onAction={onAction}
             heading={(c, prev) => (zone(c) !== zone(prev) ? <h2>{zone(c)}</h2> : null)} />
         </div>
       </div>
       <form className="water-head" onSubmit={e => { e.preventDefault(); send() }}>
         <input
           ref={input} className="add" type="text" enterKeyHint={find ? 'search' : 'done'} autoComplete="off" value={text}
-          placeholder={find ? 'Що шукаємо' : desk ? (width < 260 ? 'Думка' : 'Кинь думку у воду') : ui.place === 'sea' || ui.w < 360 ? 'Нова думка' : 'Кинь у воду, що в голові'} aria-label={find ? 'Шукати у воді' : 'Нова думка'}
+          placeholder={find ? t('Що шукаємо', 'Look for') : desk ? (width < 260 ? t('Думка', 'Thought') : t('Кинь думку у воду', 'Toss in a thought')) : ui.place === 'sea' || ui.w < 360 ? t('Нова думка', 'New thought') : t('Кинь у воду, що в голові', `What's on your mind?`)} aria-label={find ? t('Шукати у воді', 'Search the water') : t('Нова думка', 'New thought')}
           onChange={e => setText(e.target.value)}
-          onPaste={e => { const t = e.clipboardData.getData('text'); if (!find && /\n/.test(t.trim())) { e.preventDefault(); app.capture(t) } }}
+          onPaste={e => { const all = e.clipboardData.getData('text'); if (!find && /\n/.test(all.trim())) { e.preventDefault(); app.capture(all) } }}
           onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); if (find || text) { setText(''); setFind(false) } else e.currentTarget.blur() } }}
         />
-        {!find && text.trim() ? <button type="submit" className="pix-btn">Кинути</button>
-          : open && pool.length > 8 ? <button type="button" className="pix-btn" aria-pressed={find} onClick={() => { setFind(!find); setText(''); input.current?.focus() }}>{find ? 'Не шукати' : 'Знайти'}</button> : null}
-        {!desk && !text.trim() && !find && <button type="button" className="pix-btn" onClick={() => app.go(ui.place === 'sea' ? 'day' : 'sea')}>{ui.place === 'sea' ? (ui.w < 360 ? 'Аркуш' : 'До аркуша') : 'Усі справи'}</button>}
+        {!find && text.trim() ? <button type="submit" className="pix-btn">{t('Кинути', 'Toss')}</button>
+          : open && pool.length > 8 ? <button type="button" className="pix-btn" aria-pressed={find} onClick={() => { setFind(!find); setText(''); input.current?.focus() }}>{find ? t('Не шукати', 'Stop') : t('Знайти', 'Find')}</button> : null}
+        {!desk && !text.trim() && !find && <button type="button" className="pix-btn" onClick={() => app.go(ui.place === 'sea' ? 'day' : 'sea')}>{ui.place === 'sea' ? (ui.w < 360 ? t('Аркуш', 'Sheet') : t('До аркуша', 'To the sheet')) : t('Усі справи', 'All tasks')}</button>}
       </form>
     </section>
   )

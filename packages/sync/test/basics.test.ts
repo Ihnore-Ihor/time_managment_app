@@ -3,7 +3,7 @@ import { byOrder, keyBetween, normalizeCode, formatCode, parseWords, suggestWord
 import { newCode } from "../src/codes.ts";
 import { opProblem } from "../src/protocol.ts";
 import { HybridClock, isStamp, packStamp, stampAfter, stampMs, wins } from "../src/stamp.ts";
-import { WORDS, entropyToWords, newEntropy, recoveryProof } from "../src/words.ts";
+import { WORDS, WORDS_EN, entropyToWords, newEntropy, recoveryProof } from "../src/words.ts";
 
 describe("мітка часу", () => {
   test("рядки сортуються як час", () => {
@@ -55,7 +55,7 @@ describe("коди", () => {
 });
 
 describe("12 слів", () => {
-  test("словник: 512 слів, перші чотири літери унікальні, кожна пара різниться двома літерами", () => {
+  test.each([["український", WORDS], ["англійський", WORDS_EN]])("%s словник: 512 слів, перші чотири літери унікальні, кожна пара різниться двома літерами", (_, WORDS) => {
     expect(WORDS).toHaveLength(512);
     expect(new Set(WORDS.map((word) => word.slice(0, 4))).size).toBe(512);
     const distance = (a: string, b: string) => {
@@ -89,6 +89,16 @@ describe("12 слів", () => {
     const entropy = Uint8Array.from([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
     expect((await entropyToWords(entropy)).join(" ")).toMatchInlineSnapshot(`"адреса архів блиск вода квартал ступка супутник атлас береза ватра гусениця альбом"`);
     expect(await recoveryProof(entropy)).toMatchInlineSnapshot(`"f4H-MF5M_Fcz4m2AcfsiOHxo9uMP3CPHcpezaX1oHQo"`);
+  });
+
+  test("англійські слова є тим самим ключем, і мову видно з літер", async () => {
+    const entropy = Uint8Array.from([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    const words = await entropyToWords(entropy, "en");
+    expect(words.join(" ")).toMatchInlineSnapshot(`"album ankle banana cheese hive soccer sonnet antler bagel burrow deer anchor"`);
+    expect(await parseWords(words.join(" "))).toEqual({ ok: true, entropy });
+    expect(await parseWords(words.map((word, i) => `${i + 1}. ${word.slice(0, 4).toUpperCase()}`).join("\n"))).toEqual({ ok: true, entropy });
+    expect(await parseWords((await entropyToWords(entropy, "uk")).join(" "))).toEqual({ ok: true, entropy });
+    expect(suggestWords("hiv")).toEqual(["hive"]);
   });
 
   test("описки видно без сервера", async () => {

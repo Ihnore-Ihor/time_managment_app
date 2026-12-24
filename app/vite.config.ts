@@ -12,7 +12,7 @@ function serviceWorker(): Plugin {
     name: 'plavnyk-sw', apply: 'build',
     generateBundle(_, bundle) {
       const files = Object.keys(bundle).filter(f => f !== 'index.html' && !f.endsWith('.map'))
-      const statics = ['manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'icons/icon.svg']
+      const statics = ['manifest.webmanifest', 'manifest.en.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'icons/icon.svg']
       const hash = createHash('sha256')
       for (const f of files.sort()) { const b = bundle[f]!; hash.update(f).update(b.type === 'chunk' ? b.code : b.source) }
       const html = bundle['index.html']

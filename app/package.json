@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@app/cards": "*",
+    "@app/lang": "*",
     "@app/rules": "*",
     "@app/sync": "*",
     "@promysel/fish3d": "*",

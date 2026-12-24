@@ -2,6 +2,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { sound } from './sound.ts'
 import { app, local, useApp } from '../data/app.ts'
+import { t } from '@app/lang'
 
 export function Act({ children, note, main, onClick, disabled, autoFocus, type = 'button' }: { children: ReactNode; note?: ReactNode; main?: boolean; onClick?: () => void; disabled?: boolean; autoFocus?: boolean; type?: 'button' | 'submit' }) {
   return <button type={type} className={main ? 'act main' : 'act'} onClick={onClick} disabled={disabled} autoFocus={autoFocus}><span>{children}</span>{note && <small>{note}</small>}</button>
@@ -18,7 +19,7 @@ export const RuleMark = () => (
 export function Master({ children }: { children: ReactNode }) {
   const [first] = useState(() => !local.get('master'))
   useEffect(() => { if (first) local.set('master', '1') }, [first])
-  return <div className="master"><RuleMark /><div><small>{first ? 'Майстер, тут він міряє час' : 'Майстер'}</small><p>{children}</p></div></div>
+  return <div className="master"><RuleMark /><div><small>{first ? t('Майстер, тут він міряє час', 'The Shipwright, who measures time here') : t('Майстер', 'Shipwright')}</small><p>{children}</p></div></div>
 }
 
 /** Паперовий діалог на рідному <dialog>: фокус, Esc і пастка для клавіатури від браузера. */
@@ -36,7 +37,7 @@ export function Dialog({ title, onClose, children, wide, foot, className = '', s
   return (
     <dialog ref={ref} className={`paper-box${wide ? ' wide' : ''} ${className}`} aria-labelledby={id} onMouseDown={e => { if (e.target === ref.current) close.current() }}>
       <div className="paper-in">
-        <header><h2 id={id} tabIndex={-1} autoFocus>{title}</h2><button type="button" className="x" onClick={() => close.current()}>Закрити</button></header>
+        <header><h2 id={id} tabIndex={-1} autoFocus>{title}</h2><button type="button" className="x" onClick={() => close.current()}>{t('Закрити', 'Close')}</button></header>
         <div className="paper-body" tabIndex={scroll ? 0 : undefined}>{children}</div>
         <Slip inside />
         {foot && <div className="acts paper-foot">{foot}</div>}
@@ -64,7 +65,7 @@ export function Slip({ inside }: { inside?: boolean }) {
     <div className={cx('slip', inside && 'inside')} key={slip.n}>
       <p>{slip.text}</p>
       {slip.act && <button type="button" onClick={() => { app.dropSlip(); slip.act!.run() }}>{slip.act.label}</button>}
-      {slip.undo && <button type="button" onClick={() => app.undoLast()}>Повернути</button>}
+      {slip.undo && <button type="button" onClick={() => app.undoLast()}>{t('Повернути', 'Undo')}</button>}
     </div>
   )
 }

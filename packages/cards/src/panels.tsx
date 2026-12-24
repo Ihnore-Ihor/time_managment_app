@@ -3,6 +3,7 @@ import type { CardView, Fit, Quote } from "./types";
 import { T, fitLine, short, spoken } from "./text";
 import { useStage } from "./CardStage";
 import { EASE_OUT, MS } from "./motion";
+import { t } from "../../lang/src/index";
 
 /* Вміст смужки дій. Кожна панель є одним реченням і кнопками, без власного тла. */
 
@@ -49,17 +50,17 @@ export function Bargain({ card, quote, onSettle, onCut, onSkip }: BargainProps) 
   const pick = (m: number) => {
     setGuess(m);
     stage.sound.play("pick", { weight: 0.3 });
-    stage.say(`Ти кажеш ${spoken(m)}. Міра Майстра ${spoken(quote(card.id, m).minutes)}.`);
+    stage.say(t(`Ти кажеш ${spoken(m)}. Міра Майстра ${spoken(quote(card.id, m).minutes)}.`, `You say ${spoken(m)}. The Shipwright's measure is ${spoken(quote(card.id, m).minutes)}.`));
   };
 
   return (
     <>
-      <p className="tc-bar-t">Скільки забере «{card.title}»?</p>
+      <p className="tc-bar-t">{t(`Скільки забере «${card.title}»?`, `How long will “${card.title}” take?`)}</p>
       <div className="tc-sizes">
         {SIZES.map((m) => (
           <button type="button" key={m} className="tc-size" style={{ ["--w" as string]: Math.sqrt(m / 240) }} aria-pressed={guess === m} onClick={() => pick(m)}>{short(m)}</button>
         ))}
-        {onCut && <button type="button" className="tc-size" style={{ ["--w" as string]: 1 }} onClick={() => onCut(card.id)}>Більше</button>}
+        {onCut && <button type="button" className="tc-size" style={{ ["--w" as string]: 1 }} onClick={() => onCut(card.id)}>{t("Більше", "Longer")}</button>}
       </div>
       {q && guess ? (
         <>
@@ -68,18 +69,18 @@ export function Bargain({ card, quote, onSettle, onCut, onSkip }: BargainProps) 
           </div>
           <p className="tc-bar-s">
             {q.minutes === guess
-              ? "Стільки й запишемо."
+              ? t("Стільки й запишемо.", `Then that's what we'll write down.`)
               : q.example
-                ? <>Схоже на «{q.example.title}»: {q.example.guessMin ? <>думалось {short(q.example.guessMin)}, </> : null}вийшло {short(q.example.minutes)}.</>
-                : <>Такі справи зазвичай забирають {short(q.minutes)}.</>}
+                ? <>{t(`Схоже на «${q.example.title}»: `, `Like “${q.example.title}”: `)}{q.example.guessMin ? <>{t(`думалось ${short(q.example.guessMin)}, `, `guessed ${short(q.example.guessMin)}, `)}</> : null}{t(`вийшло ${short(q.example.minutes)}.`, `took ${short(q.example.minutes)}.`)}</>
+                : <>{t(`Такі справи зазвичай забирають ${short(q.minutes)}.`, `Tasks like this usually take ${short(q.minutes)}.`)}</>}
           </p>
           <div className="tc-acts">
-            <button type="button" className="tc-btn" data-main="" onClick={() => onSettle(card.id, guess, q.minutes)}>{short(q.minutes)}<small>міра Майстра</small></button>
-            {q.minutes !== guess && <button type="button" className="tc-btn" onClick={() => onSettle(card.id, guess, guess)}>{short(guess)}<small>моя міра</small></button>}
+            <button type="button" className="tc-btn" data-main="" onClick={() => onSettle(card.id, guess, q.minutes)}>{short(q.minutes)}<small>{t("міра Майстра", `Shipwright's`)}</small></button>
+            {q.minutes !== guess && <button type="button" className="tc-btn" onClick={() => onSettle(card.id, guess, guess)}>{short(guess)}<small>{t("моя міра", "my measure")}</small></button>}
           </div>
         </>
       ) : onSkip ? (
-        <button type="button" className="tc-link-btn" onClick={() => onSkip(card.id)}>Не знаю, хай буде {short(card.minutes)}</button>
+        <button type="button" className="tc-link-btn" onClick={() => onSkip(card.id)}>{t(`Не знаю, хай буде ${short(card.minutes)}`, `Not sure, call it ${short(card.minutes)}`)}</button>
       ) : null}
     </>
   );
@@ -98,10 +99,10 @@ export interface CutPanelProps {
   maxParts?: number;
 }
 
-const STEPS = ["Дізнатись, що саме потрібно", "Зробити першу частину", "Перевірити й віддати"];
+const steps = () => [t("Дізнатись, що саме потрібно", `Find out what's needed`), t("Зробити першу частину", "Do the first part"), t("Перевірити й віддати", "Check and hand it in")];
 
 /** Дві або більше частин. Перша така, щоб почати вже сьогодні. */
-export function CutPanel({ card, onCut, onCancel, hints = STEPS, maxParts = 6 }: CutPanelProps) {
+export function CutPanel({ card, onCut, onCancel, hints = steps(), maxParts = 6 }: CutPanelProps) {
   const uid = useId();
   const [parts, setParts] = useState<CutDraft[]>([{ title: "", minutes: 30 }, { title: "", minutes: 60 }]);
   const [asked, setAsked] = useState(false);
@@ -114,27 +115,27 @@ export function CutPanel({ card, onCut, onCancel, hints = STEPS, maxParts = 6 }:
     onCut(card.id, named.map((p) => ({ ...p, title: p.title.trim() })));
   };
   return (
-    <form className="tc-cut" aria-label="Розпиляти справу" onSubmit={submit}>
-      <p className="tc-bar-t">Розпиляти «{card.title}»</p>
-      <p className="tc-bar-s">Перша частина має бути такою, щоб почати вже сьогодні.</p>
+    <form className="tc-cut" aria-label={t("Розпиляти справу", "Cut up the task")} onSubmit={submit}>
+      <p className="tc-bar-t">{t(`Розпиляти «${card.title}»`, `Cut up “${card.title}”`)}</p>
+      <p className="tc-bar-s">{t("Перша частина має бути такою, щоб почати вже сьогодні.", "Make the first part small enough to start today.")}</p>
       <ol>
         {parts.map((p, i) => (
           <li key={i}>
-            <label htmlFor={`${uid}-${i}`}>{i ? "потім" : "сьогодні"}</label>
-            <input id={`${uid}-${i}`} value={p.title} aria-label={`Частина ${i + 1}`} autoComplete="off" enterKeyHint="next" onChange={(e) => set(i, { title: e.target.value })} />
-            <select value={p.minutes} aria-label={`Час на частину ${i + 1}`} onChange={(e) => set(i, { minutes: Number(e.target.value) })}>
+            <label htmlFor={`${uid}-${i}`}>{i ? t("потім", "then") : t("сьогодні", "today")}</label>
+            <input id={`${uid}-${i}`} value={p.title} aria-label={t(`Частина ${i + 1}`, `Part ${i + 1}`)} autoComplete="off" enterKeyHint="next" onChange={(e) => set(i, { title: e.target.value })} />
+            <select value={p.minutes} aria-label={t(`Час на частину ${i + 1}`, `Time for part ${i + 1}`)} onChange={(e) => set(i, { minutes: Number(e.target.value) })}>
               {SIZES.map((m) => <option key={m} value={m}>{short(m)}</option>)}
             </select>
           </li>
         ))}
       </ol>
-      {asked && few && <p className="tc-warn" role="alert">Назви хоча б дві частини.</p>}
+      {asked && few && <p className="tc-warn" role="alert">{t("Назви хоча б дві частини.", "Name at least two parts.")}</p>}
       <div className="tc-acts">
         <button type="submit" className="tc-btn" data-main="">{T.cut}</button>
         {!named.length
-          ? <button type="button" className="tc-btn" onClick={() => setParts(hints.map((s, i) => ({ title: s, minutes: i === 1 ? 60 : 15 })))}>Узяти заготовку</button>
-          : parts.length < maxParts && <button type="button" className="tc-btn" onClick={() => setParts((a) => [...a, { title: "", minutes: 30 }])}>Ще частина</button>}
-        <button type="button" className="tc-btn" onClick={() => onCancel(card.id)}>Лишити цілою</button>
+          ? <button type="button" className="tc-btn" onClick={() => setParts(hints.map((s, i) => ({ title: s, minutes: i === 1 ? 60 : 15 })))}>{t("Узяти заготовку", "Use a template")}</button>
+          : parts.length < maxParts && <button type="button" className="tc-btn" onClick={() => setParts((a) => [...a, { title: "", minutes: 30 }])}>{t("Ще частина", "One more part")}</button>}
+        <button type="button" className="tc-btn" onClick={() => onCancel(card.id)}>{t("Лишити цілою", "Keep it whole")}</button>
       </div>
     </form>
   );
@@ -162,15 +163,15 @@ export function RoomOffer({ card, fit, swaps, canForce, forceNote, onSwap, onFor
   const over = Math.max(0, -fit.leftMin);
   return (
     <>
-      <p className="tc-bar-t tc-warn">Не влазить {short(over)}</p>
-      <p className="tc-bar-s">{!canForce && forceNote ? forceNote : "Те, що нижче риски, ще не план."}</p>
+      <p className="tc-bar-t tc-warn">{t(`Не влазить ${short(over)}`, `Doesn't fit, ${short(over)} over`)}</p>
+      <p className="tc-bar-s">{!canForce && forceNote ? forceNote : t("Те, що нижче риски, ще не план.", `Anything below the line isn't a plan yet.`)}</p>
       <div className="tc-acts" data-grid="">
         {swaps.slice(0, 1).map((s) => (
-          <button type="button" key={s.id} data-first="" className="tc-btn" onClick={() => onSwap(card.id, s.id)}><span>Зняти «{s.title}»</span><small>звільнить {short(s.minutes)}</small></button>
+          <button type="button" key={s.id} data-first="" className="tc-btn" onClick={() => onSwap(card.id, s.id)}><span>{t(`Зняти «${s.title}»`, `Take off “${s.title}”`)}</span><small>{t(`звільнить ${short(s.minutes)}`, `frees ${short(s.minutes)}`)}</small></button>
         ))}
-        {onCut && <button type="button" className="tc-btn" onClick={() => onCut(card.id)}><span>Розпиляти нову</span><small>сьогодні лише перша частина</small></button>}
-        {canForce && <button type="button" className="tc-btn" onClick={() => onForce(card.id)}><span>Усе одно взяти</span>{forceNote && <small>{forceNote}</small>}</button>}
-        <button type="button" className="tc-btn" onClick={() => onBack(card.id)}>Не брати</button>
+        {onCut && <button type="button" className="tc-btn" onClick={() => onCut(card.id)}><span>{t("Розпиляти нову", "Cut up the new one")}</span><small>{t("сьогодні лише перша частина", "only the first part today")}</small></button>}
+        {canForce && <button type="button" className="tc-btn" onClick={() => onForce(card.id)}><span>{t("Усе одно взяти", "Take it anyway")}</span>{forceNote && <small>{forceNote}</small>}</button>}
+        <button type="button" className="tc-btn" onClick={() => onBack(card.id)}>{t("Не брати", "Leave it")}</button>
       </div>
     </>
   );
@@ -199,7 +200,7 @@ export interface CloseChainProps {
 export function CloseChain({ title, guessMin, forecastMin, factMin, verdict, onSaid, onUndo, delay = 460, brief }: CloseChainProps) {
   const stage = useStage();
   const row = useRef<HTMLOListElement>(null);
-  const links = ([["думалось", guessMin], ["міра Майстра", forecastMin], ["вийшло", factMin]] as const).filter((l): l is readonly [typeof l[0], number] => typeof l[1] === "number");
+  const links = ([[t("думалось", "you guessed"), guessMin], [t("міра Майстра", `Shipwright's`), forecastMin], [t("вийшло", "it took"), factMin]] as const).filter((l): l is readonly [typeof l[0], number] => typeof l[1] === "number");
   const seen = useRef(0);
 
   useEffect(() => {
@@ -221,14 +222,14 @@ export function CloseChain({ title, guessMin, forecastMin, factMin, verdict, onS
   return (
     <>
       <p className="tc-bar-t">{title}</p>
-      {links.length > 0 && <ol ref={row} className="tc-chain">{links.map(([w, m]) => <li key={w} data-fact={w === "вийшло" || undefined}><small>{w}</small>{short(m)}</li>)}</ol>}
+      {links.length > 0 && <ol ref={row} className="tc-chain">{links.map(([w, m]) => <li key={w} data-fact={w === t("вийшло", "it took") || undefined}><small>{w}</small>{short(m)}</li>)}</ol>}
       {verdict && <p className="tc-bar-s">{verdict}</p>}
       {(onSaid && typeof factMin !== "number") || onUndo ? (
         <div className="tc-acts" data-grid={onSaid && typeof factMin !== "number" ? "" : undefined}>
           {onSaid && typeof factMin !== "number" && <>
-            <button type="button" className="tc-btn" onClick={() => onSaid("same")}>Так і вийшло</button>
-            <button type="button" className="tc-btn" onClick={() => onSaid("longer")}>Довше</button>
-            <button type="button" className="tc-btn" onClick={() => onSaid("quicker")}>Швидше</button>
+            <button type="button" className="tc-btn" onClick={() => onSaid("same")}>{t("Так і вийшло", "About right")}</button>
+            <button type="button" className="tc-btn" onClick={() => onSaid("longer")}>{t("Довше", "Longer")}</button>
+            <button type="button" className="tc-btn" onClick={() => onSaid("quicker")}>{t("Швидше", "Quicker")}</button>
           </>}
           {onUndo && <button type="button" className="tc-btn" onClick={onUndo}>{T.undo}</button>}
         </div>
@@ -264,7 +265,7 @@ export interface RefusalProps {
 export function Refusal({ fit, onChoose, onGone, id }: RefusalProps) {
   return (
     <Notice id={id} text="" onGone={onGone}>
-      <button type="button" className="tc-refusal" data-first="" onClick={onChoose}><b>{fitLine(fit)}</b><span>Що зробити</span></button>
+      <button type="button" className="tc-refusal" data-first="" onClick={onChoose}><b>{fitLine(fit)}</b><span>{t("Що зробити", "What to do")}</span></button>
     </Notice>
   );
 }
@@ -299,9 +300,9 @@ export function SoundSwitch({ on, volume, onChange }: { on: boolean; volume: num
   return (
     <div className="tc-sound">
       <button type="button" className="tc-btn" aria-pressed={on} onClick={() => { onChange(!on, volume); if (!on) { stage.sound.set(true, volume); stage.sound.play("land", { weight: 0.4 }); } }}>
-        {on ? "Звук увімкнено" : "Без звуку"}
+        {on ? t("Звук увімкнено", "Sound on") : t("Без звуку", "Muted")}
       </button>
-      {on && <><label className="tc-sr" htmlFor={id}>Гучність</label>
+      {on && <><label className="tc-sr" htmlFor={id}>{t("Гучність", "Volume")}</label>
         <input id={id} type="range" min={0.1} max={1} step={0.1} value={volume} onChange={(e) => onChange(true, Number(e.target.value))} /></>}
     </div>
   );

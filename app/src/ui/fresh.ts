@@ -1,5 +1,6 @@
 /** Встановлення й оновлення: service worker відкриває програму без мережі, нова версія чекає згоди людини. */
 import { app } from '../data/app.ts'
+import { t } from '@app/lang'
 
 export function keepFresh(): void {
   if (__FILE_BUILD__ || import.meta.env.DEV || !('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return
@@ -7,7 +8,7 @@ export function keepFresh(): void {
   const offer = (w: ServiceWorker) => {
     if (asked) return
     asked = true
-    app.slip('Є новіша програма', false, { label: 'Оновити', run: () => { reloading = true; void app.db.flush().then(() => w.postMessage('go')) } })
+    app.slip(t('Є новіша програма', 'A newer version is ready'), false, { label: t('Оновити', 'Update'), run: () => { reloading = true; void app.db.flush().then(() => w.postMessage('go')) } })
     setTimeout(() => { asked = false }, 60 * 60_000)
   }
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloading) location.reload() })

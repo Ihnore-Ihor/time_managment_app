@@ -4,6 +4,7 @@ import { goalLine, short, timerLine } from "./text";
 import { useSpent } from "./TaskCard";
 import { useStage } from "./CardStage";
 import { EASE_OUT, clamp } from "./motion";
+import { t } from "../../lang/src/index";
 
 export interface FocusCardProps {
   card: CardView;
@@ -43,20 +44,20 @@ export function FocusCard({ card, onDone, onStop, children }: FocusCardProps) {
   }, [card.id, stage]);
 
   return (
-    <div ref={box} className="tc-focus" role="dialog" aria-modal="true" aria-label={`Одна справа: ${card.title}`} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onStop(card.id); } }}>
+    <div ref={box} className="tc-focus" role="dialog" aria-modal="true" aria-label={t(`Одна справа: ${card.title}`, `One task: ${card.title}`)} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onStop(card.id); } }}>
       <div ref={big} className="tc-big">
         <span className="tc-big-wood" aria-hidden="true" style={{ transform: `scaleX(${part.toFixed(4)})` }} />
         <div className="tc-big-in">
-          <p>{goalLine(card) || "Вільна справа"}</p>
+          <p>{goalLine(card) || t("Вільна справа", "Loose task")}</p>
           <h2>{card.title}</h2>
           {card.firstStep && <p className="tc-step">{card.firstStep}</p>}
           <p className="tc-clock">{(timerLine(spent, card.state === "running")).replace(/^./, (c) => c.toUpperCase())}</p>
-          <p>Зазвичай {short(card.minutes)}</p>
+          <p>{t(`Зазвичай ${short(card.minutes)}`, `Usually ${short(card.minutes)}`)}</p>
         </div>
       </div>
       <div className="tc-acts">
-        <button type="button" className="tc-btn" data-lamp="" onClick={() => onDone(card.id)}>Готово</button>
-        <button type="button" className="tc-btn" onClick={() => onStop(card.id)}>Відкласти</button>
+        <button type="button" className="tc-btn" data-lamp="" onClick={() => onDone(card.id)}>{t("Готово", "Done")}</button>
+        <button type="button" className="tc-btn" onClick={() => onStop(card.id)}>{t("Відкласти", "Pause")}</button>
         {children}
       </div>
     </div>

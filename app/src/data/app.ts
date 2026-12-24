@@ -10,9 +10,14 @@ import { useSyncExternalStore } from 'react'
 import { memoryDb, openDb, type Db } from './db.ts'
 import { demoWorld } from './demo.ts'
 import { parseThoughts } from './parse.ts'
+import { HOME, HOME_NAMES, HOUSE, named } from './home.ts'
 import { atFor, rowsOf } from './sheet.ts'
+import { CHAPTERS, stepsOf } from '../lesson/chapters.ts'
+import { lessonWorld } from '../lesson/world.ts'
+import { chooseLang, openLang } from '../ui/lang.ts'
 import { sound } from '../ui/sound.ts'
-import { about, count, dur, toDay } from '../text.ts'
+import { about, count, dur, toDay, untilDay } from '../text.ts'
+import { lang, t, type Lang } from '@app/lang'
 
 export type Place = 'day' | 'sea' | 'yard'
 export type Mode = 'phone' | 'tablet' | 'desk'
@@ -53,6 +58,9 @@ export type Over =
 
 export interface Slip { n: number; text: string; undo: boolean; act?: { label: string; run: () => void } }
 
+/** Пробне плавання: розділ, крок і світ, яким він був на початку кроку. all: сім розділів поспіль. */
+export interface Lesson { ch: number; step: number; all: boolean; was: World }
+
 export interface Ui {
   place: Place
   /** Який день видно. null: сьогодні. */
@@ -68,6 +76,7 @@ export interface Ui {
   small: boolean
   /** Розпочато багато: одна м'яка підказка за день. */
   wip: Id | null
+  lesson: Lesson | null
   mode: Mode
   /** Видиме місце без вирізу й смужки «додому»: їх віддає CSS як --sat і --sab. */
   w: number
@@ -97,12 +106,15 @@ export class App {
   private slipTimer: ReturnType<typeof setTimeout> | null = null
   private slips = 0
   private day: Day = ''
-  ui: Ui = { place: 'day', day: null, sel: null, bar: null, over: null, slip: null, boat: null, sec: null, small: false, wip: null, mode: 'phone', w: 390, h: 844, sab: 0 }
+  /** Де людина була, коли почала вчитись: туди ж і повернеться. */
+  private aside: { db: Db; undos: Undo[]; day: Day; ui: Partial<Ui> } | null = null
+  ui: Ui = { place: 'day', day: null, sel: null, bar: null, over: null, slip: null, boat: null, sec: null, small: false, wip: null, lesson: null, mode: 'phone', w: 390, h: 844, sab: 0 }
 
   /* ---------- життя програми ---------- */
 
   async open(): Promise<void> {
     this.real = await openDb()
+    openLang(isBare(this.real.world()))
     this.use(this.real)
     if (location.hash === '#demo' || location.hash === '#приклад' || decodeURIComponent(location.hash) === '#приклад') this.demo(true)
     else this.arrive()
@@ -128,6 +140,7 @@ export class App {
 
   /** Показ на прикладі поверх справжніх даних, які лежать недоторкані. */
   demo(on: boolean): void {
+    if (this.ui.lesson) this.leaveLesson()
     if (on === this.isDemo) return
     Object.assign(this.ui, { place: 'day', day: null, sel: null, bar: null, over: null, slip: null, boat: null, sec: null, small: false, wip: null })
     if (on) this.use(memoryDb(demoWorld({ at: Date.now(), zone: zone() })))
@@ -135,6 +148,72 @@ export class App {
     this.day = this.view.day
     if (!on) this.arrive()
     this.emit()
+  }
+
+  /** Інша мова. Дані лишаються ті самі, лише приклад складається наново: його слова теж частина програми. */
+  speakIn(l: Lang): void {
+    if (l === lang()) return
+    chooseLang(l)
+    Object.assign(this.ui, { bar: null, slip: null }) // їхні слова вже сказано старою мовою
+    this.seen = null
+    const example = () => memoryDb(demoWorld({ at: Date.now(), zone: zone() }))
+    if (this.aside) {
+      if (this.aside.db !== this.real) Object.assign(this.aside, { db: example(), undos: [] })
+      const { ch, all } = this.ui.lesson!, over = this.ui.over
+      this.chapter(ch, all)
+      if (over?.k === 'settings') this.set({ over }) // мову міняють у налаштуваннях, вони й лишаються
+    } else if (this.isDemo) this.use(example())
+    else this.emit()
+  }
+
+  /* ---------- пробне плавання ---------- */
+
+  /** Навчання на окремому світі в пам'яті. Справжні справи, їхні зміни й «Повернути» чекають недоторкані. null: усі розділи поспіль. */
+  learn(ch: number | null): void {
+    const u = this.ui
+    this.aside ??= { db: this.db, undos: this.undos, day: this.day, ui: { place: u.place, day: u.day, over: u.over, boat: u.boat, sec: u.sec, small: u.small, wip: u.wip } }
+    this.chapter(ch ?? 0, ch === null)
+  }
+
+  private chapter(ch: number, all: boolean): void {
+    const c = CHAPTERS[ch]
+    const place = all && c?.id === 'today' ? this.ui.place : 'day' // щойно кинута думка плаває поруч
+    Object.assign(this.ui, { place, day: null, sel: null, bar: null, over: null, slip: null, boat: null, sec: null, small: false, wip: null })
+    const old = this.ui.lesson ? this.db.world() : null
+    this.ui.lesson = { ch, step: -1, all, was: this.db.world() }
+    this.use(memoryDb(lessonWorld({ at: Date.now(), zone: zone() }, c ?? CHAPTERS[CHAPTERS.length - 1]!, old)))
+    this.day = this.view.day
+    this.tick()
+    this.nextStep()
+  }
+
+  /** Далі: наступний крок, що ще має сенс, або наступний розділ, або кінець. */
+  nextStep(): void {
+    const l = this.ui.lesson
+    if (!l) return
+    const steps = stepsOf(l.ch)
+    let i = l.step + 1
+    while (steps[i]?.skip?.(this.snap)) i++
+    const step = steps[i]
+    if (step) { step.enter?.(this); this.set({ lesson: { ...l, step: i, was: this.db.world() } }); return }
+    if (CHAPTERS[l.ch]) learned(CHAPTERS[l.ch]!.id)
+    if (l.all && CHAPTERS[l.ch]) this.chapter(l.ch + 1, true)
+    else this.leaveLesson(!l.all)
+  }
+
+  /** Додому, до справжніх справ. guide: знову до підказок, коли людина дивилась один розділ. */
+  leaveLesson(guide = false): void {
+    const back = this.aside
+    if (!back) return
+    this.aside = null
+    Object.assign(this.ui, { sel: null, bar: null, slip: null, lesson: null }, back.ui)
+    this.use(back.db)
+    this.undos = back.undos
+    this.day = back.day
+    if (this.ui.over?.k === 'help' && !guide) this.ui.over = null
+    if (guide) this.ui.over = { k: 'help' }
+    if (!this.ui.over) this.shutOver()
+    this.tick()
   }
 
   measure = (): void => {
@@ -156,7 +235,7 @@ export class App {
   private tick = (): void => {
     if (this.clock) clearTimeout(this.clock)
     const view = this.view
-    if (this.day && view.day !== this.day) this.arrive()
+    if (this.day && view.day !== this.day) { if (this.ui.lesson) this.chapter(this.ui.lesson.ch, this.ui.lesson.all); else this.arrive() }
     else this.emit()
     if (!document.hidden) this.clock = setTimeout(this.tick, running(view.world) ? 20_000 : 60_000)
   }
@@ -166,7 +245,7 @@ export class App {
     this.day = this.view.day
     Object.assign(this.ui, { day: null, sel: null, bar: null, over: null, place: 'day', slip: null, wip: null })
     const w = this.view.world
-    if (!Object.keys(w.cards).length && !Object.keys(w.goals).length && w.me.free === null) { this.set({ over: { k: 'start' } }); return }
+    if (isBare(w)) { this.set({ over: { k: 'start' } }); return }
     const back = welcome(this.view)
     this.db.apply(openDay(this.view))
     this.seen = null
@@ -228,7 +307,7 @@ export class App {
     this.db.apply(undo(u.before, u.changes))
     this.seen = null
     this.set({ slip: null, bar: null, sel: null, ...u.ui })
-    this.slip('Повернуто', false)
+    this.slip(t('Повернуто', 'Undone'), false)
     sound.play('turn')
   }
 
@@ -240,6 +319,8 @@ export class App {
   }
   bar(bar: Bar | null): void { this.set({ bar, sel: bar && 'id' in bar ? bar.id : null }) }
   over(over: Over | null): void { this.set({ over, bar: null, sel: null }) }
+  /** Закрити накладку. Хто ще не знайомився з програмою, той повертається до знайомства, а не на порожній аркуш. */
+  shutOver(): void { this.over(!this.isDemo && isBare(this.view.world) ? { k: 'start' } : null) }
   select(id: Id): void { this.bar(this.ui.sel === id && this.ui.bar?.k === 'card' ? null : { k: 'card', id }) }
   /** Крок назад для Esc. true, якщо було що закрити. */
   back(): boolean {
@@ -262,21 +343,21 @@ export class App {
     const list = parseThoughts(text, this.view.day).slice(0, 60)
     if (!list.length) return []
     const now = this.now(), world = this.db.world(), ids: Id[] = []
-    const changes: Change[] = list.map((t, i) => {
+    const changes: Change[] = list.map((x, i) => {
       const id = newId()
       ids.push(id)
-      return newCard(world, { ...now, at: now.at - i }, id, t.title, { estimateMin: t.estimateMin, due: t.due, ...set })
+      return newCard(world, { ...now, at: now.at - i }, id, x.title, { estimateMin: x.estimateMin, due: x.due, ...set })
     })
     // «У п'ятницю» означає день, коли робити: справа лягає туди, а як не влазить, спить до того дня.
     let laid = ''
-    list.forEach((t, i) => {
-      if (!t.on) return
-      const view = look(apply(world, changes), now), r = place(view, ids[i]!, { day: t.on })
-      if (r.ok) { changes.push(...r.changes); laid = t.on } else if (t.on > view.day) changes.push(...sleep(view, ids[i]!, t.on))
+    list.forEach((x, i) => {
+      if (!x.on) return
+      const view = look(apply(world, changes), now), r = place(view, ids[i]!, { day: x.on })
+      if (r.ok) { changes.push(...r.changes); laid = x.on } else if (x.on > view.day) changes.push(...sleep(view, ids[i]!, x.on))
     })
-    this.act(changes, list.length > 1 ? `${count(list.length, 'думка', 'думки', 'думок')} у воді` : laid ? `Покладено ${toDay(laid, this.view.day)}` : 'Думка у воді')
+    this.act(changes, list.length > 1 ? t(`${count(list.length, ['думка', 'думки', 'думок'], ['thought', 'thoughts'])} у воді`, `${count(list.length, ['думка', 'думки', 'думок'], ['thought', 'thoughts'])} in the water`) : laid ? t(`Покладено ${toDay(laid, this.view.day)}`, `Planned ${toDay(laid, this.view.day)}`) : t('Думка у воді', 'Thought tossed in'))
     // Розбір на вимогу: спершу людина бачить аркуш, а не ще одне запитання.
-    if (list.length > 1 && !set.directionId && rawThoughts(this.view).length) this.slip(this.ui.slip!.text, true, { label: 'Розібрати', run: () => this.over({ k: 'sort' }) })
+    if (list.length > 1 && !set.directionId && rawThoughts(this.view).length) this.slip(this.ui.slip!.text, true, { label: t('Розібрати', 'Sort'), run: () => this.over({ k: 'sort' }) })
     sound.play('splash')
     this.ring({ t: 'caught' })
     return ids
@@ -289,7 +370,7 @@ export class App {
 
   /** Записати вже зроблене: «зробив щойно». */
   noteDone(title: string, min: Min | null, directionId: Id | null = null): void {
-    this.act(noteDone(this.view, title, min, newId, { directionId }), 'Записано на верф')
+    this.act(noteDone(this.view, title, min, newId, { directionId }), t('Записано на верф', 'Logged at the shipyard'))
     sound.play('nail', { step: 1 })
   }
 
@@ -308,7 +389,7 @@ export class App {
       if (r.why === 'gone') { this.bar(null); return }
       this.ring({ t: 'refused', id })
       this.bar({ k: 'over', id, at, day, why: r.why, options: r.options, open: false, more: false })
-      this.say('Не влазить. Справа лишається у воді.')
+      this.say(t('Не влазить. Справа лишається у воді.', `It doesn't fit. The task stays in the water.`))
       return
     }
     const rows = rowsOf(view, dayState(view, day))
@@ -316,9 +397,9 @@ export class App {
       ? { ...c, set: { ...c.set, at: at !== null ? atFor(rows, id, at, view.now.at) : was && was.offAt === null ? was.at : view.now.at } } as Change : c))
     this.toDay()
     const lessTomorrow = o.push ? Math.max(5, r.loadMin - r.capMin) : 0
-    this.act(changes, `Покладено ${toDay(day, view.day)}`)
+    this.act(changes, t(`Покладено ${toDay(day, view.day)}`, `Planned ${toDay(day, view.day)}`))
     this.landed(id)
-    if (lessTomorrow) { this.bar({ k: 'note', title: `Завтрашній метр коротший на ${dur(lessTomorrow)}`, text: 'Аркуш узяв більше, ніж відміряно. Завтра він це поверне.' }); return }
+    if (lessTomorrow) { this.bar({ k: 'note', title: t(`Завтрашній метр коротший на ${dur(lessTomorrow)}`, `Tomorrow's ruler is ${dur(lessTomorrow)} shorter`), text: t('Аркуш узяв більше, ніж відміряно. Завтра він це поверне.', 'The sheet took more than was measured. It pays that back tomorrow.') }); return }
     this.bar(null)
     if (day === view.day) this.speak(opponent(this.view, { at: 'placed', cardId: id }))
   }
@@ -354,8 +435,8 @@ export class App {
     const view = this.view
     switch (o.kind) {
       case 'swap': {
-        const off = o.cardIds.map(i => `«${this.card(i)?.title ?? ''}»`).join(' і ')
-        this.act(swap(view, id, o.cardIds, day), `${off} знов у воді`)
+        const off = o.cardIds.map(i => { const x = this.card(i)?.title ?? ''; return t(`«${x}»`, `“${x}”`) }).join(t(' і ', ' and '))
+        this.act(swap(view, id, o.cardIds, day), t(`${off} знов у воді`, `${off} back in the water`))
         this.bar(null); this.landed(id)
         return
       }
@@ -371,7 +452,7 @@ export class App {
   borrowDay(pay: Day): void {
     const bar = this.ui.bar
     if (bar?.k !== 'borrow') return
-    this.act(borrow(this.view, null, pay, bar.day), 'День позичено у відпочинку')
+    this.act(borrow(this.view, null, pay, bar.day), t('День позичено у відпочинку', 'Day borrowed from your rest'))
     if (!bar.id) this.bar(null)
     else if (bar.start) this.startCard(bar.id)
     else this.putOn(bar.id, { day: bar.day, at: bar.at, sure: true })
@@ -380,26 +461,26 @@ export class App {
   /** Зняти з дня. Інша справа на її місце лише пропонується. */
   toWater(id: Id): void {
     const day = this.target, view = this.view
-    if (day !== view.day) { this.act([{ table: 'placements', id: placementId(id, day), set: { offAt: view.now.at, offWhy: 'back' } }], 'Справа знов у воді'); this.bar(null); return }
+    if (day !== view.day) { this.act([{ table: 'placements', id: placementId(id, day), set: { offAt: view.now.at, offWhy: 'back' } }], t('Справа знов у воді', 'Back in the water')); this.bar(null); return }
     const r = another(view, id)
-    this.act(r.changes, 'Справа знов у воді')
+    this.act(r.changes, t('Справа знов у воді', 'Back in the water'))
     if (r.ask) { this.bar({ k: 'ask', id }); return }
     this.bar(null)
     if (r.next && !dayRec(view.world, view.day).closedAt) {
       const next = r.next, c = this.card(next.cardId)!
-      this.slip(`У воді. Замість неї ляже «${c.title}»`, true, { label: 'Покласти', run: () => { this.act(accept(this.view, [next]), `Покладено «${c.title}»`); this.landed(next.cardId) } })
+      this.slip(t(`У воді. Замість неї ляже «${c.title}»`, `Back in the water. “${c.title}” fits in its place`), true, { label: t('Покласти', 'Add it'), run: () => { this.act(accept(this.view, [next]), t(`Покладено «${c.title}»`, `Added “${c.title}”`)); this.landed(next.cardId) } })
     }
   }
 
   acceptPicks(picks: Pick[], day: Day = this.view.day): void {
-    this.act(accept(this.view, picks, day), picks.length > 1 ? 'Аркуш складено' : 'Покладено')
+    this.act(accept(this.view, picks, day), picks.length > 1 ? t('Аркуш складено', 'Sheet is set') : t('Покладено', 'Added'))
     this.bar(null)
     picks.forEach((p, i) => setTimeout(() => this.landed(p.cardId), i * 70))
   }
 
   putMany(ids: Id[]): void {
     const r = placeMany(this.view, ids, this.target)
-    this.act(r.changes, r.rest.length ? `Лягло ${r.placed.length} з ${ids.length}, решта у воді` : 'Покладено')
+    this.act(r.changes, r.rest.length ? t(`Лягло ${r.placed.length} з ${ids.length}, решта у воді`, `${r.placed.length} of ${ids.length} fit, the rest are in the water`) : t('Покладено', 'Added'))
     r.placed.forEach((id, i) => setTimeout(() => this.landed(id), i * 70))
   }
 
@@ -439,11 +520,11 @@ export class App {
     // Дошка летить у свій човен, тож він має бути на стапелі раніше за неї.
     if (goal?.kind === 'goal' && goal.state === 'active') this.set({ boat: goal.id })
     this.ring({ t: 'nailed', id, goal: goal !== null })
-    this.act(r.changes, 'Зроблено')
+    this.act(r.changes, t('Зроблено', 'Done'))
     this.set({ over: null, small: false })
     this.bar({ k: 'done', id, result: r, before, at: view.now.at, asked: r.actualMin !== null })
     this.set({ sel: null })
-    this.say(`Зроблено: ${title}`)
+    this.say(t(`Зроблено: ${title}`, `Done: ${title}`))
   }
 
   /** Скільки вийшло насправді, відносно міри, яку видно. */
@@ -469,7 +550,7 @@ export class App {
     if (next) this.set({ over: { k: 'forgot', id: next.id } })
   }
 
-  openAgain(id: Id): void { this.act(reopen(this.view, id), 'Справа знов відкрита'); this.bar(null) }
+  openAgain(id: Id): void { this.act(reopen(this.view, id), t('Справа знов відкрита', 'Task reopened')); this.bar(null) }
 
   /* ---------- розпиляти, відпустити, чекати ---------- */
 
@@ -480,20 +561,20 @@ export class App {
     if (!r) return
     const changes = r.changes.map(c => (c.table === 'placements' && c.id !== old?.id && had && old ? { ...c, set: { ...c.set, at: old.at } } as Change : c))
     if (r.partIds.length) this.ring({ t: 'sawn', id, into: r.partIds })
-    this.act(changes, r.as === 'checks' ? 'Кроки записано в картку' : r.as === 'direction' ? 'Справа стала новим відсіком' : 'Розпиляно')
+    this.act(changes, r.as === 'checks' ? t('Кроки записано в картку', 'Steps saved on the card') : r.as === 'direction' ? t('Справа стала новим відсіком', 'The task became a new section') : t('Розпиляно', 'Cut up'))
     this.bar(null)
     const first = r.partIds[0] ?? (r.as === 'checks' ? id : null)
     if (put && !had && first) this.putOn(first, { sure: true })
   }
 
-  letGo(id: Id): void { this.ring({ t: 'gone', id }); this.act(letGo(this.view, id), 'Відпущено'); this.bar(null) }
-  restore(id: Id): void { this.act(restore(this.view, id), 'Справа знов у воді'); this.bar(null) }
-  wait(id: Id, until: Day): void { this.act(waitFor(this.view, id, until), `Чекає ${toDay(until, this.view.day)}`); this.bar(null) }
-  rest(id: Id, until: Day | null): void { this.act(sleep(this.view, id, until), 'Справа спить'); this.bar(null) }
+  letGo(id: Id): void { this.ring({ t: 'gone', id }); this.act(letGo(this.view, id), t('Відпущено', 'Let go')); this.bar(null) }
+  restore(id: Id): void { this.act(restore(this.view, id), t('Справа знов у воді', 'Back in the water')); this.bar(null) }
+  wait(id: Id, until: Day): void { this.act(waitFor(this.view, id, until), t(`Чекає ${toDay(until, this.view.day)}`, `Waiting ${untilDay(until, this.view.day)}`)); this.bar(null) }
+  rest(id: Id, until: Day | null): void { this.act(sleep(this.view, id, until), t('Справа спить', 'Task is asleep')); this.bar(null) }
 
   stuck(id: Id, why: StuckWhy): void {
     const r = stuckBecause(this.view, id, why)
-    this.act(r.changes, r.next === 'release' ? 'Відпущено' : undefined)
+    this.act(r.changes, r.next === 'release' ? t('Відпущено', 'Let go') : undefined)
     this.set({ over: null })
     if (r.next === 'cut') this.bar({ k: 'cut', id, place: true })
     else if (r.next === 'firstStep') this.bar({ k: 'first', id, place: true })
@@ -507,21 +588,21 @@ export class App {
 
   tired(): void {
     const r = lowPower(this.view)
-    this.act(r.changes, 'Решта повернулась у воду')
+    this.act(r.changes, t('Решта повернулась у воду', 'The rest went back to the water'))
     this.over({ k: 'low', pick: r.picks[0] ?? r.bite })
   }
   strong(): void { this.act(powerBack(this.view)); this.over(null) }
 
   broke(): void {
     const r = dayBroke(this.view)
-    this.act(r.changes, r.back.length ? 'Лишилось те, що справді влізе' : 'Усе лишається на місці')
+    this.act(r.changes, r.back.length ? t('Лишилось те, що справді влізе', 'Kept what really fits') : t('Усе лишається на місці', 'Everything stays put'))
     this.bar(null)
     if (r.stillDue.length) this.bar({ k: 'risk', cardIds: r.stillDue })
   }
 
   setFreeToday(min: Min): void {
     const c = setToday(this.view, min)
-    if (c.length) this.act(c, `Вільного часу сьогодні ${dur(min)}`)
+    if (c.length) this.act(c, t(`Вільного часу сьогодні ${dur(min)}`, `Free time today: ${dur(min)}`))
   }
 
   endDay(): void {
@@ -587,12 +668,12 @@ export class App {
       else changes.push(newDirection(now, newId(), gid, title, { order }))
     })
     for (const d of old) if (!dirs.some(x => x.id === d.id && x.title.trim())) changes.push({ table: 'directions', id: d.id, set: { state: 'done' } })
-    this.act(changes, id ? 'Ціль змінено' : 'Кіль закладено')
+    this.act(changes, id ? t('Ціль змінено', 'Goal updated') : t('Кіль закладено', 'Keel laid'))
     this.set({ boat: gid, sec: null })
     return gid
   }
   goalState(id: Id, state: Goal['state']): void {
-    this.act([{ table: 'goals', id, set: { state } }], state === 'asleep' ? 'Ціль спить' : state === 'released' ? 'Ціль відпущено' : state === 'active' ? 'Ціль прокинулась' : 'Човен на воді', { over: null })
+    this.act([{ table: 'goals', id, set: { state } }], state === 'asleep' ? t('Ціль спить', 'Goal is asleep') : state === 'released' ? t('Ціль відпущено', 'Goal let go') : state === 'active' ? t('Ціль прокинулась', 'Goal is awake') : t('Човен на воді', 'The boat is afloat'), { over: null })
     this.set({ over: null, bar: null, boat: state === 'active' ? id : state === 'done' ? 'harbour' : null, sec: null })
   }
   launch(id: Id): void {
@@ -602,11 +683,18 @@ export class App {
   }
 }
 
+/** Людина тут уперше: жодної справи, жодної цілі, часу ще не сказано. */
+const isBare = (w: World): boolean => !Object.keys(w.cards).length && !Object.keys(w.goals).length && w.me.free === null
+
 /** Дрібне, що належить пристрою, а не людині: тема, звук, що вже показано. */
 export const local = {
   get(k: string): string | null { try { return localStorage.getItem(`plavnyk:${k}`) } catch { return null } },
   set(k: string, v: string | null): void { try { if (v === null) localStorage.removeItem(`plavnyk:${k}`); else localStorage.setItem(`plavnyk:${k}`, v) } catch { /* приватне вікно */ } },
 }
+
+/** Пройдені розділи навчання: належать пристрою, як тема. */
+export const passed = (): string[] => (local.get('learned') ?? '').split(' ').filter(Boolean)
+const learned = (id: string): void => local.set('learned', [...new Set([...passed(), id])].join(' '))
 
 export const app = new App()
 export const useApp = (): Snap => useSyncExternalStore(app.subscribe, app.snapshot)
@@ -630,21 +718,23 @@ export const rawThoughts = (view: View): Card[] => Object.values(view.world.card
 /** Скільки вільних справ (без цілі) зроблено цього дня: їхні дошки складаються біля вечірнього дому. */
 export const pileOf = (view: View, day: Day): number => Object.values(view.world.cards).filter(c => c.state === 'done' && c.doneDay === day && !goalOf(view.world, c)).length
 
-export const goalsOf = (world: World, state: Goal['state'] = 'active'): Goal[] => Object.values(world.goals).filter(g => g.state === state)
+export const goalsOf = (world: World, state: Goal['state'] = 'active'): Goal[] => Object.values(world.goals).filter(g => g.state === state).map(named)
   .sort((a, b) => Number(a.kind === 'base') - Number(b.kind === 'base') || (a.order < b.order ? -1 : a.order > b.order ? 1 : a.createdAt - b.createdAt))
-export const dirsOf = (world: World, goalId: Id): Direction[] => Object.values(world.directions).filter(d => d.goalId === goalId && d.state !== 'done')
+export const dirsOf = (world: World, goalId: Id): Direction[] => Object.values(world.directions).filter(d => d.goalId === goalId && d.state !== 'done').map(named)
   .sort((a, b) => (a.order < b.order ? -1 : a.order > b.order ? 1 : a.createdAt - b.createdAt))
 
-/** Опора «Дім» готова з першого дня, щоб побут не з'їдав місця цілей. Імена сталі: другий пристрій не створить другої. */
-export const HOME = 'home', HOUSE = 'home:house'
+export { HOME, HOUSE, named }
+/** Опора «Дім» готова з першого дня, щоб побут не з'їдав місця цілей. */
 export function homeGoal(view: View): Change[] {
   if (view.world.goals[HOME]) return []
   const now = view.now
-  return [newGoal(now, HOME, 'Дім', { kind: 'base', order: 'z' }), ...[[HOUSE, 'Побут'], ['home:care', 'Здоровʼя'], ['home:money', 'Гроші й папери']].map(([id, title], i) => newDirection(now, id!, HOME, title!, { order: `a0${i}` }))]
+  const [home, ...rooms] = HOME_NAMES.map(([id, uk, en]) => [id, t(uk, en)] as const)
+  return [newGoal(now, home![0], home![1], { kind: 'base', order: 'z' }), ...rooms.map(([id, title], i) => newDirection(now, id, HOME, title, { order: `a0${i}` }))]
 }
 const CHORE = /(^|[^а-яґєії])(пра(ти|ння|льн)|випра|попра|посуд|прибра|прибир|смітт|пилосос|пропилосос|підлог|полити|вазон|зварити|приготувати (їсти|вечер|обід|снідан)|їжу|продукт|магазин|закуп|помити (вікн|посуд|плит|ванн|підлог)|білизн|попрасува|прасува|рахунок за|комунал|показник)/i
+const CHORE_EN = /\b(laundry|dishes|groceries|grocery|vacuum|hoover|mop|dust|tidy|trash|garbage|rubbish|bins|compost|iron(ing)?|(wash|clean|scrub)(ing)? (up |out )?(the |my )?(\w+ )?(kitchen|bath(room)?|room|house|flat|apartment|windows?|floors?|oven|fridge|toilet|sink|stove|dishes|clothes|sheets|bedding|car)|(cook|make|prep(are)?) (the |some )?(\w+ )?(food|dinner|lunch|breakfast|soup)|(buy|get) (some )?(food|milk|bread)|water (the |my )?plants|utilit(y|ies)|electricity bill|meter reading)/i
 /** Схоже на побут: тоді «Дім» пропонується першим, але вирішує людина. */
-export const looksHome = (world: World, title: string): boolean => world.goals[HOME]?.state === 'active' && world.directions[HOUSE]?.state === 'active' && CHORE.test(title)
+export const looksHome = (world: World, title: string): boolean => world.goals[HOME]?.state === 'active' && world.directions[HOUSE]?.state === 'active' && (CHORE.test(title) || CHORE_EN.test(title))
 
 /** Чи пора запропонувати огляд: минулий тиждень був живий, а огляду ще не робили. */
 export function reviewWeek(view: View): Day | null {

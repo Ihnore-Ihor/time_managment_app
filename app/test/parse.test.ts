@@ -36,3 +36,29 @@ test('назву не псує', () => {
 test('кілька думок', () => {
   expect(parseThoughts('- хліб\n- молоко 5 хв; лист\n\n', day).map(t => t.title)).toEqual(['Хліб', 'Молоко', 'Лист'])
 })
+
+test('англійською: час наприкінці', () => {
+  expect(p('call mom 15 min')).toEqual(['Call mom', 15, null])
+  expect(p('Report 1 h 30 min')).toEqual(['Report', 90, null])
+  expect(p('Report 1h30m')).toEqual(['Report', 90, null])
+  expect(p('Report 1.5 hours')).toEqual(['Report', 90, null])
+  expect(p('Report for 1 hour and 20 minutes')).toEqual(['Report', 80, null])
+  expect(p('tidy up for half an hour')).toEqual(['Tidy up', 30, null])
+  expect(p('read an hour and a half')).toEqual(['Read', 90, null])
+  expect(p('swim 500 m')).toEqual(['Swim 500 m', null, null])
+})
+test('англійською: "by" є строком, "on" і "tomorrow" є днем, коли робити', () => {
+  const w = (x: string) => { const t = parseThought(x, day)!; return [t.title, t.estimateMin, t.due, t.on] }
+  expect(w('hand in the report by Friday 2 h')).toEqual(['Hand in the report', 120, '2026-12-25', null])
+  expect(w('buy bread tomorrow')).toEqual(['Buy bread', null, null, '2026-12-25'])
+  expect(w('call the bank 10 min on Monday')).toEqual(['Call the bank', 10, null, '2026-12-28'])
+  expect(w('taxes by January 15')).toEqual(['Taxes', null, '2027-01-15', null])
+  expect(w('dentist 3 January 1 h')).toEqual(['Dentist', 60, null, '2027-01-03'])
+  expect(w('dentist on Jan 3rd')).toEqual(['Dentist', null, null, '2027-01-03'])
+  expect(w('party on the 31st of December')).toEqual(['Party', null, null, '2026-12-31'])
+  expect(w('tickets for Friday')).toEqual(['Tickets for Friday', null, null, null])
+  expect(w('presents for January 7')).toEqual(['Presents for January 7', null, null, null])
+  expect(w('Cinema Saturday')).toEqual(['Cinema Saturday', null, null, null])
+  expect(w('Read 1984')).toEqual(['Read 1984', null, null, null])
+  expect(w('party February 30')).toEqual(['Party February 30', null, null, null])
+})

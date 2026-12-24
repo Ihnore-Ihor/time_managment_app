@@ -1,24 +1,19 @@
+import { count, plural, t } from "../../lang/src/index";
 import type { CardView, Fit } from "./types";
 
 const NB = "\u00a0";
 
-/** Українська множина: 1 година, 2 години, 5 годин. */
-export function plural(n: number, one: string, few: string, many: string): string {
-  const a = Math.abs(Math.trunc(n));
-  const d = a % 10;
-  const h = a % 100;
-  if (d === 1 && h !== 11) return one;
-  if (d >= 2 && d <= 4 && (h < 12 || h > 14)) return few;
-  return many;
-}
+export { plural };
 
-/** «1 год 40 хв» нерозривно всередині пар. */
+/** «1 год 40 хв», "1 h 40 min": нерозривно всередині пар. */
 export function short(min: number): string {
   const m = Math.max(0, Math.round(min));
   const h = Math.floor(m / 60);
   const r = m % 60;
-  if (!h) return `${r}${NB}хв`;
-  return r ? `${h}${NB}год ${r}${NB}хв` : `${h}${NB}год`;
+  const H = t("год", "h");
+  const M = t("хв", "min");
+  if (!h) return `${r}${NB}${M}`;
+  return r ? `${h}${NB}${H} ${r}${NB}${M}` : `${h}${NB}${H}`;
 }
 
 /** Для читача екрана: «1 година 40 хвилин». */
@@ -26,25 +21,25 @@ export function spoken(min: number): string {
   const m = Math.max(0, Math.round(min));
   const h = Math.floor(m / 60);
   const r = m % 60;
-  const hs = h ? `${h} ${plural(h, "година", "години", "годин")}` : "";
-  const ms = r || !h ? `${r} ${plural(r, "хвилина", "хвилини", "хвилин")}` : "";
+  const hs = h ? count(h, ["година", "години", "годин"], ["hour", "hours"]) : "";
+  const ms = r || !h ? count(r, ["хвилина", "хвилини", "хвилин"], ["minute", "minutes"]) : "";
   return [hs, ms].filter(Boolean).join(" ");
 }
 
-export const days = (n: number) => `${n}${NB}${plural(n, "день", "дні", "днів")}`;
+export const days = (n: number) => `${n}${NB}${plural(n, ["день", "дні", "днів"], ["day", "days"])}`;
 
 /** Що станеться з аркушем, якщо покласти справу. */
 export function fitLine(f: Fit): string {
-  if (f.verdict === "over" || f.verdict === "refused") return `Не влазить ${short(-f.leftMin)}`;
-  return f.leftMin === 0 ? "Рівно на весь аркуш" : `Лишиться ${short(f.leftMin)}`;
+  if (f.verdict === "over" || f.verdict === "refused") return t(`Не влазить ${short(-f.leftMin)}`, `Doesn't fit, ${short(-f.leftMin)} over`);
+  return f.leftMin === 0 ? t("Рівно на весь аркуш", "Fills the sheet exactly") : t(`Лишиться ${short(f.leftMin)}`, `Leaves ${short(f.leftMin)}`);
 }
 
 /** Рядок під датою: скільки вільно просто зараз. */
 export function dayLine(usedMin: number, limitMin: number): string {
   const left = limitMin - usedMin;
-  if (left < 0) return `Понад метр на ${short(-left)}`;
-  if (left === 0) return "Аркуш повний";
-  return usedMin ? `Вільно ${short(left)}` : `Чистий аркуш, ${short(left)}`;
+  if (left < 0) return t(`Понад метр на ${short(-left)}`, `${short(-left)} past the ruler`);
+  if (left === 0) return t("Аркуш повний", "The sheet is full");
+  return usedMin ? t(`Вільно ${short(left)}`, `${short(left)} free`) : t(`Чистий аркуш, ${short(left)}`, `Clean sheet, ${short(left)}`);
 }
 
 const low = (s: string) => (s.slice(0, 2) === s.slice(0, 2).toUpperCase() && s.length > 1 ? s : s.charAt(0).toLowerCase() + s.slice(1));
@@ -61,10 +56,10 @@ export const faceMin = (c: Pick<CardView, "minutes" | "faceMin">): number | null
 /** Одне слово про справу у воді. */
 export function waterWord(c: CardView): string {
   if (c.word != null) return c.word;
-  if (c.state === "waiting") return "чекає";
-  if (c.age?.stage === "stale") return "лежить на дні";
-  if (c.age?.stage === "faded") return "обросло мохом";
-  return c.blind ? "ще не міряли" : "";
+  if (c.state === "waiting") return t("чекає", "waiting");
+  if (c.age?.stage === "stale") return t("лежить на дні", "on the bottom");
+  if (c.age?.stage === "faded") return t("обросло мохом", "gone mossy");
+  return c.blind ? t("ще не міряли", "not measured yet") : "";
 }
 
 /** Увесь рядок під колодою, щоб колода була не коротша за нього. */
@@ -73,39 +68,44 @@ export const waterLine = (c: CardView): string => [c.blind ? "" : short(c.minute
 /** Час угору: скільки вже йде. */
 export const timerLine = (spentMs: number, running: boolean): string => {
   const m = Math.floor(spentMs / 60000);
-  if (!running) return `було ${short(m)}`;
-  return m < 1 ? "щойно почато" : `іде ${short(m)}`;
+  if (!running) return t(`було ${short(m)}`, `${short(m)} so far`);
+  return m < 1 ? t("щойно почато", "just started") : t(`іде ${short(m)}`, `${short(m)} in`);
 };
 
 /** Повний опис картки для читача екрана, одним реченням. */
 export function describe(c: CardView): string {
   const out: string[] = [];
   const min = faceMin(c);
-  if (c.state === "done") out.push(min === null ? "зроблено" : `зроблено, вийшло ${spoken(min)}`);
-  else out.push(c.blind ? `ще не міряли, поки ${spoken(min ?? c.minutes)}` : `зазвичай ${spoken(min ?? c.minutes)}`);
-  out.push(goalLine(c) || "вільна справа");
+  const say = spoken(min ?? c.minutes);
+  if (c.state === "done") out.push(min === null ? t("зроблено", "done") : t(`зроблено, вийшло ${say}`, `done, took ${say}`));
+  else out.push(c.blind ? t(`ще не міряли, поки ${say}`, `not measured yet, ${say} for now`) : t(`зазвичай ${say}`, `usually ${say}`));
+  out.push(goalLine(c) || t("вільна справа", "loose task"));
   if (c.due) out.push(c.due);
-  if (c.age && c.age.stage !== "fresh") out.push(`не чіпали ${days(c.age.days).replace(NB, " ")}`);
-  if (c.state === "running") out.push("час іде");
-  if (c.state === "paused") out.push("відкладено");
+  if (c.age && c.age.stage !== "fresh") {
+    const idle = days(c.age.days).replace(NB, " ");
+    out.push(t(`не чіпали ${idle}`, `untouched for ${idle}`));
+  }
+  if (c.state === "running") out.push(t("час іде", "timer running"));
+  if (c.state === "paused") out.push(t("відкладено", "paused"));
   if (c.word) out.push(c.word);
-  else if (c.state === "waiting") out.push("чекає");
+  else if (c.state === "waiting") out.push(t("чекає", "waiting"));
   return out.join(", ");
 }
 
+/** Назви дій. Властивості, а не константи: мова може змінитись на ходу. */
 export const T = {
-  today: "На сьогодні",
-  takeoff: "У воду",
-  done: "Готово",
-  reopen: "Повернути на аркуш",
-  start: "Почати",
-  stop: "Відкласти",
-  measure: "Відміряти",
-  cut: "Розпиляти",
-  letgo: "Відпустити",
-  open: "Докладніше",
-  up: "Вище",
-  down: "Нижче",
-  ask: "Чому?",
-  undo: "Повернути",
-} as const;
+  get today() { return t("На сьогодні", "For today"); },
+  get takeoff() { return t("У воду", "To the water"); },
+  get done() { return t("Готово", "Done"); },
+  get reopen() { return t("Повернути на аркуш", "Back to the sheet"); },
+  get start() { return t("Почати", "Start"); },
+  get stop() { return t("Відкласти", "Pause"); },
+  get measure() { return t("Відміряти", "Measure"); },
+  get cut() { return t("Розпиляти", "Cut up"); },
+  get letgo() { return t("Відпустити", "Let go"); },
+  get open() { return t("Докладніше", "Details"); },
+  get up() { return t("Вище", "Up"); },
+  get down() { return t("Нижче", "Down"); },
+  get ask() { return t("Чому?", "Why?"); },
+  get undo() { return t("Повернути", "Undo"); },
+};

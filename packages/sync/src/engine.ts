@@ -4,7 +4,7 @@
  * На iPhone немає роботи у фоні, тому він діє лише поки програма відкрита:
  * під час відкриття, після зміни, після появи мережі й раз на хвилину.
  */
-import { PROTOCOL_VERSION } from "./protocol.ts";
+import { PROTOCOL_VERSION, type ErrorCode } from "./protocol.ts";
 import type { Stamp } from "./stamp.ts";
 import type { Schema, Store } from "./store.ts";
 import { NetworkError, ServerError, type Credentials, type SyncTransport } from "./transport.ts";
@@ -31,8 +31,9 @@ export interface SyncStatus {
   unsent: number;
   /** Коли востаннє все збіглося із сервером, мс. */
   lastSync: number | null;
-  /** Пояснення від сервера, якщо є. */
+  /** Пояснення від сервера, якщо є. Українською; за кодом програма скаже своєю мовою. */
   message: string | null;
+  code: ErrorCode | null;
 }
 
 /** Те, з чого складаються таймери й події браузера; у тестах підміняють. */
@@ -50,6 +51,7 @@ const MAX_CLOCK_FIXES = 3;
 export class SyncEngine<S extends Schema> {
   private phase: SyncPhase;
   private message: string | null = null;
+  private code: ErrorCode | null = null;
   private failures = 0;
   private running: Promise<void> | null = null;
   private again = false;
@@ -76,6 +78,7 @@ export class SyncEngine<S extends Schema> {
       unsent: this.store.unsent,
       lastSync: this.store.getMeta<number>("lastSync") ?? null,
       message: this.message,
+      code: this.code,
     };
     const old = this.snapshot;
     // Той самий об'єкт, доки нічого не змінилося: так зручніше екранам на React.
@@ -232,7 +235,7 @@ export class SyncEngine<S extends Schema> {
   private async fail(error: unknown): Promise<void> {
     this.failures++;
     if (error instanceof ServerError) {
-      this.message = error.message;
+      this.code = error.code;
       switch (error.code) {
         case "revoked":
           if (error.details.wipe) await this.store.wipe();
@@ -248,12 +251,14 @@ export class SyncEngine<S extends Schema> {
           return this.settle("waiting", error.message);
       }
     }
+    this.code = null;
     this.settle(error instanceof NetworkError ? "offline" : "waiting");
   }
 
   private settle(phase: SyncPhase, message: string | null = null): void {
     this.phase = phase;
     this.message = message;
+    if (message === null) this.code = null;
     this.emit();
   }
 

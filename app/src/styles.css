@@ -67,7 +67,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 .left button { min-height: 26px; padding-right: 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .left small { font-size: 15px; }
 .left.s-over { color: var(--rust-text); font-weight: 600; }
-.head-act { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 6px; align-items: center; }
+.head-act { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 2px; align-items: center; }
 .low { min-height: 44px; padding: 0 14px; font-weight: 600; font-size: 16px; background: var(--sheet-2); clip-path: polygon(5px 0, 100% 3px, calc(100% - 4px) 100%, 0 calc(100% - 3px)); }
 .gear { width: 44px; height: 44px; display: grid; place-items: center; color: var(--on-sheet-2); }
 .scroll { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 4px 12px calc(max(0px, var(--tc-bar) - var(--wat)) + 32px) 8px; scrollbar-width: none; }
@@ -306,6 +306,7 @@ input[type=checkbox]:checked { background: linear-gradient(currentColor, current
 #app[data-mode=desk][data-place=yard] .sheet { transform: translateY(calc(var(--h) - 90px)); }
 [data-mode=desk] .head h1 { font-size: 27px; }
 [data-mode=desk] .left { font-size: 18px; }
+@media (max-width: 1256px) { [data-mode=desk] .head h1 { font-size: 21px; } }
 [data-mode=desk] { --tc-bar-left: calc(var(--sal) + var(--sx) + 14px); --tc-bar-right: calc(var(--sar) + var(--w) - var(--sx) - var(--dw) + 14px); --tc-bar-bottom: max(14px, var(--sab)); }
 [data-mode=desk] .tc-bar-in { padding: 18px; clip-path: polygon(0 5px, 45% 0, 100% 6px, calc(100% - 4px) 100%, 3px calc(100% - 4px)); }
 [data-mode=desk] .water-in { padding: 112px 14px 110px; }
@@ -378,7 +379,14 @@ input[type=checkbox]:checked { background: linear-gradient(currentColor, current
 .trouble { color: var(--rust-ink); font-weight: 600; }
 .rows li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; border-bottom: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); }
 .ask { display: grid; gap: 10px; padding: 12px 14px; background: color-mix(in srgb, var(--paper), var(--ink) 7%); }
-.help { display: grid; gap: 9px; }
+.topics { display: grid; gap: 0; }
+.topics li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 11px 0 11px 18px; border-bottom: 2px solid color-mix(in srgb, var(--ink) 12%, transparent); position: relative; }
+.topics li > div { min-width: 0; } .topics .x { flex: none; }
+.topics h3 { font-size: 19px; } .topics p { font-size: 17px; color: var(--ink-2); margin-top: 3px; }
+/* Ланка метра ліворуч: непройдений розділ окреслено, пройдений уже з дерева. */
+.topics li::before { content: ''; position: absolute; left: 0; top: 13px; bottom: 13px; width: 8px; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink) 30%, transparent); }
+.topics li[data-been]::before { background: var(--wood-tex); box-shadow: inset 2px 0 0 var(--wood-hi), inset -2px 0 0 var(--wood-lo); }
+ul.topics li::before { box-shadow: none; background: color-mix(in srgb, var(--ink) 14%, transparent); }
 .keys { margin: 0; display: grid; gap: 4px; } .keys div { display: grid; grid-template-columns: 150px 1fr; gap: 10px; } .keys dt { font-weight: 600; } .keys dd { margin: 0; }
 .lead { font-size: 19px; }
 .shares { display: grid; gap: 8px; } .shares li { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; font-weight: 600; } .shares i { grid-column: 1 / -1; grid-row: 2; height: 12px; background: var(--wood-tex); box-shadow: inset 0 2px 0 var(--wood-hi), inset 0 -3px 0 var(--wood-lo); }
@@ -386,6 +394,25 @@ input[type=checkbox]:checked { background: linear-gradient(currentColor, current
 .wood-list { display: flex; flex-wrap: wrap; gap: 6px; } .wood-list li { background: var(--wood-tex); color: var(--wood-ink); font-weight: 600; padding: 6px 11px 10px; box-shadow: inset 0 3px 0 var(--wood-hi), inset 0 -4px 0 var(--wood-lo); }
 .old { display: grid; gap: 14px; } .old li { display: grid; gap: 8px; } .old p { display: grid; } .old b { font-weight: 600; font-size: 18px; } .old small { color: var(--ink-2); font-size: 16px; }
 .old .act { min-width: 84px; padding: 5px 8px; }
+
+/* ---- пробне плавання: світло на місці й записка поруч ---- */
+.spot { position: fixed; z-index: 55; pointer-events: none; box-shadow: 0 0 0 3px #f0b45c, 0 0 0 200vmax rgb(6 14 18 / .56); }
+.coach { position: fixed; z-index: 65; left: 0; top: 0; width: min(380px, calc(100vw - 20px)); filter: drop-shadow(0 4px 0 rgb(6 14 18 / .5)); }
+.coach-in { display: grid; gap: 8px; padding: 13px 14px 12px 16px; background: var(--paper) var(--fibre); color: var(--ink); --lamp: #8a4b12; clip-path: polygon(0 4px, 38% 0, 100% 5px, calc(100% - 4px) 100%, 3px calc(100% - 3px)); }
+.coach header { display: flex; align-items: center; gap: 9px; font: 700 18px/1.15 var(--head); }
+.coach header svg { flex: none; } .coach header b { flex: 1; min-width: 0; font: inherit; } .coach header small { flex: none; font: 400 15px/1 var(--body); color: var(--ink-2); }
+.coach p { font-size: 18px; line-height: 1.3; }
+.coach footer { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; justify-content: flex-end; }
+.coach .act { flex: none; min-width: 104px; min-height: 46px; }
+.coach .txt { padding: 0 8px; }
+.links { display: flex; margin-right: auto; }
+.links i { width: 17px; height: 8px; margin-right: -2px; background: color-mix(in srgb, var(--ink) 16%, transparent); clip-path: polygon(0 40%, 82% 0, 100% 60%, 18% 100%); }
+.links i:nth-child(even) { transform: scaleY(-1); }
+.links i[data-on] { background: var(--brass); } .links i[data-now]:not([data-on]) { background: var(--ink); }
+@media (prefers-reduced-motion: no-preference) { .coach { transition: transform 260ms var(--ease-io); } .spot { animation: spot 200ms var(--ease); } .coach.did .links i[data-now] { animation: link 260ms var(--ease); } }
+@keyframes spot { from { transform: scale(1.08); opacity: 0; } }
+@keyframes link { from { transform: translateY(-9px) rotate(-14deg); } }
+[data-motion=calm] :is(.spot, .links i) { animation: none !important; } [data-motion=calm] .coach { transition: none; }
 
 /* ---- клаптик «повернути», попередження ---- */
 .slip { position: absolute; z-index: 25; left: 12px; right: 12px; bottom: calc(max(var(--tc-bar), var(--wat)) + 10px); display: flex; align-items: center; gap: 4px; padding: 2px 4px 2px 14px; background: var(--ink); color: #f3ecd8; line-height: 1.15; clip-path: polygon(4px 0, 100% 2px, calc(100% - 3px) 100%, 0 calc(100% - 2px)); }
@@ -416,10 +443,10 @@ input[type=checkbox]:checked { background: linear-gradient(currentColor, current
   .eve, .launch, .start { padding-top: 44px; background: linear-gradient(transparent, rgb(6 14 18 / .9) 44px); align-content: safe end; }
   .two { grid-template-columns: 1fr 1fr; } .two button, [data-mode=desk] .two button { min-height: 96px; }
 }
-@media (max-height: 480px) and (min-width: 640px) { .low { padding: 0 10px; } [data-mode=desk] .head h1 { font-size: 21px; } .boat-head p { display: none; } [data-mode=desk] .boat-head { left: 14px; top: 14px; max-width: calc(100% - 24px); } [data-mode=desk] .boat-head h2 { font-size: 26px; } }
+@media (max-height: 480px) and (min-width: 640px) { .coach { width: 262px; } .coach p { font-size: 17px; line-height: 1.2; } .coach-in { gap: 6px; padding: 10px 10px 9px 13px; } .coach .links { display: none; } .low { padding: 0 10px; } [data-mode=desk] .head h1 { font-size: 21px; } .boat-head p { display: none; } [data-mode=desk] .boat-head { left: 14px; top: 14px; max-width: calc(100% - 24px); } [data-mode=desk] .boat-head h2 { font-size: 26px; } }
 
 /* ---- спокійний рух: місця не їздять, лише змінюються ---- */
 [data-motion=calm] :is(.sheet, .water, .act) { transition-duration: 1ms !important; }
 [data-motion=calm] .slip { animation: none; }
 @media (prefers-reduced-motion: reduce) { :root:not([data-motion=full]) :is(.sheet, .water, .act) { transition-duration: 1ms !important; } }
-@media (max-width: 359px) { .paper-foot { padding-left: 8px; padding-right: 8px; } .paper-foot button { padding-left: 8px; padding-right: 8px; } .head { padding-left: 12px; } .head h1 { font-size: 19px; } .low { padding: 0 10px; } .eve, .launch { padding-left: 12px; padding-right: 12px; } }
+@media (max-width: 359px) { .paper-foot { padding-left: 8px; padding-right: 8px; } .paper-foot button { padding-left: 8px; padding-right: 8px; } .head { padding: 8px 4px 0 12px; gap: 0 4px; } .head h1 { font-size: 19px; } .low { padding: 0 10px; } .gear { width: 40px; } .left button { padding-right: 2px; } .eve, .launch { padding-left: 12px; padding-right: 12px; } }

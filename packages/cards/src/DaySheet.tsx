@@ -5,6 +5,7 @@ import { Watched, useDrag, useStage } from "./CardStage";
 import { layoutDay, rulerLinks, textRoom, type DayItem } from "./layout";
 import { dayLine, fitLine, spoken } from "./text";
 import { useRoving } from "./useRoving";
+import { t } from "../../lang/src/index";
 
 export interface DaySheetProps {
   zone?: string;
@@ -37,7 +38,7 @@ const GAP = 5;
  * Аркуш дня. Ліворуч складаний метр: одна ланка дорівнює годині. Висота картки дорівнює її часу.
  * Поки картку тримають, на аркуші вже видно, куди вона ляже й чи влізе.
  */
-export function DaySheet({ zone = "day", label = "Сьогодні", cards, limitMin, debtMin = 0, homeMin = 0, ppm = 1.9, quick = "done", openId, onToggle, onAction, onFree, freeText = "Покласти ще щось", free, children }: DaySheetProps) {
+export function DaySheet({ zone = "day", label = t("Сьогодні", "Today"), cards, limitMin, debtMin = 0, homeMin = 0, ppm = 1.9, quick = "done", openId, onToggle, onAction, onFree, freeText = t("Покласти ще щось", "Add something else"), free, children }: DaySheetProps) {
   const stage = useStage();
   const list = useRef<HTMLUListElement>(null);
   const drag = useDrag();
@@ -116,7 +117,7 @@ export function DayLeft({ usedMin, limitMin, zone = "day" }: { usedMin: number; 
   const coming = d?.fit && d.from !== zone ? d.fit : null;
   const bad = coming ? coming.verdict === "over" || coming.verdict === "refused" : usedMin > limitMin;
   return (
-    <p className="tc-left" data-bad={bad || undefined} role="meter" aria-label="Скільки дня зайнято" aria-valuemin={0} aria-valuemax={limitMin} aria-valuenow={Math.min(usedMin, limitMin)} aria-valuetext={`${dayLine(usedMin, limitMin)}. Узято ${spoken(usedMin)} із ${spoken(limitMin)}`}>
+    <p className="tc-left" data-bad={bad || undefined} role="meter" aria-label={t("Скільки дня зайнято", "How much of the day is taken")} aria-valuemin={0} aria-valuemax={limitMin} aria-valuenow={Math.min(usedMin, limitMin)} aria-valuetext={t(`${dayLine(usedMin, limitMin)}. Узято ${spoken(usedMin)} із ${spoken(limitMin)}`, `${dayLine(usedMin, limitMin)}. ${spoken(usedMin)} of ${spoken(limitMin)} taken`)}>
       {coming ? fitLine(coming) : dayLine(usedMin, limitMin)}
     </p>
   );

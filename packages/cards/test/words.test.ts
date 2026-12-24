@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { setLang } from "../../lang/src/index";
 import type { CardView } from "../src/types";
 import { T, dayLine, days, describe as say, fitLine, goalLine, plural, short, spoken, timerLine } from "../src/text";
 
@@ -7,7 +8,7 @@ const card = (o: Partial<CardView> = {}): CardView => ({ id: "a", title: "Спр
 
 describe("час і числа", () => {
   it("множина", () => {
-    expect([1, 2, 5, 11, 12, 21, 22, 25, 111, 0].map((x) => plural(x, "день", "дні", "днів"))).toEqual(["день", "дні", "днів", "днів", "днів", "день", "дні", "днів", "днів", "днів"]);
+    expect([1, 2, 5, 11, 12, 21, 22, 25, 111, 0].map((x) => plural(x, ["день", "дні", "днів"], ["day", "days"]))).toEqual(["день", "дні", "днів", "днів", "днів", "день", "дні", "днів", "днів", "днів"]);
     expect(n(days(41))).toBe("41 день");
   });
   it("коротко й уголос", () => {
@@ -50,5 +51,23 @@ describe("опис картки", () => {
   it("без знаків оклику й докорів", () => {
     const all = [...Object.values(T), dayLine(300, 240), dayLine(0, 240), say(card({ age: { days: 60, stage: "stale" } }))].join(" ");
     expect(all).not.toMatch(/!|простроч|запізн|пропущ|провал|забув/i);
+  });
+});
+
+describe("англійською", () => {
+  afterEach(() => setLang("uk"));
+  it("час, множина й межа дня", () => {
+    setLang("en");
+    expect([0, 45, 60, 90].map((m) => n(short(m)))).toEqual(["0 min", "45 min", "1 h", "1 h 30 min"]);
+    expect([1, 61, 120].map(spoken)).toEqual(["1 minute", "1 hour 1 minute", "2 hours"]);
+    expect([1, 2, 21].map((x) => n(days(x)))).toEqual(["1 day", "2 days", "21 days"]);
+    expect(n(dayLine(195, 240))).toBe("45 min free");
+    expect(n(fitLine({ afterMin: 285, leftMin: -45, verdict: "over" }))).toBe("Doesn't fit, 45 min over");
+    expect(T.done).toBe("Done");
+  });
+  it("опис картки без жодної української літери", () => {
+    setLang("en");
+    const text = [say(card({ title: "Task" })), say(card({ title: "Task", blind: true, state: "paused", age: { days: 40, stage: "stale" } })), timerLine(60000, true), timerLine(60000, false)].join(" ");
+    expect(text).not.toMatch(/[\u0400-\u04ff]/);
   });
 });

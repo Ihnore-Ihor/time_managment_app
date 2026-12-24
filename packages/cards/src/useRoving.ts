@@ -1,6 +1,7 @@
 import { useState, type FocusEvent, type KeyboardEvent } from "react";
 import type { CardView } from "./types";
 import { useStage } from "./CardStage";
+import { t } from "../../lang/src/index";
 
 /**
  * Список карток є однією зупинкою клавіші Tab. Стрілки ходять між картками,
@@ -25,7 +26,7 @@ export function useRoving(zone: string, cards: readonly CardView[], sortable?: b
     if (e.altKey) {
       if (!sortable) return;
       stage.opts.onMove?.({ cardId: cards[i]!.id, from: zone, to: zone, index: j, fit: null, via: "key" });
-      stage.say(`Місце ${j + 1} з ${cards.length}`);
+      stage.say(t(`Місце ${j + 1} з ${cards.length}`, `Place ${j + 1} of ${cards.length}`));
       return;
     }
     const next = stage.elementOf(cards[j]!.id);

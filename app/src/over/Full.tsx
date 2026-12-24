@@ -1,13 +1,14 @@
 /** Екрани на весь зріст: одна справа, мало сил, вечір, кістка в горлі, спуск, повернення. Тло дає верф. */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  addDays, dayRec, dropDates, endOf, forecastOf, goalState, kindOf, liveCards, restUntil, scoreOf, spentOn, timer, welcome, cleanStart,
+  addDays, dayRec, dropDates, endOf, forecastOf, goalState, kindOf, liveCards, scoreOf, spentOn, timer, welcome, cleanStart,
   type Card, type Id,
 } from '@app/rules'
 import { app, local, useApp, type Over } from '../data/app.ts'
-import { cap, dur, lower, nextDays, onDay, plural, where } from '../text.ts'
+import { after, cap, dur, nextDays, onDay, plainDay, plural, where } from '../text.ts'
 import { Act } from '../ui/bits.tsx'
 import { anim, calm, clamp } from '../ui/motion.ts'
+import { t } from '@app/lang'
 
 /** Фокус переходить на перший зміст екрана, щоб клавіатура й читач одразу були на місці. */
 function useArrive(delay = 0) {
@@ -20,34 +21,34 @@ function useArrive(delay = 0) {
   return ref
 }
 const Screen = ({ name, cls, children, delay }: { name: string; cls: string; children: ReactNode; delay?: number }) =>
-  <div ref={useArrive(delay)} className={cls} role="dialog" aria-modal="true" aria-label={name} tabIndex={-1}>{children}</div>
+  <div ref={useArrive(delay)} className={cls} role="dialog" aria-modal={!useApp().ui.lesson} aria-label={name} tabIndex={-1}>{children}</div>
 
 /* ---------- одна справа ---------- */
 
 export function Focus() {
-  const { view, ui } = useApp(), t = timer(view)
-  const card = t && view.world.cards[t.session.cardId]
-  if (!t || !card) return null
-  const total = t.totalMin + Math.max(0, t.leftMin), part = clamp(t.totalMin / Math.max(5, total)), f = forecastOf(view, card).min
-  const signal = t.signal === 'soft' ? 'Пʼятдесят хвилин поспіль. Добра мить встати.' : t.signal === 'hard' ? 'Півтори години без перерви. Очі й спина просять паузи.'
-    : t.signal === 'box' ? (card.timebox ? 'Відведений час вийшов.' : 'Міра вийшла. Закрити, відкласти чи ще трохи?') : t.signal === 'shut' ? 'Метр на сьогодні скінчився. Далі вже вечір.' : ''
+  const { view, ui } = useApp(), run = timer(view)
+  const card = run && view.world.cards[run.session.cardId]
+  if (!run || !card) return null
+  const total = run.totalMin + Math.max(0, run.leftMin), part = clamp(run.totalMin / Math.max(5, total)), f = forecastOf(view, card).min
+  const signal = run.signal === 'soft' ? t('Пʼятдесят хвилин поспіль. Добра мить встати.', 'Fifty minutes straight. A good moment to stand up.') : run.signal === 'hard' ? t('Півтори години без перерви. Очі й спина просять паузи.', 'An hour and a half without a break. Your eyes and back want a pause.')
+    : run.signal === 'box' ? (card.timebox ? t('Відведений час вийшов.', 'The set time is up.') : t('Міра вийшла. Закрити, відкласти чи ще трохи?', 'The measure has run out. Finish, pause or a little longer?')) : run.signal === 'shut' ? t('Метр на сьогодні скінчився. Далі вже вечір.', `Today's ruler has run out. From here on it's evening.`) : ''
   const wip = ui.wip ? view.world.cards[ui.wip] : null
   return (
-    <Screen name={`Зараз: ${card.title}`} cls="focus">
+    <Screen name={t(`Зараз: ${card.title}`, `Now: ${card.title}`)} cls="focus">
       <div className="big">
         <div className="grow" aria-hidden="true" style={{ clipPath: `inset(0 ${100 - part * 100}% 0 0)` }} />
         <div className="big-in">
-          <p className="fw">{where(view.world, card) || 'Вільна справа'}</p>
+          <p className="fw">{where(view.world, card) || t('Вільна справа', 'Loose task')}</p>
           <h2>{card.title}</h2>
           {card.firstStep && <p className="step">{card.firstStep}</p>}
           {card.checks.length > 0 && <ul className="checks">{card.checks.map(c => <li key={c.id}><label><input type="checkbox" checked={c.done} onChange={e => app.edit(card.id, { checks: card.checks.map(x => (x.id === c.id ? { ...x, done: e.target.checked } : x)) })} /><span>{c.title}</span></label></li>)}</ul>}
-          <p className="clock" role="timer">{t.min < 1 ? 'Щойно почато' : `Іде ${dur(t.min)}`}</p>
-          <p className="usual">{card.timebox ? `Рівно ${dur(f)}` : `Міра ${dur(f)}`}{t.totalMin > t.min + 1 ? `, разом уже ${dur(t.totalMin)}` : ''}</p>
+          <p className="clock" role="timer">{run.min < 1 ? t('Щойно почато', 'Just started') : t(`Іде ${dur(run.min)}`, `${dur(run.min)} in`)}</p>
+          <p className="usual">{card.timebox ? t(`Рівно ${dur(f)}`, `Exactly ${dur(f)}`) : t(`Міра ${dur(f)}`, `Measured ${dur(f)}`)}{run.totalMin > run.min + 1 ? t(`, разом уже ${dur(run.totalMin)}`, `, ${dur(run.totalMin)} in total`) : ''}</p>
         </div>
       </div>
       {signal && <p className="signal" role="status">{signal}</p>}
-      {wip && !signal && <p className="signal">Уже почато ще «{wip.title}». Може, спершу закрити її?</p>}
-      <div className="acts"><Act main onClick={() => app.finishCard(card.id)}><span data-first>Зроблено</span></Act><Act onClick={() => app.stopTimer()}>Пауза</Act><Act onClick={() => app.set({ small: true })}>До аркуша</Act></div>
+      {wip && !signal && <p className="signal">{t(`Уже почато ще «${wip.title}». Може, спершу закрити її?`, `“${wip.title}” is under way too. Maybe finish that one first?`)}</p>}
+      <div className="acts"><Act main onClick={() => app.finishCard(card.id)}><span data-first>{t('Зроблено', 'Done')}</span></Act><Act onClick={() => app.stopTimer()}>{t('Пауза', 'Pause')}</Act><Act onClick={() => app.set({ small: true })}>{t('До аркуша', 'To the sheet')}</Act></div>
     </Screen>
   )
 }
@@ -57,15 +58,15 @@ export function Focus() {
 export function Low({ over }: { over: Extract<Over, { k: 'low' }> }) {
   const { view } = useApp(), card = over.pick ? view.world.cards[over.pick.cardId] : null
   return (
-    <Screen name="Мало сил" cls="low-box">
-      <h2 data-first tabIndex={-1}>Мало сил</h2>
-      <p>{card ? 'Одна легка справа або нічого. Обидві відповіді добрі.' : 'Легкого зараз нічого немає. Цього досить.'}</p>
+    <Screen name={t('Мало сил', 'Low energy')} cls="low-box">
+      <h2 data-first tabIndex={-1}>{t('Мало сил', 'Low energy')}</h2>
+      <p>{card ? t('Одна легка справа або нічого. Обидві відповіді добрі.', 'One easy task or nothing at all. Both answers are fine.') : t('Легкого зараз нічого немає. Цього досить.', `Nothing easy around right now. That's enough.`)}</p>
       <div className="two">
-        {card && over.pick && <button type="button" className="one" onClick={() => { if (over.pick!.portionMin !== null) app.acceptPicks([over.pick!]); app.startCard(card.id) }}><b>{card.title}</b><small>{over.pick.portionMin ? `лише ${dur(over.pick.portionMin)}` : dur(over.pick.costMin)}</small></button>}
-        <button type="button" className="none" onClick={() => app.endDay()}><b>Досить на сьогодні</b><small>решта почекає у воді</small></button>
+        {card && over.pick && <button type="button" className="one" onClick={() => { if (over.pick!.portionMin !== null) app.acceptPicks([over.pick!]); app.startCard(card.id) }}><b>{card.title}</b><small>{over.pick.portionMin ? t(`лише ${dur(over.pick.portionMin)}`, `only ${dur(over.pick.portionMin)}`) : dur(over.pick.costMin)}</small></button>}
+        <button type="button" className="none" onClick={() => app.endDay()}><b>{t('Досить на сьогодні', 'Enough for today')}</b><small>{t('решта почекає у воді', 'the rest will wait in the water')}</small></button>
       </div>
-      <button type="button" className="txt" onClick={() => app.over(null)}>Лишити аркуш легким</button>
-      <button type="button" className="txt" onClick={() => app.strong()}>Сили повернулись</button>
+      <button type="button" className="txt" onClick={() => app.over(null)}>{t('Лишити аркуш легким', 'Keep the sheet light')}</button>
+      <button type="button" className="txt" onClick={() => app.strong()}>{t('Сили повернулись', `Energy's back`)}</button>
     </Screen>
   )
 }
@@ -83,20 +84,20 @@ export function Evening() {
   const first = view.world.cards[pick ?? ''] ?? list[0]
   const done = end.doneIds.map(id => view.world.cards[id]!)
   return (
-    <Screen name="Вечір" cls="eve" delay={calm() || rec.closedAt === null || view.now.at - rec.closedAt > 5000 ? 0 : 700}>
-      <h2 data-first tabIndex={-1}>На сьогодні все</h2>
-      {done.length ? <ul>{done.map(c => <li key={c.id}>{c.title}</li>)}</ul> : <p>День без дощок теж день.</p>}
-      <p>{end.overMin > 10 ? rest ? `Понад метр вийшло ${dur(end.overMin)}. Завтра вихідний.` : `Понад метр вийшло ${dur(end.overMin)}, тож завтра він коротший.` : rest ? 'Решта знов у воді. Завтра вихідний.' : 'Решта знов у воді. Завтра буде чистий аркуш.'}</p>
+    <Screen name={t('Вечір', 'Evening')} cls="eve" delay={calm() || rec.closedAt === null || view.now.at - rec.closedAt > 5000 ? 0 : 700}>
+      <h2 data-first tabIndex={-1}>{t('На сьогодні все', `That's all for today`)}</h2>
+      {done.length ? <ul>{done.map(c => <li key={c.id}>{c.title}</li>)}</ul> : <p>{t('День без дощок теж день.', 'A day without planks is still a day.')}</p>}
+      <p>{end.overMin > 10 ? rest ? t(`Понад метр вийшло ${dur(end.overMin)}. Завтра вихідний.`, `You went ${dur(end.overMin)} past the ruler. Tomorrow is a day off.`) : t(`Понад метр вийшло ${dur(end.overMin)}, тож завтра він коротший.`, `You went ${dur(end.overMin)} past the ruler, so tomorrow's is shorter.`) : rest ? t('Решта знов у воді. Завтра вихідний.', 'The rest is back in the water. Tomorrow is a day off.') : t('Решта знов у воді. Завтра буде чистий аркуш.', 'The rest is back in the water. Tomorrow starts with a clean sheet.')}</p>
       {first && !said && (
         <form className="morrow" onSubmit={e => { e.preventDefault(); app.tomorrowFirst(first.id, step.trim(), next); setSaid(true) }}>
-          <p>{cap(onDay(next, view.day))} почну з:</p>
+          <p>{t(`${cap(onDay(next, view.day))} почну з:`, `${cap(onDay(next, view.day))} I'll start with:`)}</p>
           <div className="chips">{list.map(c => <button key={c.id} type="button" className="chip" aria-pressed={c.id === first.id} onClick={() => setPick(c.id)}>{c.title}</button>)}</div>
-          <div className="line"><input type="text" value={step} onChange={e => setStep(e.target.value)} placeholder={first.firstStep || 'Перший рух, якщо хочеш'} aria-label="Перший рух" enterKeyHint="done" /><Act type="submit">Записати</Act></div>
+          <div className="line"><input type="text" value={step} onChange={e => setStep(e.target.value)} placeholder={first.firstStep || t('Перший рух, якщо хочеш', 'First move, if you like')} aria-label={t('Перший рух', 'First move')} enterKeyHint="done" /><Act type="submit">{t('Записати', 'Save')}</Act></div>
         </form>
       )}
-      {said && first && <p className="fw">{cap(onDay(next, view.day))}: {lower(first.title)}. Тепер можна про це не думати.</p>}
-      <button type="button" className="txt" onClick={() => app.reopenDay()}>Розгорнути аркуш знову</button>
-      <button type="button" className="txt" onClick={() => app.over({ k: 'settings' })}>Налаштування</button>
+      {said && first && <p className="fw">{t(`${cap(onDay(next, view.day))}: ${after(first.title)}. Тепер можна про це не думати.`, `${cap(plainDay(next, view.day))}: ${after(first.title)}. You can stop thinking about it now.`)}</p>}
+      <button type="button" className="txt" onClick={() => app.reopenDay()}>{t('Розгорнути аркуш знову', 'Unroll the sheet again')}</button>
+      <button type="button" className="txt" onClick={() => app.over({ k: 'settings' })}>{t('Налаштування', 'Settings')}</button>
     </Screen>
   )
 }
@@ -107,9 +108,9 @@ export function Stuck({ id }: { id: Id }) {
   const { view } = useApp(), card = view.world.cards[id]
   if (!card) return null
   return (
-    <Screen name="Кістка в горлі" cls="stuck">
-      <header><h2 data-first tabIndex={-1}>Кістка в горлі</h2><p>«{card.title}» поверталась тричі. Що тримає?</p></header>
-      <div className="acts"><Act onClick={() => app.notStuck(id)}>Не зараз</Act></div>
+    <Screen name={t('Кістка в горлі', 'A bone in the throat')} cls="stuck">
+      <header><h2 data-first tabIndex={-1}>{t('Кістка в горлі', 'A bone in the throat')}</h2><p>{t(`«${card.title}» поверталась тричі. Що тримає?`, `“${card.title}” came back three times. What's holding it?`)}</p></header>
+      <div className="acts"><Act onClick={() => app.notStuck(id)}>{t('Не зараз', 'Not now')}</Act></div>
     </Screen>
   )
 }
@@ -118,15 +119,15 @@ export function Stuck({ id }: { id: Id }) {
 
 export function Launch({ id }: { id: Id }) {
   const { view } = useApp(), goal = view.world.goals[id], [ready, setReady] = useState(calm())
-  useEffect(() => { if (ready) return; const t = setTimeout(() => setReady(true), 3600); return () => clearTimeout(t) }, [ready])
+  useEffect(() => { if (ready) return; const wait = setTimeout(() => setReady(true), 3600); return () => clearTimeout(wait) }, [ready])
   if (!goal) return null
-  if (!ready) return <button type="button" className="skip" aria-label="Пропустити" onClick={() => setReady(true)} />
+  if (!ready) return <button type="button" className="skip" aria-label={t('Пропустити', 'Skip')} onClick={() => setReady(true)} />
   const st = goalState(view, id)
   return (
-    <Screen name={`Ціль «${goal.title}» завершено`} cls="launch">
-      <h2 data-first tabIndex={-1}>«{goal.title}» на воді</h2>
-      <p>{goal.doneWhen ? `${goal.doneWhen[0]!.toUpperCase()}${goal.doneWhen.slice(1)}.` : 'Ціль завершено.'}{st ? ` ${st.done} ${plural(st.done, 'дошка', 'дошки', 'дощок')}, ${dur(st.spentMin)}.` : ''}</p>
-      <div className="acts"><Act main onClick={() => { app.over(null); app.set({ place: app.ui.mode === 'desk' ? 'day' : 'yard', boat: 'harbour' }) }}>У Гавань</Act><Act onClick={() => app.goalState(id, 'active')}>Ще не завершено</Act></div>
+    <Screen name={t(`Ціль «${goal.title}» завершено`, `Goal “${goal.title}” is complete`)} cls="launch">
+      <h2 data-first tabIndex={-1}>{t(`«${goal.title}» на воді`, `“${goal.title}” is afloat`)}</h2>
+      <p>{goal.doneWhen ? `${goal.doneWhen[0]!.toUpperCase()}${goal.doneWhen.slice(1)}.` : t('Ціль завершено.', 'Goal complete.')}{st ? ` ${st.done} ${plural(st.done, ['дошка', 'дошки', 'дощок'], ['plank', 'planks'])}, ${dur(st.spentMin)}.` : ''}</p>
+      <div className="acts"><Act main onClick={() => { app.over(null); app.set({ place: app.ui.mode === 'desk' ? 'day' : 'yard', boat: 'harbour' }) }}>{t('У Гавань', 'To the Harbor')}</Act><Act onClick={() => app.goalState(id, 'active')}>{t('Ще не завершено', 'Not finished yet')}</Act></div>
     </Screen>
   )
 }
@@ -139,18 +140,13 @@ export function Welcome() {
   const cards = (ids: Id[]) => ids.flatMap(id => view.world.cards[id] ?? [])
   const passed = cards(frozen?.passed ?? []).filter((c: Card) => c.due), first = frozen?.three[0], card = first && view.world.cards[first.cardId]
   return (
-    <Screen name="Повернення" cls="eve">
-      <h2 data-first tabIndex={-1}>Аркуш чистий</h2>
-      <p>Нічого не загубилось, усе чекає у воді. Почати можна з одного.</p>
-      {card && first && <button type="button" className="one-card" onClick={() => { app.acceptPicks([first]); close() }}><b>{card.title}</b><small>{first.portionMin ? `шматок на ${dur(first.portionMin)}` : dur(first.costMin)}</small></button>}
-      {passed.length > 0 && !dates && <div className="morrow"><p>{passed.length === 1 ? `Строк «${passed[0]!.title}» за цей час минув.` : 'Деякі строки за цей час минули.'}</p>
-        <div className="chips"><button type="button" className="chip" onClick={() => { app.act(dropDates(view, passed.map(c => c.id)), 'Дати знято'); setDates(true) }}>Зняти дати</button><button type="button" className="chip" onClick={() => setDates(true)}>Лишити</button></div></div>}
-      <div className="acts"><Act onClick={close}>{card ? 'Подивлюсь аркуш' : 'До аркуша'}</Act><Act onClick={() => { app.act(cleanStart(view), 'Вода чиста, старе спить'); close() }} note="старе засне, строки лишаться">Почати з чистої води</Act></div>
+    <Screen name={t('Повернення', 'Welcome back')} cls="eve">
+      <h2 data-first tabIndex={-1}>{t('Аркуш чистий', 'The sheet is clean')}</h2>
+      <p>{t('Нічого не загубилось, усе чекає у воді. Почати можна з одного.', `Nothing got lost, it's all waiting in the water. You can start with just one.`)}</p>
+      {card && first && <button type="button" className="one-card" onClick={() => { app.acceptPicks([first]); close() }}><b>{card.title}</b><small>{first.portionMin ? t(`шматок на ${dur(first.portionMin)}`, `a ${dur(first.portionMin)} piece`) : dur(first.costMin)}</small></button>}
+      {passed.length > 0 && !dates && <div className="morrow"><p>{passed.length === 1 ? t(`Строк «${passed[0]!.title}» за цей час минув.`, `“${passed[0]!.title}” came due while you were away.`) : t('Деякі строки за цей час минули.', 'Some deadlines passed while you were away.')}</p>
+        <div className="chips"><button type="button" className="chip" onClick={() => { app.act(dropDates(view, passed.map(c => c.id)), t('Дати знято', 'Dates cleared')); setDates(true) }}>{t('Зняти дати', 'Clear the dates')}</button><button type="button" className="chip" onClick={() => setDates(true)}>{t('Лишити', 'Keep')}</button></div></div>}
+      <div className="acts"><Act onClick={close}>{card ? t('Подивлюсь аркуш', `I'll look at the sheet`) : t('До аркуша', 'To the sheet')}</Act><Act onClick={() => { app.act(cleanStart(view), t('Вода чиста, старе спить', 'The water is clear, old tasks are asleep')); close() }} note={t('старе засне, строки лишаться', 'old tasks go to sleep, deadlines stay')}>{t('Почати з чистої води', 'Start with clear water')}</Act></div>
     </Screen>
   )
-}
-
-export function useRest(): string {
-  const { view } = useApp(), until = restUntil(view)
-  return until ? new Intl.DateTimeFormat('uk', { hour: '2-digit', minute: '2-digit' }).format(until) : ''
 }

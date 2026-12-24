@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import type { ActionId, CardView } from "./types";
 import { T, days, goalLine, short, waterWord } from "./text";
 import { useStage } from "./CardStage";
+import { t } from "../../lang/src/index";
 
 export interface ActionBarProps {
   /** Немає вмісту, смужка сховалась. */
@@ -19,7 +20,7 @@ export interface ActionBarProps {
  * Паперова смужка знизу, до великого пальця. Одна на всю програму: дії, міра, розпил,
  * вибір «не влазить», підсумок закриття. Розкладка сторінки каже, де їй стояти (--tc-bar-*).
  */
-export function ActionBar({ children, topic, label = "Дії", cardId, onClose, className }: ActionBarProps) {
+export function ActionBar({ children, topic, label = t("Дії", "Actions"), cardId, onClose, className }: ActionBarProps) {
   const stage = useStage();
   const bar = useRef<HTMLDivElement>(null);
   const open = children !== undefined && children !== null && children !== false;
@@ -108,15 +109,15 @@ export interface CardActionsProps {
 /** Що можна зробити з вибраною карткою. Тут і повна назва, якщо на картці вона не влізла. */
 export function CardActions({ card, actions, main, onAction, children }: CardActionsProps) {
   const facts = [
-    goalLine(card) || "Вільна справа",
-    card.state === "done" ? `вийшло ${short(card.minutes)}` : card.blind ? "ще не міряли" : `зазвичай ${short(card.minutes)}`,
+    goalLine(card) || t("Вільна справа", "Loose task"),
+    card.state === "done" ? t(`вийшло ${short(card.minutes)}`, `took ${short(card.minutes)}`) : card.blind ? t("ще не міряли", "not measured yet") : t(`зазвичай ${short(card.minutes)}`, `usually ${short(card.minutes)}`),
     card.due,
-    card.age && card.age.stage !== "fresh" ? `не чіпали ${days(card.age.days)}` : waterWord(card),
+    card.age && card.age.stage !== "fresh" ? t(`не чіпали ${days(card.age.days)}`, `untouched for ${days(card.age.days)}`) : waterWord(card),
   ].filter((x, i, a) => x && a.indexOf(x) === i);
   return (
     <>
       <p className="tc-bar-t">{card.title}</p>
-      <p className="tc-bar-s">{facts.join(", ")}.{card.firstStep && card.state !== "done" ? <> Перший крок: {card.firstStep}</> : null}</p>
+      <p className="tc-bar-s">{facts.join(", ")}.{card.firstStep && card.state !== "done" ? <>{t(` Перший крок: ${card.firstStep}`, ` First step: ${card.firstStep}`)}</> : null}</p>
       {children}
       <div className="tc-acts">
         {actions.map((a) => <button type="button" key={a} className="tc-btn" data-main={a === main || undefined} data-first={a === (main ?? actions[0]) || undefined} data-act={a} onClick={() => onAction(a, card.id)}>{T[a]}</button>)}
