@@ -1,23 +1,12 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import type { CardPart, CardView, Fit, Quote } from "./types";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import type { CardView, Fit, Quote } from "./types";
 import { T, short, spoken } from "./text";
-import { Icon } from "./Icons";
 import { useStage } from "./CardStage";
-import { MS } from "./motion";
+import { EASE_OUT, MS } from "./motion";
 
-/** Фокус переходить у панель лише тоді, коли людина керує клавішами: інакше на телефоні стрибала б сторінка. */
-function useKeyboardFocus<E extends HTMLElement>() {
-  const ref = useRef<E>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const act = document.activeElement;
-    if (!act || act === document.body || act.matches(":focus-visible")) el.focus({ preventScroll: true });
-  }, []);
-  return ref;
-}
+/* Вміст смужки дій. Кожна панель є одним реченням і кнопками, без власного тла. */
 
-/* ───────── Торг оцінки ───────── */
+/* ───────── Міра Майстра ───────── */
 
 export const SIZES = [15, 30, 60, 120, 240] as const;
 
@@ -26,25 +15,26 @@ export interface BargainProps {
   /** Правила відповідають на оцінку. */
   quote: (id: string, minutes: number) => Quote;
   onSettle: (id: string, guessMin: number, takenMin: number) => void;
-  /** «Більше 4 годин» веде до розрізання. */
+  /** «Більше» веде до розпилу. */
   onCut?: (id: string) => void;
   onSkip?: (id: string) => void;
 }
 
-/** Спершу кажеш ти, лише потім показано, як буває насправді. */
+/** Спершу кажеш ти, лише потім Майстер розкладає метр і показує, як буває насправді. */
 export function Bargain({ card, quote, onSettle, onCut, onSkip }: BargainProps) {
   const stage = useStage();
-  const [guess, setGuess] = useState<number | null>(card.guessMin ?? null);
+  const [guess, setGuess] = useState<number | null>(null);
   const [grown, setGrown] = useState(0);
-  const first = useKeyboardFocus<HTMLButtonElement>();
   const q = guess ? quote(card.id, guess) : null;
-  const extra = q && guess ? Math.max(0, Math.round((q.minutes - guess) / 15)) : 0;
+  const units = guess ? Math.max(1, Math.round(guess / 15)) : 0;
+  const total = q ? Math.max(1, Math.round(q.minutes / 15)) : 0;
+  const extra = Math.max(0, total - units);
 
   useEffect(() => {
-    if (!guess || !q) return;
+    if (!guess) return;
     if (stage.opts.level !== "full" || !extra) { setGrown(extra); return; }
     setGrown(0);
-    // Подовження йде поділками, щонайбільше за 300 мс, скільки б їх не було.
+    // Метр розкладається ланками, щонайбільше за 300 мс, скільки б їх не було.
     const step = Math.min(60, MS.dailyMax / extra);
     let i = 0;
     const t = setInterval(() => {
@@ -54,47 +44,48 @@ export function Bargain({ card, quote, onSettle, onCut, onSkip }: BargainProps) 
       if (i >= extra) clearInterval(t);
     }, step);
     return () => clearInterval(t);
-  }, [guess, extra, stage]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [guess, extra, stage]);
 
   const pick = (m: number) => {
     setGuess(m);
     stage.sound.play("pick", { weight: 0.3 });
-    const a = quote(card.id, m);
-    stage.say(`Ти кажеш ${spoken(m)}. Зазвичай виходить ${spoken(a.minutes)}.`);
+    stage.say(`Ти кажеш ${spoken(m)}. Міра Майстра ${spoken(quote(card.id, m).minutes)}.`);
   };
 
-  const units = guess ? Math.round(guess / 15) : 0;
   return (
-    <div className="tc-panel" role="group" aria-label="Прикинути час">
-      <p className="tc-ask">Скільки це забере?</p>
+    <>
+      <p className="tc-bar-t">Скільки забере «{card.title}»?</p>
       <div className="tc-sizes">
-        {SIZES.map((m, i) => (
-          <button type="button" key={m} ref={i === 0 ? first : undefined} className="tc-size" aria-pressed={guess === m} onClick={() => pick(m)}>{short(m)}</button>
+        {SIZES.map((m) => (
+          <button type="button" key={m} className="tc-size" style={{ ["--w" as string]: Math.sqrt(m / 240) }} aria-pressed={guess === m} onClick={() => pick(m)}>{short(m)}</button>
         ))}
-        {onCut && <button type="button" className="tc-size" onClick={() => onCut(card.id)}>більше</button>}
+        {onCut && <button type="button" className="tc-size" style={{ ["--w" as string]: 1 }} onClick={() => onCut(card.id)}>Більше</button>}
       </div>
       {q && guess ? (
-        <div className="tc-offer">
-          <div className="tc-rule" aria-hidden="true">
-            {Array.from({ length: units + extra }, (_, i) => <i key={i} data-own={i < units || undefined} data-on={i < units + grown || undefined} data-hour={i % 4 === 3 || undefined} />)}
+        <>
+          <div className="tc-measure" aria-hidden="true">
+            {Array.from({ length: Math.max(units, total) }, (_, i) => <i key={i} data-own={i < units || undefined} data-on={i < units + grown || undefined} data-hour={i % 4 === 3 || undefined} />)}
           </div>
-          <p className="tc-said">
-            {q.minutes === guess ? <>Схоже на правду: зазвичай так і виходить.</> : <>Ти кажеш {short(guess)}. Зазвичай таке виходить за <b>{short(q.minutes)}</b>.</>}
-            {q.example && <> Минулого разу «{q.example.title}» забрало {short(q.example.minutes)}.</>}
+          <p className="tc-bar-s">
+            {q.minutes === guess
+              ? "Стільки й запишемо."
+              : q.example
+                ? <>Схоже на «{q.example.title}»: {q.example.guessMin ? <>думалось {short(q.example.guessMin)}, </> : null}вийшло {short(q.example.minutes)}.</>
+                : <>Такі справи зазвичай забирають {short(q.minutes)}.</>}
           </p>
           <div className="tc-acts">
-            <button type="button" className="tc-btn tc-btn-main" onClick={() => onSettle(card.id, guess, q.minutes)}>Рахувати {short(q.minutes)}</button>
-            {q.minutes !== guess && <button type="button" className="tc-btn" onClick={() => onSettle(card.id, guess, guess)}>Лишити {short(guess)}</button>}
+            <button type="button" className="tc-btn" data-main="" onClick={() => onSettle(card.id, guess, q.minutes)}>{short(q.minutes)}<small>міра Майстра</small></button>
+            {q.minutes !== guess && <button type="button" className="tc-btn" onClick={() => onSettle(card.id, guess, guess)}>{short(guess)}<small>моя міра</small></button>}
           </div>
-        </div>
+        </>
       ) : onSkip ? (
-        <button type="button" className="tc-btn tc-btn-quiet" onClick={() => onSkip(card.id)}>Не знаю, хай буде {short(card.minutes)}</button>
+        <button type="button" className="tc-link-btn" onClick={() => onSkip(card.id)}>Не знаю, хай буде {short(card.minutes)}</button>
       ) : null}
-    </div>
+    </>
   );
 }
 
-/* ───────── Розрізання ───────── */
+/* ───────── Розпиляти ───────── */
 
 export interface CutDraft { title: string; minutes: number }
 
@@ -102,122 +93,164 @@ export interface CutPanelProps {
   card: CardView;
   onCut: (id: string, parts: CutDraft[]) => void;
   onCancel: (id: string) => void;
+  /** Заготовка назв. Правила або програма можуть дати кращу. */
+  hints?: readonly string[];
   maxParts?: number;
 }
 
-const STEPS = ["Дізнатись", "Зробити", "Перевірити", "Віддати"];
+const STEPS = ["Дізнатись, що саме потрібно", "Зробити першу частину", "Перевірити й віддати"];
 
-/** Дві або більше частин. Перша така, щоб почати сьогодні. */
-export function CutPanel({ card, onCut, onCancel, maxParts = 6 }: CutPanelProps) {
+/** Дві або більше частин. Перша така, щоб почати вже сьогодні. */
+export function CutPanel({ card, onCut, onCancel, hints = STEPS, maxParts = 6 }: CutPanelProps) {
   const uid = useId();
   const [parts, setParts] = useState<CutDraft[]>([{ title: "", minutes: 30 }, { title: "", minutes: 60 }]);
   const [asked, setAsked] = useState(false);
-  const first = useKeyboardFocus<HTMLInputElement>();
   const named = parts.filter((p) => p.title.trim());
-  const short2 = named.length < 2;
+  const few = named.length < 2;
   const set = (i: number, p: Partial<CutDraft>) => setParts((all) => all.map((x, j) => (j === i ? { ...x, ...p } : x)));
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (short2) return setAsked(true);
+    if (few) return setAsked(true);
     onCut(card.id, named.map((p) => ({ ...p, title: p.title.trim() })));
   };
   return (
-    <form className="tc-panel" aria-label="Розрізати справу" onSubmit={submit}>
-      <p className="tc-ask">На які частини? Перша має бути така, щоб почати сьогодні.</p>
-      <ol className="tc-cuts">
+    <form className="tc-cut" aria-label="Розпиляти справу" onSubmit={submit}>
+      <p className="tc-bar-t">Розпиляти «{card.title}»</p>
+      <p className="tc-bar-s">Перша частина має бути такою, щоб почати вже сьогодні.</p>
+      <ol>
         {parts.map((p, i) => (
           <li key={i}>
-            <label className="tc-sr" htmlFor={`${uid}-${i}`}>Частина {i + 1}</label>
-            <input id={`${uid}-${i}`} ref={i === 0 ? first : undefined} value={p.title} placeholder={i === 0 ? "Найменший перший крок" : "Далі"} autoComplete="off" enterKeyHint="next" onChange={(e) => set(i, { title: e.target.value })} />
-            <label className="tc-sr" htmlFor={`${uid}-m${i}`}>Час на частину {i + 1}</label>
-            <select id={`${uid}-m${i}`} value={p.minutes} onChange={(e) => set(i, { minutes: Number(e.target.value) })}>
+            <label htmlFor={`${uid}-${i}`}>{i ? "потім" : "сьогодні"}</label>
+            <input id={`${uid}-${i}`} value={p.title} aria-label={`Частина ${i + 1}`} autoComplete="off" enterKeyHint="next" onChange={(e) => set(i, { title: e.target.value })} />
+            <select value={p.minutes} aria-label={`Час на частину ${i + 1}`} onChange={(e) => set(i, { minutes: Number(e.target.value) })}>
               {SIZES.map((m) => <option key={m} value={m}>{short(m)}</option>)}
             </select>
           </li>
         ))}
       </ol>
-      {asked && short2 && <p className="tc-warn" role="alert">Потрібні назви хоча б для двох частин.</p>}
+      {asked && few && <p className="tc-warn" role="alert">Назви хоча б дві частини.</p>}
       <div className="tc-acts">
-        <button type="submit" className="tc-btn tc-btn-main"><Icon name="cut" />{T.cut}</button>
-        {parts.length < maxParts && <button type="button" className="tc-btn" onClick={() => setParts((a) => [...a, { title: "", minutes: 30 }])}>Ще частина</button>}
-        {!named.length && <button type="button" className="tc-btn" onClick={() => setParts(STEPS.map((s, i) => ({ title: s, minutes: i === 1 ? 60 : 15 })))}>Взяти заготовку</button>}
-        <button type="button" className="tc-btn tc-btn-quiet" onClick={() => onCancel(card.id)}>Не різати</button>
+        <button type="submit" className="tc-btn" data-main="">{T.cut}</button>
+        {!named.length
+          ? <button type="button" className="tc-btn" onClick={() => setParts(hints.map((s, i) => ({ title: s, minutes: i === 1 ? 60 : 15 })))}>Узяти заготовку</button>
+          : parts.length < maxParts && <button type="button" className="tc-btn" onClick={() => setParts((a) => [...a, { title: "", minutes: 30 }])}>Ще частина</button>}
+        <button type="button" className="tc-btn" onClick={() => onCancel(card.id)}>Лишити цілою</button>
       </div>
     </form>
   );
 }
 
-export function PartsPanel({ card, onDone }: { card: CardView; onDone: (id: string, part: CardPart) => void }) {
-  return (
-    <ul className="tc-parts" aria-label="Частини">
-      {card.parts?.map((p) => (
-        <li key={p.id} data-done={p.done || undefined}>
-          <span>{p.title}<small>{p.done ? "зроблено" : short(p.minutes)}</small></span>
-          {!p.done && <button type="button" className="tc-btn" aria-label={`${T.done}: ${p.title}`} onClick={() => onDone(card.id, p)}><Icon name="done" />{T.done}</button>}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/* ───────── Не влізло: вибір ───────── */
+/* ───────── Не влазить: чотири виходи ───────── */
 
 export interface RoomOfferProps {
-  /** Картка, що зависла над днем. */
+  /** Картка, що лягла за риску. */
   card: CardView;
   fit: Fit;
   /** Що радять зняти: спершу найкраще. */
   swaps: readonly CardView[];
-  /** Чи дозволяють правила взяти понад марку. Якщо ні, поясніть чому в `forceNote`. */
+  /** Чи дозволяють правила взяти понад метр. Понад стелю такого виходу немає. */
   canForce: boolean;
+  /** Чим обернеться «усе одно взяти» або чому його немає. */
   forceNote?: string;
   onSwap: (inId: string, outId: string) => void;
   onForce: (id: string) => void;
   onCut?: (id: string) => void;
   onBack: (id: string) => void;
-  /** Сама картка: її малює застосунок, щоб вона прилетіла сюди з-під пальця. */
-  children: ReactNode;
 }
 
-export function RoomOffer({ card, fit, swaps, canForce, forceNote, onSwap, onForce, onCut, onBack, children }: RoomOfferProps) {
-  const first = useKeyboardFocus<HTMLButtonElement>();
-  const box = useRef<HTMLElement>(null);
-  // Рішення має бути перед очима. До першого кадру, тож картки просто зʼїжджають на нові місця.
-  useLayoutEffect(() => box.current?.scrollIntoView?.({ block: "nearest" }), []);
+export function RoomOffer({ card, fit, swaps, canForce, forceNote, onSwap, onForce, onCut, onBack }: RoomOfferProps) {
+  const over = Math.max(0, -fit.leftMin);
   return (
-    <section ref={box} className="tc-room" data-flip="" aria-label="Не влазить у день" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onBack(card.id); } }}>
-      <ul className="tc-hang">{children}</ul>
-      <p className="tc-ask">Понад марку на {short(-fit.leftMin)}. Що робимо?</p>
-      <div className="tc-acts tc-acts-col">
-        {swaps.map((s, i) => (
-          <button type="button" key={s.id} ref={i === 0 ? first : undefined} className="tc-btn" onClick={() => onSwap(card.id, s.id)}>
-            <Icon name="swap" /><span>Замість «{s.title}» <small>{short(s.minutes)}</small></span>
-          </button>
+    <>
+      <p className="tc-bar-t tc-warn">Не влазить {short(over)}</p>
+      <p className="tc-bar-s">{!canForce && forceNote ? forceNote : "Те, що нижче риски, ще не план."}</p>
+      <div className="tc-acts" data-grid="">
+        {swaps.slice(0, 1).map((s) => (
+          <button type="button" key={s.id} data-first="" className="tc-btn" onClick={() => onSwap(card.id, s.id)}><span>Зняти «{s.title}»</span><small>звільнить {short(s.minutes)}</small></button>
         ))}
-        {onCut && <button type="button" ref={swaps.length ? undefined : first} className="tc-btn" onClick={() => onCut(card.id)}><Icon name="cut" />Розрізати й узяти частину</button>}
-        {canForce && <button type="button" className="tc-btn" onClick={() => onForce(card.id)}><Icon name="force" /><span>Усе одно взяти {forceNote && <small>{forceNote}</small>}</span></button>}
-        <button type="button" className="tc-btn" onClick={() => onBack(card.id)}><Icon name="back" />Хай полежить</button>
+        {onCut && <button type="button" className="tc-btn" onClick={() => onCut(card.id)}><span>Розпиляти нову</span><small>сьогодні лише перша частина</small></button>}
+        {canForce && <button type="button" className="tc-btn" onClick={() => onForce(card.id)}><span>Усе одно взяти</span>{forceNote && <small>{forceNote}</small>}</button>}
+        <button type="button" className="tc-btn" onClick={() => onBack(card.id)}>Не брати</button>
       </div>
-      {!canForce && forceNote && <p className="tc-said">{forceNote}</p>}
-    </section>
+    </>
+  );
+}
+
+/* ───────── Підсумок закриття ───────── */
+
+export interface CloseChainProps {
+  title: string;
+  guessMin?: number | null;
+  /** Міра Майстра. */
+  forecastMin?: number | null;
+  /** Немає, якщо час не міряли: тоді питаємо одним дотиком. */
+  factMin?: number | null;
+  /** Одне речення Майстра. */
+  verdict?: string | null;
+  /** Відповідь, якщо таймера не було. */
+  onSaid?: (how: "same" | "longer" | "quicker") => void;
+  onUndo?: () => void;
+  /** Коли починати рахувати: після цвяхів. */
+  delay?: number;
+  brief?: boolean;
+}
+
+/** «Думалось → міра Майстра → вийшло»: ланки стають одна за одною, кожна вища звуком. */
+export function CloseChain({ title, guessMin, forecastMin, factMin, verdict, onSaid, onUndo, delay = 460, brief }: CloseChainProps) {
+  const stage = useStage();
+  const row = useRef<HTMLOListElement>(null);
+  const links = ([["думалось", guessMin], ["міра Майстра", forecastMin], ["вийшло", factMin]] as const).filter((l): l is readonly [typeof l[0], number] => typeof l[1] === "number");
+  const seen = useRef(0);
+
+  useEffect(() => {
+    const cells = [...(row.current?.children ?? [])];
+    const from = seen.current;
+    seen.current = cells.length;
+    if (stage.opts.level !== "full" || brief) return;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    cells.slice(from).forEach((li, i) => {
+      const at = (from ? 0 : delay) + i * MS.link;
+      const last = from + i === 2;
+      li.animate?.([{ opacity: 0, transform: "translateY(8px) scale(0.94)" }, { opacity: 1, transform: `translateY(-1px) scale(${last ? 1.12 : 1.05})`, offset: 0.55 }, { opacity: 1, transform: "none" }],
+        { duration: last ? 260 : 190, delay: at, easing: EASE_OUT, fill: "backwards" });
+      timers.push(setTimeout(() => stage.sound.play("count", { step: from + i + (last ? 1 : 0) }), at + 40));
+    });
+    return () => timers.forEach(clearTimeout);
+  }, [links.length, stage]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <>
+      <p className="tc-bar-t">{title}</p>
+      {links.length > 0 && <ol ref={row} className="tc-chain">{links.map(([w, m]) => <li key={w} data-fact={w === "вийшло" || undefined}><small>{w}</small>{short(m)}</li>)}</ol>}
+      {verdict && <p className="tc-bar-s">{verdict}</p>}
+      {(onSaid && typeof factMin !== "number") || onUndo ? (
+        <div className="tc-acts">
+          {onSaid && typeof factMin !== "number" && <>
+            <button type="button" className="tc-btn" onClick={() => onSaid("same")}>Так і вийшло</button>
+            <button type="button" className="tc-btn" onClick={() => onSaid("longer")}>Довше</button>
+            <button type="button" className="tc-btn" onClick={() => onSaid("quicker")}>Швидше</button>
+          </>}
+          {onUndo && <button type="button" className="tc-btn" onClick={onUndo}>{T.undo}</button>}
+        </div>
+      ) : null}
+    </>
   );
 }
 
 /* ───────── Повернути ───────── */
 
-export interface UndoBarProps {
-  /** Нове `key` означає нову подію. */
+export interface NoticeProps {
+  /** Нове значення означає нову подію. */
   id: string | number;
   text: string;
-  onUndo: () => void;
+  onUndo?: () => void;
   onGone: () => void;
   ms?: number;
-  /** Тиха відповідь одним дотиком: «вийшло як думали / довше». */
   children?: ReactNode;
 }
 
-/** Десять секунд на те, щоб передумати. Час стоїть, поки на смужці палець або фокус. */
-export function UndoBar({ id, text, onUndo, onGone, ms = 10_000, children }: UndoBarProps) {
+/** Десять секунд на те, щоб передумати. Час стоїть, поки на смужці палець, миша або фокус. */
+export function Notice({ id, text, onUndo, onGone, ms = 10_000, children }: NoticeProps) {
   const [held, setHeld] = useState(false);
   const left = useRef(ms);
   const gone = useRef(onGone);
@@ -230,11 +263,10 @@ export function UndoBar({ id, text, onUndo, onGone, ms = 10_000, children }: Und
     return () => { clearTimeout(t); left.current = Math.max(1500, left.current - (Date.now() - from)); };
   }, [held, id]);
   return (
-    <div className="tc-undo" key={id} role="group" aria-label="Остання дія"
-      onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
-      <p>{text}</p>
+    <div className="tc-notice" onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
+      {text && <p className="tc-bar-s">{text}</p>}
       {children}
-      <button type="button" className="tc-btn" onClick={onUndo}><Icon name="back" />{T.undo}</button>
+      {onUndo && <button type="button" className="tc-btn" onClick={onUndo}>{T.undo}</button>}
     </div>
   );
 }
@@ -247,7 +279,7 @@ export function SoundSwitch({ on, volume, onChange }: { on: boolean; volume: num
   return (
     <div className="tc-sound">
       <button type="button" className="tc-btn" aria-pressed={on} onClick={() => { onChange(!on, volume); if (!on) { stage.sound.set(true, volume); stage.sound.play("land", { weight: 0.4 }); } }}>
-        <Icon name={on ? "sound" : "mute"} />{on ? "Звук увімкнено" : "Без звуку"}
+        {on ? "Звук увімкнено" : "Без звуку"}
       </button>
       {on && <><label className="tc-sr" htmlFor={id}>Гучність</label>
         <input id={id} type="range" min={0.1} max={1} step={0.1} value={volume} onChange={(e) => onChange(true, Number(e.target.value))} /></>}

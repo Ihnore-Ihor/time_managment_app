@@ -1,63 +1,42 @@
 /*
- * Єдине місце з кольорами, розмірами й шрифтами карток.
- * Стартова палітра з research/game/SUMMARY.md. Коли зʼявиться DESIGN.md, змінювати лише цей файл
- * або перевизначити ці змінні вище за .tc-stage.
+ * Токени з DESIGN.md, ті самі імена й значення. Вага нульова: якщо програма вже має ці змінні,
+ * діють її. Унизу кілька власних, яких у DESIGN.md немає.
  */
-.tc-stage {
-  --tc-bg: #17303a;
-  --tc-bg-deep: #0e1a1f;
-  --tc-surface: #26474f;
-  --tc-surface-lit: #3b626a;
-  --tc-surface-deep: #18323a;
-  --tc-ink: #e6dcc3;
-  --tc-ink-soft: #b9c6b0;
-  --tc-light: #e8a33d;
-  --tc-on-light: #0e1a1f;
-  --tc-warn: #b5472f;
-  --tc-warn-ink: #f2a592;
-  --tc-moss: #6d8a66;
-  --tc-moss-dark: #47654c;
-  --tc-shadow: rgb(6 13 16 / 0.55);
-  --tc-wet: rgb(0 0 0 / 0.17);
-  --tc-water: #2c5058;
-  --tc-water-front: rgb(35 72 82 / 0.82);
-  --tc-sky: #1d3a45;
-  --tc-wood: #6b5340;
-  --tc-wood-deep: #493a30;
-
-  --tc-font: "Alegreya Sans", "Segoe UI", system-ui, sans-serif;
-  --tc-font-num: "Piazzolla Variable", Georgia, serif;
-  --tc-size: 1.125rem;
-  --tc-size-small: 1rem;
-  --tc-size-num: 1.25rem;
-  --tc-size-big: 1.5rem;
-  --tc-weight-title: 500;
-
-  --tc-gap: 10px;
-  --tc-pad: 14px;
-  --tc-tap: 48px;
-  --tc-focus: 3px;
+:where(:root) {
+  --deep: #0c1a20; --sheet: #173440; --sheet-2: #1d404c; --line: #2c5662; --line-strong: #42737c;
+  --on-sheet: #e4dcc6; --on-sheet-2: #a9bdb4;
+  --paper: #ddd6c1; --ink: #17272d; --ink-2: #4d5a55;
+  --lamp: #f0b45c; --lamp-ink: #2a1a08;
+  --rust: #c25a3f; --rust-text: #ec9379; --rust-ink: #9a3420;
+  --brass: #c9a765; --wood: #9c7750; --wood-ink: #22130a;
+  --pixel-text: #f6efdc; --pixel-text-2: #a8c4b8;
+}
+:where([data-theme="day"]) {
+  --deep: #2c5257; --sheet: #e9e2cd; --sheet-2: #ded6bf; --line: #c6c4ae; --line-strong: #93a096;
+  --on-sheet: #17272d; --on-sheet-2: #4a5a55;
+  --paper: #fbf6e6; --ink: #17272d; --ink-2: #505c56;
+  --lamp: #8a4b12; --lamp-ink: #fff6e2;
+  --rust: #a83d23; --rust-text: #9a3420; --rust-ink: #9a3420;
+  --brass: #b58d45; --wood: #a9835a; --wood-ink: #22130a;
+  --pixel-text: #f6efdc; --pixel-text-2: #eef0dd;
 }
 
-.tc-stage[data-theme="day"] {
-  --tc-bg: #efe7d3;
-  --tc-bg-deep: #dfd4b9;
-  --tc-surface: #ddd2b8;
-  --tc-surface-lit: #f3ecda;
-  --tc-surface-deep: #cbbf9f;
-  --tc-ink: #12272f;
-  --tc-ink-soft: #364a3f;
-  --tc-light: #8a4b12;
-  --tc-on-light: #fbf5e6;
-  --tc-warn: #9a3420;
-  --tc-warn-ink: #8a2c1a;
-  --tc-moss: #7f9668;
-  --tc-moss-dark: #566d49;
-  --tc-shadow: rgb(74 60 34 / 0.3);
-  --tc-wet: rgb(66 58 30 / 0.1);
-  --tc-water: #8fb0ae;
-  --tc-water-front: rgb(120 160 160 / 0.8);
-  --tc-sky: #e3dcc6;
-  --tc-wood: #9b7a58;
-  --tc-wood-deep: #6f5439;
+:where(:root) {
+  --font-text: "Fira Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-head: "Podkova", Georgia, serif;
+  --font-pixel: "Handjet", ui-monospace, monospace;
+  --tc-shade: rgb(4 12 16 / 0.5);
+  --tc-brass-lo: #9a7b45;
+  --tc-wood-hi: #d3ab7b; --tc-wood-lo: #4e3522;
+  /* Кора: тінь, тіло, світло, край. Зріз: дерево й кільце. */
+  --tc-bark-0: #2c2019; --tc-bark-1: #46342a; --tc-bark-2: #5f4a3a; --tc-bark-3: #7b6149;
+  --tc-cut-1: #b3946a; --tc-cut-2: #8a6d4b;
+  --tc-foam: #a9c9b8; --tc-foam-2: #5f938c;
+}
+:where([data-theme="day"]) {
+  --tc-shade: rgb(60 60 44 / 0.3);
+  --tc-brass-lo: #7f6231;
+  --tc-bark-0: #3a2a20; --tc-bark-1: #54402f; --tc-bark-2: #6b5340; --tc-bark-3: #8b6f54;
+  --tc-cut-1: #d9bb8b; --tc-cut-2: #a98a60;
+  --tc-foam: #f4f0dc; --tc-foam-2: #c6d8c8;
 }

@@ -1,0 +1,19 @@
+/* Зроблене: дерев'яна дошка з торцем, прибита двома цвяхами. */
+[data-look="done"] .tc-body { height: calc(100% - 7px); color: var(--wood-ink); }
+[data-look="done"] .tc-paint { --cut: polygon(0 2px, 50% 0, 100% 2px, 100% calc(100% - 1px), 50% 100%, 0 calc(100% - 2px)); clip-path: var(--cut); background: var(--wood) url("./wood.webp"); box-shadow: inset 0 3px 0 var(--tc-wood-hi), inset 0 -2px 0 rgb(50 28 12 / 0.5); }
+[data-look="done"] .tc-shadow { inset: auto 0 -1px; height: 10px; background: linear-gradient(var(--tc-wood-lo), #2e1d11); clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 100%, 5px 100%); transform: none !important; }
+[data-look="done"] .tc-title { text-shadow: 0 1px 0 rgb(255 224 176 / 0.45); }
+[data-look="done"] .tc-goal { color: var(--wood-ink); }
+[data-look="done"] .tc-hull path[data-on] { fill: currentColor; }
+[data-look="done"][data-selected] .tc-paint { box-shadow: inset 0 0 0 3px var(--lamp); }
+
+/* Цвяхи: перший стає на місце ромба, другий поруч. */
+[data-look="done"] .tc-quick, .tc-fly[data-nails] [data-look="plan"] .tc-quick { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+[data-look="done"][data-small] .tc-quick, .tc-fly[data-nails] [data-look="plan"][data-small] .tc-quick { flex-direction: row; gap: 11px; }
+[data-look="done"] .tc-quick::before, [data-look="done"] .tc-quick::after, .tc-fly[data-nails] [data-look="plan"] .tc-quick::before, .tc-fly[data-nails] [data-look="plan"] .tc-quick::after {
+  content: ""; width: 9px; height: 9px; border: 0; background: #2a2622; box-shadow: inset 2px 2px 0 #8d8678; clip-path: polygon(25% 0, 75% 0, 100% 25%, 100% 75%, 75% 100%, 25% 100%, 0 75%, 0 25%); transform: none; opacity: 1; transition: none;
+}
+.tc-fly[data-nails="1"] [data-look="plan"] .tc-quick::after { visibility: hidden; }
+
+/* Дошка в польоті до човна. */
+.tc-board { position: fixed; left: 0; top: 0; will-change: transform; background: var(--wood) url("./wood.webp"); box-shadow: inset 0 4px 0 var(--tc-wood-hi), inset 0 -9px 0 var(--tc-wood-lo); }

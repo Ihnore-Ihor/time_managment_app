@@ -1,20 +1,22 @@
 import type { MotionLevel } from "./types";
-import type { Skin } from "./skins";
+import type { LookFeel } from "./looks";
 
 /** Криві зі скіла animate. Інших у пакеті немає. */
 export const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
 export const EASE_IN_OUT = "cubic-bezier(0.77, 0, 0.175, 1)";
 
 export const MS = {
-  press: 120,
+  press: 140,
   shift: 170,
   flip: 210,
-  settle: 170,
+  settle: 180,
   light: 150,
-  /** Ланка підрахунку під час закриття. */
-  link: 200,
-  /** Найдовше закриття й найдовша щоденна дія. */
-  closeMax: 1200,
+  /** Ланка підрахунку після закриття. */
+  link: 170,
+  /** Розсип «пікселі ↔ папір ↔ дерево». */
+  turn: 200,
+  /** Стеля для закриття й для щоденної дії. */
+  closeMax: 1600,
   dailyMax: 300,
 } as const;
 
@@ -24,18 +26,19 @@ export const weightOf = (minutes: number) => Math.min(1, Math.max(0.06, Math.sqr
 /** Пружина польоту: важче летить трохи довше. bounce не вищий за 0,3. */
 export const flightSpring = (weight: number) => ({
   type: "spring" as const,
-  visualDuration: 0.19 + 0.05 * weight,
+  visualDuration: 0.2 + 0.05 * weight,
   bounce: 0.22,
 });
 
-/** Крива для дрібних рухів: у піксельній шкірі йде кадрами. */
-export function easing(skin: Skin, ms: number, smooth: string = EASE_OUT): string {
-  return skin.fps ? `steps(${Math.max(2, Math.round((ms / 1000) * skin.fps))}, end)` : smooth;
+/** Крива для дрібних рухів: піксельне рухається кадрами. */
+export function easing(feel: LookFeel, ms: number, smooth: string = EASE_OUT): string {
+  return feel.fps ? `steps(${Math.max(2, Math.round((ms / 1000) * feel.fps))}, end)` : smooth;
 }
 
 export const snap = (v: number, grid: number) => (grid ? Math.round(v / grid) * grid : v);
+export const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
-/** Третя закрита картка поспіль за десять хвилин або пʼята за годину отримує коротку версію. */
+/** Третя закрита справа за десять хвилин або пʼята за годину отримує коротку версію. */
 export function isBrief(earlier: readonly number[], now: number): boolean {
   const in10 = earlier.filter((t) => now - t < 10 * 60_000).length;
   const in60 = earlier.filter((t) => now - t < 60 * 60_000).length;
@@ -49,11 +52,11 @@ export function systemLevel(): MotionLevel {
 /** Послідовність, яку можна обірвати: решта кроків виконується відразу, без руху. */
 export class Timeline {
   private timers = new Set<ReturnType<typeof setTimeout>>();
-  private steps: { at: number; run: (fast: boolean) => void; done: boolean }[] = [];
+  private steps: { run: (fast: boolean) => void; done: boolean }[] = [];
   private over = false;
   constructor(private readonly onEnd: () => void) {}
   at(ms: number, run: (fast: boolean) => void): this {
-    const step = { at: ms, run, done: false };
+    const step = { run, done: false };
     this.steps.push(step);
     const t = setTimeout(() => {
       this.timers.delete(t);
@@ -64,8 +67,7 @@ export class Timeline {
     return this;
   }
   end(ms: number): this {
-    const t = setTimeout(() => this.finish(), ms);
-    this.timers.add(t);
+    this.timers.add(setTimeout(() => this.finish(), ms));
     return this;
   }
   /** Перервати дотиком. */

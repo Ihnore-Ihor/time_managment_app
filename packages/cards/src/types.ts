@@ -1,43 +1,41 @@
 /** Дані, які компоненти отримують готовими. Жодне число тут не рахується: це робить packages/rules. */
 
-export type CardState = "idle" | "planned" | "running" | "paused" | "waiting";
+/** Чим намальовано справу. Випливає з її стану, ніколи не з вибору вигляду. */
+export type Look = "idea" | "plan" | "done";
 
-/** Стадія старіння: свіжа, обросла, занурена. Пороги вирішують правила. */
-export type AgeStage = "fresh" | "mossy" | "sunken";
+export type CardState = "open" | "waiting" | "running" | "paused" | "done";
 
-export interface RibRef {
+/** Стадія старіння, ті самі слова, що в packages/rules (`stageOf`). Пороги вирішують правила. */
+export type AgeStage = "fresh" | "faded" | "stale";
+
+/** Човен і відсік, до якого належить справа. */
+export interface GoalRef {
   id: string;
-  /** Напрямок, до якого належить справа. */
+  /** Назва цілі: «Диплом». */
   name: string;
-  /** Номер вимпела 1…8: форма відрізняє напрямки без кольору. */
-  mark: number;
-}
-
-export interface CardPart {
-  id: string;
-  title: string;
-  minutes: number;
-  done: boolean;
+  /** Назва напрямку: «Текст». */
+  part?: string | null;
+  /** Номер відсіку від корми, з нуля. */
+  index?: number | null;
+  /** Скільки відсіків у човні. */
+  of?: number | null;
 }
 
 export interface CardView {
   id: string;
   title: string;
-  /** Скільки місця займає картка: прогноз у хвилинах. */
+  /** Скільки місця займає картка: прогноз, а для зробленої скільки вийшло. */
   minutes: number;
   state: CardState;
-  /** Оцінки ще немає, `minutes` взято навмання. */
+  goal?: GoalRef | null;
+  /** Людина ще не міряла, `minutes` взято навмання. */
   blind?: boolean;
   guessMin?: number | null;
-  /** Звичайний діапазон для таких справ. */
-  range?: readonly [number, number] | null;
-  rib?: RibRef | null;
-  heavy?: boolean;
+  /** Перший крок, показуємо в смужці дій. */
+  firstStep?: string | null;
   age?: { days: number; stage: AgeStage } | null;
   /** Мить початку й уже набігле раніше. Лічильник ніде не зберігається. */
   timer?: { startedAt: number | null; spentMs: number } | null;
-  /** Розрізана картка: скріплена стопка. */
-  parts?: readonly CardPart[] | null;
   /** Готовий короткий текст строку: «завтра», «до пʼятниці». */
   due?: string | null;
 }
@@ -53,21 +51,6 @@ export interface Fit {
   leftMin: number;
 }
 
-export interface HoldItem {
-  id: string;
-  minutes: number;
-  done?: boolean;
-  heavy?: boolean;
-}
-
-export interface HoldLoad {
-  usedMin: number;
-  limitMin: number;
-  /** Стеля, вище якої правила не пускають (зазвичай 125 % межі). */
-  ceilingMin: number;
-  items: readonly HoldItem[];
-}
-
 export type MoveVia = "drag" | "button" | "key";
 
 export interface MoveIntent {
@@ -80,40 +63,21 @@ export interface MoveIntent {
   via: MoveVia;
 }
 
-export type ActionId =
-  | "today"
-  | "takeoff"
-  | "done"
-  | "start"
-  | "stop"
-  | "guess"
-  | "cut"
-  | "parts"
-  | "letgo"
-  | "open"
-  | "up"
-  | "down";
+export type ActionId = "today" | "takeoff" | "done" | "reopen" | "start" | "stop" | "measure" | "cut" | "letgo" | "open" | "up" | "down";
 
-/** Ланцюжок підрахунку під час закриття. Чого немає, того не показуємо. */
+/** Що показати, коли справу закрито. */
 export interface CloseStory {
-  guessMin?: number | null;
-  forecastMin?: number | null;
-  factMin?: number | null;
-  verdict?: "near" | "longer" | "quicker" | null;
-  /** Куди летить згорнута картка: id, зареєстрований через useTarget. */
-  target?: string;
-  /** На що перетворюється картка. «bone» лише там, де на екрані є риба. */
-  token?: "chip" | "bone";
-  /** Примусово коротка версія. */
+  /** Куди летить дошка: id, зареєстрований через useTarget або stage.addTarget. Без нього дошка лишається на аркуші. */
+  target?: string | null;
+  /** Примусово коротка (true) або повна (false) версія. */
   brief?: boolean;
 }
 
 /** Відповідь правил на оцінку людини. */
 export interface Quote {
   minutes: number;
-  range?: readonly [number, number] | null;
   /** Схожа справа з минулого, якою пояснюється прогноз. */
-  example?: { title: string; minutes: number } | null;
+  example?: { title: string; guessMin?: number | null; minutes: number } | null;
 }
 
 export type MotionLevel = "full" | "calm" | "none";

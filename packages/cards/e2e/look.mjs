@@ -9,7 +9,7 @@ const only = process.argv[2] ?? "";
 const sizes = { phone: [390, 844, true], tablet: [820, 1180, true], desk: [1440, 900, false] };
 const b = await chromium.launch();
 const jobs = [];
-for (const [n, [w, h, t]] of Object.entries(sizes)) for (const [v, hash] of [["night", ""], ["pixel", "skin=pixel"], ["day", "theme=day"], ["pixel-day", "skin=pixel&theme=day"]]) {
+for (const [n, [w, h, t]] of Object.entries(sizes)) for (const [v, hash] of [["night", ""], ["day", "theme=day"]]) {
   const name = `${n}-${v}`;
   if (!name.includes(only)) continue;
   jobs.push((async () => {
@@ -20,7 +20,7 @@ for (const [n, [w, h, t]] of Object.entries(sizes)) for (const [v, hash] of [["n
     await p.goto(page0 + "#" + hash);
     await p.waitForSelector(".tc-card");
     await p.evaluate(() => document.fonts.ready);
-    await p.screenshot({ path: `${out}${name}.png` });
+    await p.waitForTimeout(150); await p.screenshot({ path: `${out}${name}.png`, fullPage: n !== "desk" });
     await c.close();
   })());
 }

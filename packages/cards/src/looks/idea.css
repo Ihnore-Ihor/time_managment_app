@@ -1,0 +1,61 @@
+/* Думка: піксельна колода у воді. Одна точка малюнка дорівнює 3 px, лише прямі кути й сходинки. */
+.tc-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.tc-zone { list-style: none; padding: 8px 2px 0; font: 700 27px/1 var(--font-pixel); color: var(--pixel-text-2); }
+
+.tc-stage .tc-card[data-look="idea"] {
+  --wide: min(100%, max(calc(var(--len, 0.7) * 100%), var(--need, 0px)));
+  width: var(--wide);
+  margin-inline-start: calc((100% - var(--wide)) * var(--at, 0) - 8px);
+  padding-bottom: 32px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 88px;
+}
+.tc-stage .tc-card[data-look="idea"][data-lifted] { content-visibility: visible; }
+
+[data-look="idea"] .tc-plank { container-type: inline-size; transition-timing-function: steps(2, end); }
+[data-look="idea"] .tc-body {
+  display: grid; grid-template-columns: minmax(0, 1fr) 48px; min-height: 48px;
+  --log: polygon(0 9px, 3px 9px, 3px 3px, 9px 3px, 9px 0, calc(100% - 15px) 0, calc(100% - 15px) 3px, 100% 3px, 100% calc(100% - 3px), calc(100% - 15px) calc(100% - 3px), calc(100% - 15px) 100%, 6px 100%, 6px calc(100% - 3px), 3px calc(100% - 3px), 3px calc(100% - 9px), 0 calc(100% - 9px));
+}
+[data-look="idea"] .tc-paint {
+  clip-path: var(--log);
+  image-rendering: pixelated;
+  background:
+    linear-gradient(var(--tc-bark-3), var(--tc-bark-3)) 15px 3px / calc(100% - 66px) 3px no-repeat,
+    linear-gradient(var(--tc-bark-2), var(--tc-bark-2)) 6px 0 / calc(100% - 40px) 9px no-repeat,
+    linear-gradient(var(--tc-bark-0), var(--tc-bark-0)) 0 100% / 100% 6px no-repeat,
+    url("./bark.png") calc(var(--sx, 0) * -3px) 0 / 480px 63px repeat-x,
+    var(--tc-bark-1);
+}
+[data-look="idea"] .tc-shadow, [data-look="idea"] .tc-hull { display: none; }
+[data-look="idea"] .tc-face { grid-area: 1 / 1; display: flex; flex-direction: column; justify-content: center; padding: 9px 0 12px 15px; }
+[data-look="idea"] .tc-title { --lines: 2; font: 600 23px/21px var(--font-pixel); letter-spacing: 0.01em; color: var(--pixel-text); text-shadow: 0 2px 0 #1d140d, 2px 0 0 #1d140d; }
+/* Під колодою: час і ціль. Цифри звичайним шрифтом, щоб читались із першого погляду. */
+[data-look="idea"] .tc-info { position: absolute; top: calc(100% + 3px); left: 0; display: flex; gap: 4px 10px; width: max-content; max-width: 100cqw; padding: 0 3px; font-size: 16px; line-height: 21px; color: var(--pixel-text-2); white-space: nowrap; }
+[data-look="idea"] .tc-time { flex: none; font-weight: 600; color: var(--pixel-text); }
+[data-look="idea"] .tc-time:empty { display: none; }
+[data-look="idea"] .tc-word { flex: none; }
+:is([data-theme="day"] [data-look="idea"], [data-theme="day"][data-look="idea"]) .tc-info { background: rgb(20 44 48 / 0.72); padding: 0 8px; }
+.tc-fly [data-look="idea"] .tc-info { display: none; }
+
+/* Зріз колоди є кнопкою «На сьогодні». */
+[data-look="idea"] .tc-quick { grid-area: 1 / 2; display: block; }
+[data-look="idea"] .tc-quick::before { content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: 36px;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, calc(100% - 6px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 9px, 100% 9px, 100% calc(100% - 9px), calc(100% - 3px) calc(100% - 9px), calc(100% - 3px) calc(100% - 3px), calc(100% - 6px) calc(100% - 3px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 3px), 3px calc(100% - 3px), 3px calc(100% - 9px), 0 calc(100% - 9px), 0 9px, 3px 9px, 3px 3px, 6px 3px);
+  background:
+    linear-gradient(var(--tc-cut-1), var(--tc-cut-1)) 50% 50% / calc(100% - 18px) calc(100% - 18px) no-repeat,
+    linear-gradient(var(--tc-cut-2), var(--tc-cut-2)) 50% 50% / calc(100% - 12px) calc(100% - 12px) no-repeat,
+    var(--tc-cut-1); }
+[data-look="idea"] .tc-quick::after { content: ""; position: absolute; right: 9px; top: calc(50% - 9px); width: 18px; height: 18px; background: linear-gradient(var(--tc-bark-0), var(--tc-bark-0)) 50% 50% / 18px 6px no-repeat, linear-gradient(var(--tc-bark-0), var(--tc-bark-0)) 50% 50% / 6px 18px no-repeat; }
+[data-look="idea"] .tc-quick[data-idle]::before { width: 21px; }
+[data-look="idea"] .tc-quick[data-idle]::after { right: 9px; width: 3px; height: 6px; top: calc(50% - 3px); background: var(--tc-bark-1); }
+
+[data-look="idea"] .tc-moss { position: absolute; inset: -6px 39px -9px 6px; pointer-events: none; image-rendering: pixelated; background: url("./moss-1.png") calc(var(--sx, 0) * -3px) 0 / 480px 27px repeat-x; }
+/* На дні: густіший мох згори, мушлі й водорості знизу. Назва лишається чистою. */
+[data-look="idea"] .tc-moss[data-age="stale"] { background: url("./moss-2.png") calc(var(--sx, 0) * -3px) 0 / 480px 27px repeat-x, url("./shells.png") calc(var(--sx, 0) * -3px) calc(100% - 6px) / 480px 12px repeat-x, url("./weed.png") calc(var(--sx, 0) * -3px) 100% / 480px 12px repeat-x; }
+/* Глибше темніше: видно з першого погляду, скільки справу не чіпали. */
+.tc-card[data-look="idea"][data-age="stale"] .tc-paint { filter: brightness(0.74); }
+
+.tc-card[data-look="idea"][data-selected] .tc-plank { outline: 3px solid var(--lamp); outline-offset: 3px; }
+.tc-card[data-look="idea"] > .tc-well { bottom: 32px; background: repeating-linear-gradient(90deg, var(--tc-foam-2) 0 9px, transparent 9px 15px) 0 50% / 100% 3px no-repeat; }
+[data-look="idea"] .tc-light { clip-path: var(--log); }

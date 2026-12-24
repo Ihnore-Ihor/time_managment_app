@@ -1,0 +1,88 @@
+/* План: паперова картка на аркуші. Висота дорівнює часу, краї різані ножем, тінь тверда. */
+.tc-sheet { --tc-ruler: 36px; position: relative; color: var(--on-sheet); }
+.tc-field { position: relative; }
+.tc-day { position: absolute; left: var(--tc-ruler); right: 0; top: 0; }
+
+:is([data-look="plan"], [data-look="done"]) {
+  --cut: polygon(0 3px, 34% 0, 70% 2px, 100% 0, calc(100% - 3px) 48%, 100% calc(100% - 2px), 62% 100%, 30% calc(100% - 3px), 0 100%, 3px 40%);
+}
+:is([data-look="plan"], [data-look="done"]) [data-cut="1"] { --cut: polygon(2px 0, 48% 3px, 100% 1px, calc(100% - 2px) 34%, 100% 100%, 55% calc(100% - 3px), 0 calc(100% - 1px), 4px 62%); }
+:is([data-look="plan"], [data-look="done"]) [data-cut="2"] { --cut: polygon(0 1px, 26% 3px, 78% 0, calc(100% - 4px) 2px, 100% 58%, calc(100% - 2px) calc(100% - 3px), 40% 100%, 3px calc(100% - 2px), 0 30%); }
+:is([data-look="plan"], [data-look="done"]) [data-cut="3"] { --cut: polygon(3px 2px, 60% 0, 100% 3px, calc(100% - 3px) 70%, 100% 100%, 24% calc(100% - 2px), 0 100%, 2px 52%); }
+
+.tc-stage .tc-card:is([data-look="plan"], [data-look="done"]) { position: absolute; }
+.tc-card:is([data-look="plan"], [data-look="done"]) :is(.tc-shift, .tc-plank, .tc-body) { height: 100%; }
+
+[data-look="plan"] .tc-paint, [data-look="plan"] .tc-shadow, [data-look="plan"] .tc-grow, [data-look="plan"] .tc-light { clip-path: var(--cut); }
+[data-look="plan"] .tc-paint { background: var(--paper) url("./fibre.webp"); }
+[data-look="plan"] .tc-shadow { background: var(--tc-shade); transform: translate(2px, 3px); }
+:is([data-look="plan"], [data-look="done"]) .tc-body { display: grid; grid-template-columns: 46px minmax(0, 1fr); color: var(--ink); }
+:is([data-look="plan"], [data-look="done"]) .tc-quick { grid-area: 1 / 1; display: grid; place-items: center; width: 46px; height: 100%; max-height: 62px; }
+/* Що не вміщується (ціль під довгою назвою), переходить у сусідній стовпчик і ховається цілим. */
+:is([data-look="plan"], [data-look="done"]) .tc-face { grid-area: 1 / 2; display: flex; flex-flow: column wrap; align-content: flex-start; gap: 5px; height: 100%; padding: 11px 14px 6px 0; overflow: hidden; }
+:is([data-look="plan"], [data-look="done"]) .tc-title { width: 100%; padding-inline-end: var(--t, 96px); font-weight: 600; font-size: 18px; line-height: 21px; }
+:is([data-look="plan"], [data-look="done"]) .tc-info { display: contents; }
+:is([data-look="plan"], [data-look="done"]) .tc-time { position: absolute; right: 14px; top: 11px; font-weight: 600; line-height: 21px; white-space: nowrap; }
+:is([data-look="plan"], [data-look="done"]) .tc-goal { width: 100%; min-height: 30px; font-size: 16px; line-height: 1.1; color: var(--ink-2); }
+:is([data-look="plan"], [data-look="done"]) .tc-word { display: none; }
+[data-look="plan"] .tc-hull path[data-on] { fill: var(--ink); }
+:is([data-look="plan"], [data-look="done"])[data-small] :is(.tc-face) { justify-content: center; padding-block: 0; }
+:is([data-look="plan"], [data-look="done"])[data-small] .tc-title { font-size: 17px; line-height: 19px; }
+:is([data-look="plan"], [data-look="done"])[data-small] .tc-time { top: calc(50% - 10px); }
+:is([data-look="plan"], [data-look="done"])[data-small] .tc-goal { display: none; }
+[data-half] .tc-time { display: none; }
+[data-half] .tc-title { padding-inline-end: 0; }
+[data-half] .tc-face { padding-inline-end: 8px; }
+:is([data-look="plan"], [data-look="done"]) .tc-moss { display: none; }
+
+/* «Готово» є шапкою цвяха: ромб. */
+[data-look="plan"] .tc-quick::before { content: ""; width: 20px; height: 20px; border: 2.5px solid var(--ink); background: color-mix(in srgb, var(--paper), var(--ink) 8%); transform: rotate(45deg) scale(0.86); transition: background-color 120ms, transform 140ms var(--ease-out); }
+[data-look="plan"] .tc-quick[data-idle]::before { opacity: 0.25; }
+[data-look="plan"] button.tc-quick:active::before { transform: rotate(45deg) scale(0.62); background: var(--ink); }
+
+.tc-card[data-look="plan"][data-selected] .tc-shadow { transform: translate(5px, 9px); }
+.tc-card[data-look="plan"][data-selected] { z-index: 2; }
+.tc-card[data-look="plan"][data-selected] .tc-paint { background: linear-gradient(var(--paper), var(--paper)) 3px 3px / calc(100% - 6px) calc(100% - 6px) no-repeat, var(--lamp); }
+.tc-card[data-look="plan"] > .tc-well { background: color-mix(in srgb, var(--deep) 34%, transparent); }
+
+/* У роботі: папір зліва направо стає деревом. */
+.tc-grow { transform-origin: 0 50%; background: var(--wood) url("./wood.webp"); opacity: 0.55; animation: tc-grow linear both; }
+@keyframes tc-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+[data-motion="none"] .tc-grow, [data-look="idea"] .tc-grow, [data-look="done"] .tc-grow { display: none; }
+
+/* Понад межу папір розсипається на пікселі. */
+.tc-melt { position: absolute; left: -2px; right: -4px; bottom: -5px; pointer-events: none; background: var(--sheet); }
+.tc-card[data-melt] .tc-time, .tc-fly .tc-melt ~ .tc-body .tc-time { color: var(--rust-ink); }
+.tc-card[data-dream] .tc-title { font: 600 23px/21px var(--font-pixel); }
+
+/* ── Складаний метр ── */
+.tc-ruler { position: absolute; inset: 0; pointer-events: none; }
+.tc-link { position: absolute; left: 0; right: 0; top: 0; background: linear-gradient(var(--line), var(--line)) var(--tc-ruler) 100% / 100% 1px no-repeat; }
+.tc-link::before { content: ""; position: absolute; left: 0; top: 0; width: 28px; height: 100%; background: linear-gradient(90deg, var(--brass) 55%, var(--tc-brass-lo) 55%); clip-path: polygon(3px 0, 25px 3px, 23px calc(100% - 3px), 5px 100%); }
+.tc-link::after { content: ""; position: absolute; left: 5px; top: 0; width: 9px; height: 100%; background: repeating-linear-gradient(transparent 0 calc(25% - 2px), #17272d 0 25%); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 6px), 0 calc(100% - 6px)); opacity: 0.8; }
+.tc-link:nth-child(even)::before { transform: translateX(3px); }
+.tc-link:nth-child(even)::after { transform: translateX(3px); }
+.tc-link b { position: absolute; left: 14px; bottom: 5px; font: 700 15px/1 var(--font-head); color: #17272d; }
+.tc-link:nth-child(even) b { left: 17px; }
+.tc-link[data-folded] { opacity: 0.32; }
+.tc-link[data-folded]::before { transform: translateX(7px) rotate(3deg); transform-origin: 0 0; }
+.tc-line { position: absolute; left: 0; right: 0; top: -1px; height: 3px; background: var(--on-sheet); pointer-events: none; }
+.tc-sheet:is([data-over], [data-bad]) .tc-line { background: linear-gradient(90deg, var(--rust) var(--tc-ruler), var(--on-sheet) 0); }
+
+.tc-free { position: absolute; left: var(--tc-ruler); right: 0; display: grid; place-items: center; width: calc(100% - var(--tc-ruler)); padding: 0 10px; border: 2px dashed var(--line-strong); font-weight: 600; text-align: center; color: var(--on-sheet-2); transition: background-color 140ms, color 140ms; }
+.tc-free[data-hint] { color: var(--on-sheet); }
+.tc-field:has(.tc-day[data-gap]) .tc-free { opacity: 0; }
+/* Куди ляже й скільки займе. */
+.tc-place { position: absolute; left: 0; top: 0; pointer-events: none; border: 2px dashed var(--on-sheet); transition: transform 170ms var(--ease-out), height 170ms var(--ease-out); }
+.tc-place[data-held] { border: 3px solid var(--lamp); background: color-mix(in srgb, var(--lamp) 14%, transparent); }
+.tc-place[data-bad] { border: 3px dashed var(--rust-text); background: none; }
+.tc-left { color: var(--on-sheet-2); }
+.tc-left[data-bad] { color: var(--rust-text); font-weight: 600; }
+
+@media (hover: hover) and (pointer: fine) {
+  [data-look="plan"] .tc-shadow { transition: transform 140ms var(--ease-out); }
+  .tc-card[data-look="plan"] .tc-plank:hover .tc-shadow { transform: translate(4px, 7px); }
+  [data-look="plan"] button.tc-quick:hover::before { background: var(--lamp); }
+  button.tc-free:hover { background: color-mix(in srgb, var(--lamp) 12%, transparent); color: var(--on-sheet); }
+  [data-look="idea"] button.tc-quick:hover::before { filter: brightness(1.14); }
+}

@@ -2,7 +2,7 @@
  * Власні звуки, зібрані з синусів і шуму. Жодних записів чи чужих файлів.
  * Типово вимкнено. Кожен звук до 200 мс, жоден не несе інформації, якої немає на екрані.
  */
-export type SoundName = "pick" | "land" | "refuse" | "count" | "stack" | "crack" | "water" | "lamp" | "swap" | "tick";
+export type SoundName = "pick" | "land" | "refuse" | "count" | "nail" | "stack" | "saw" | "splash" | "water" | "turn" | "lamp" | "swap" | "tick";
 
 export interface SoundOptions {
   /** 0…1: важче звучить нижче й глухіше. */
@@ -88,9 +88,24 @@ export function renderSound(ctx: Ctx, out: AudioNode, name: SoundName, t: number
       tone(ctx, out, t, 92, 74, 0.13, 0.4, "triangle");
       noise(ctx, out, t, "lowpass", 420, 160, 0.12, 0.3);
       break;
-    case "crack":
-      [0, 0.028, 0.062].forEach((d, i) => noise(ctx, out, t + d, "bandpass", 2300 - 500 * i, 900, 0.035, 0.42 - 0.08 * i, 1.4));
-      tone(ctx, out, t + 0.06, 170, 110, 0.09, 0.26);
+    case "nail": {
+      // Другий удар вищий і коротший: цвях уже майже сів.
+      const up = 1 + 0.16 * (o.step ?? 0);
+      tone(ctx, out, t, 1040 * up, 960 * up, 0.045, 0.1, "square");
+      tone(ctx, out, t, 230 * up, 120 * up, 0.08, 0.4);
+      noise(ctx, out, t, "bandpass", 2600, 1300, 0.02, 0.24, 1.2);
+      break;
+    }
+    case "saw":
+      [0, 0.055, 0.11].forEach((d, i) => noise(ctx, out, t + d, "bandpass", 1500 + 260 * i, 2500 + 260 * i, 0.045, 0.34, 1.8));
+      tone(ctx, out, t + 0.15, 200, 130, 0.045, 0.24);
+      break;
+    case "splash":
+      noise(ctx, out, t, "bandpass", 900, 2600, 0.09, 0.26, 0.7);
+      [0.05, 0.09].forEach((d, i) => tone(ctx, out, t + d, 420 + 120 * i, 760 + 160 * i, 0.035, 0.08));
+      break;
+    case "turn":
+      noise(ctx, out, t, "highpass", 1900, 3600, 0.07, 0.1, 0.5);
       break;
     case "water":
       noise(ctx, out, t, "lowpass", 1100, 180, 0.19, 0.4);

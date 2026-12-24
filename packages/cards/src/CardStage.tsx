@@ -1,9 +1,8 @@
 import { Component, createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Fit, MotionLevel, MoveIntent } from "./types";
-import { painted, type Skin } from "./skins";
 import { systemLevel } from "./motion";
 import { Stage, type DragView } from "./stage";
-import { MossDefs } from "./Moss";
+import { MASKS } from "./masks";
 
 const Ctx = createContext<Stage | null>(null);
 
@@ -19,11 +18,19 @@ export function useDrag(): DragView | null {
   return useSyncExternalStore(s.subscribe, s.getView, () => null);
 }
 
-/** Елемент, до якого летить закрита картка. */
-export function useTarget(id: string) {
+/** Елемент, до якого летить зроблена дошка. Для полотна з човном є stage.addTarget(id, () => ({ x, y })). */
+export function useTarget<E extends HTMLElement = HTMLDivElement>(id: string) {
   const stage = useStage();
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<E>(null);
   useLayoutEffect(() => (ref.current ? stage.addTarget(id, ref.current) : undefined), [stage, id]);
+  return ref;
+}
+
+/** Смужка сусіднього місця, на яку теж можна кинути картку: вона лягає в кінець. */
+export function useDropStrip<E extends HTMLElement = HTMLDivElement>(zone: string, look: "idea" | "plan") {
+  const stage = useStage();
+  const ref = useRef<E>(null);
+  useLayoutEffect(() => (ref.current ? stage.addZone({ id: zone, el: ref.current, look, endOnly: true }) : undefined), [stage, zone, look]);
   return ref;
 }
 
@@ -60,7 +67,7 @@ export function useMotionLevel(wanted?: MotionLevel | "system"): MotionLevel {
 
 export interface CardStageProps {
   children: ReactNode;
-  skin?: Skin;
+  /** Тема. Без неї діє `data-theme` на предках: це зручніше, якщо тему має вся програма. */
   theme?: "night" | "day";
   /** «system» слухає налаштування «Зменшити рух». */
   motion?: MotionLevel | "system";
@@ -72,7 +79,10 @@ export interface CardStageProps {
   className?: string;
 }
 
-export function CardStage({ children, skin = painted, theme = "night", motion = "system", sound, dayZone = "day", fitOf, onMove, className }: CardStageProps) {
+/** Усі маски разом, щоб перший розсип не блимнув, поки браузер їх розбирає. */
+const WARM = MASKS.flat().join(",");
+
+export function CardStage({ children, theme, motion = "system", sound, dayZone = "day", fitOf, onMove, className }: CardStageProps) {
   const [stage] = useState(() => new Stage());
   const root = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
@@ -81,16 +91,16 @@ export function CardStage({ children, skin = painted, theme = "night", motion = 
   const level = useMotionLevel(motion);
 
   // Рушій читає ці значення під час подій, тож оновлюємо їх до будь-якого ефекту дітей.
-  useMemo(() => { stage.opts = { skin, level, dayZone, fitOf, onMove }; }, [stage, skin, level, dayZone, fitOf, onMove]);
+  useMemo(() => { stage.opts = { level, dayZone, fitOf, onMove }; }, [stage, level, dayZone, fitOf, onMove]);
   useEffect(() => stage.sound.set(!!sound?.enabled, sound?.volume), [stage, sound?.enabled, sound?.volume]);
   useLayoutEffect(() => stage.mount(root.current!, layer.current!, [a.current!, b.current!]), [stage]);
   useEffect(() => () => stage.sound.dispose(), [stage]);
 
   return (
     <Ctx.Provider value={stage}>
-      <div ref={root} className={`tc-stage ${className ?? ""}`} data-skin={skin.id} data-theme={theme} data-motion={level}>
-        <MossDefs />
+      <div ref={root} className={`tc-stage ${className ?? ""}`} data-theme={theme} data-motion={level}>
         <Watch stage={stage}>{children}</Watch>
+        <span className="tc-warm" aria-hidden="true" style={{ backgroundImage: WARM }} />
         <div ref={layer} className="tc-layer" aria-hidden="true" />
         <div ref={a} className="tc-sr" role="status" aria-live="polite" />
         <div ref={b} className="tc-sr" role="status" aria-live="polite" />

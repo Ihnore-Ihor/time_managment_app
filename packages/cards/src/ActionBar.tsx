@@ -1,0 +1,101 @@
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import type { ActionId, CardView } from "./types";
+import { T, days, goalLine, short, waterWord } from "./text";
+import { useStage } from "./CardStage";
+
+export interface ActionBarProps {
+  /** Немає вмісту, смужка сховалась. */
+  children?: ReactNode;
+  /** Нове значення означає нову тему розмови: для неї плавна заміна вмісту. */
+  topic?: string | number;
+  label?: string;
+  /** Картка, про яку мова. Смужка не затуляє її, а Esc повертає фокус на неї. */
+  cardId?: string | null;
+  onClose?: () => void;
+  className?: string;
+}
+
+/**
+ * Паперова смужка знизу, до великого пальця. Одна на всю програму: дії, міра, розпил,
+ * вибір «не влазить», підсумок закриття. Розкладка сторінки каже, де їй стояти (--tc-bar-*).
+ */
+export function ActionBar({ children, topic, label = "Дії", cardId, onClose, className }: ActionBarProps) {
+  const stage = useStage();
+  const bar = useRef<HTMLDivElement>(null);
+  const open = children !== undefined && children !== null && children !== false;
+  // Поки смужка зʼїжджає, на ній лишається те, що було.
+  const last = useRef<ReactNode>(null);
+  if (open) last.current = children;
+  const byKey = useRef(false);
+
+  useEffect(() => {
+    const k = () => { byKey.current = true; };
+    const p = () => { byKey.current = false; };
+    window.addEventListener("keydown", k, true);
+    window.addEventListener("pointerdown", p, true);
+    return () => { window.removeEventListener("keydown", k, true); window.removeEventListener("pointerdown", p, true); };
+  }, []);
+
+  // Висота смужки відома сторінці: картка, про яку мова, лишається видимою.
+  useLayoutEffect(() => {
+    const el = bar.current;
+    const root = stage.root;
+    if (!el || !root) return;
+    const set = () => {
+      root.style.setProperty("--tc-bar", open ? `${el.offsetHeight}px` : "0px");
+      if (open && cardId) stage.elementOf(cardId)?.scrollIntoView?.({ block: "nearest", behavior: stage.opts.level === "full" ? "smooth" : "auto" });
+    };
+    set();
+    if (!open || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [open, topic, cardId, stage]);
+
+  useEffect(() => {
+    if (!open || !byKey.current) return;
+    bar.current?.querySelector<HTMLElement>("[data-first], input, button:not([disabled])")?.focus({ preventScroll: true });
+  }, [open, topic]);
+
+  return (
+    <div ref={bar} className={`tc-bar ${className ?? ""}`} role="region" aria-label={label} data-open={open || undefined} inert={!open}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || !onClose) return;
+        e.stopPropagation();
+        onClose();
+        if (cardId) requestAnimationFrame(() => stage.focusCard(cardId));
+      }}>
+      <div className="tc-bar-in" key={topic}>{open ? children : last.current}</div>
+    </div>
+  );
+}
+
+export interface CardActionsProps {
+  card: CardView;
+  /** До чотирьох дій. */
+  actions: readonly ActionId[];
+  /** Головна, якщо вона справді одна. */
+  main?: ActionId | null;
+  onAction: (action: ActionId, id: string) => void;
+  children?: ReactNode;
+}
+
+/** Що можна зробити з вибраною карткою. Тут і повна назва, якщо на картці вона не влізла. */
+export function CardActions({ card, actions, main, onAction, children }: CardActionsProps) {
+  const facts = [
+    goalLine(card) || "Вільна справа",
+    card.state === "done" ? `вийшло ${short(card.minutes)}` : card.blind ? "ще не міряли" : `зазвичай ${short(card.minutes)}`,
+    card.due,
+    card.age && card.age.stage !== "fresh" ? `не чіпали ${days(card.age.days)}` : waterWord(card),
+  ].filter((x, i, a) => x && a.indexOf(x) === i);
+  return (
+    <>
+      <p className="tc-bar-t">{card.title}</p>
+      <p className="tc-bar-s">{facts.join(", ")}.{card.firstStep && card.state !== "done" ? <> Перший крок: {card.firstStep}</> : null}</p>
+      {children}
+      <div className="tc-acts">
+        {actions.map((a) => <button type="button" key={a} className="tc-btn" data-main={a === main || undefined} data-first={a === (main ?? actions[0]) || undefined} data-act={a} onClick={() => onAction(a, card.id)}>{T[a]}</button>)}
+      </div>
+    </>
+  );
+}
