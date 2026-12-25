@@ -24,6 +24,7 @@ const EN: Record<ErrorCode, string> = {
   'too-many-invites': 'Too many unused invites. Cancel an old one.',
   'last-owner': `The owner can't pause themselves.`,
   'not-ready': `The server isn't set up yet: it has no owner code.`,
+  'push-failed': `The notification service didn't accept it. Turn notifications off here and on again.`,
   server: 'Something broke on the server. The data on this device is safe.',
 }
 export const serverSays = (code: ErrorCode, message: string): string => t(message, EN[code] ?? message)

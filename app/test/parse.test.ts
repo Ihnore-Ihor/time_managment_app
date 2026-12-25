@@ -62,3 +62,30 @@ test('англійською: "by" є строком, "on" і "tomorrow" є дн
   expect(w('Read 1984')).toEqual(['Read 1984', null, null, null])
   expect(w('party February 30')).toEqual(['Party February 30', null, null, null])
 })
+
+test('година наприкінці означає подію', () => {
+  const now = { day, min: 12 * 60 }
+  const e = (s: string) => { const t = parseThought(s, day, now)!; return [t.title, t.estimateMin, t.at && `${t.at.day} ${t.at.min / 60}`, t.on] }
+  expect(e('лікар завтра о 14:00')).toEqual(['Лікар', null, '2026-12-25 14', null])
+  expect(e('лікар о 14:30 у пʼятницю 40 хв')).toEqual(['Лікар', 40, '2026-12-25 14.5', null])
+  expect(e('лікар на 14:00 завтра')).toEqual(['Лікар', null, '2026-12-25 14', null])
+  expect(e('потяг 3 січня об 11')).toEqual(['Потяг', null, '2027-01-03 11', null])
+  expect(e('зустріч завтра 14:00–15:30')).toEqual(['Зустріч', 90, '2026-12-25 14', null])
+  expect(e('кава о 5')).toEqual(['Кава', null, '2026-12-24 17', null])
+  expect(e('літак завтра о 5 ранку')).toEqual(['Літак', null, '2026-12-25 5', null])
+  expect(e('вечеря о 7 вечора')).toEqual(['Вечеря', null, '2026-12-24 19', null])
+  expect(e('dentist tomorrow at 2 pm')).toEqual(['Dentist', null, '2026-12-25 14', null])
+  expect(e('dentist at 2:30pm on Friday')).toEqual(['Dentist', null, '2026-12-25 14.5', null])
+  expect(e('call at 9')).toEqual(['Call', null, '2026-12-25 9', null]) // сьогодні девʼята вже минула
+  expect(e('lunch 12 pm tomorrow')).toEqual(['Lunch', null, '2026-12-25 12', null])
+  expect(e('поїзд опівночі 12 ночі')).toEqual(['Поїзд опівночі 12 ночі', null, null, null])
+})
+test('година, що не є подією, лишається в назві', () => {
+  const e = (s: string) => { const t = parseThought(s, day, { day, min: 720 })!; return [t.title, t.due, t.at] }
+  expect(e('здати до пʼятниці о 18:00')).toEqual(['Здати о 18:00', '2026-12-25', null])
+  expect(e('відповісти до 14:00')).toEqual(['Відповісти до 14:00', null, null])
+  expect(e('рахунок 3:2')).toEqual(['Рахунок 3:2', null, null])
+  expect(e('матч 25:70')).toEqual(['Матч 25:70', null, null])
+  expect(e('look at 1984')).toEqual(['Look at 1984', null, null])
+  expect(e('14:00')).toEqual(['14:00', null, null])
+})

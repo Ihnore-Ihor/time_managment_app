@@ -226,6 +226,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 .focus, .low-box { position: absolute; inset: 0; z-index: 30; overflow: auto; background: rgb(8 18 23 / .96); color: #f3ecd8; display: flex; flex-direction: column; gap: 16px; padding: 20px 16px max(26px, var(--sab)); }
 /* Посередині, поки влазить; коли ні, верх лишається досяжним (center його зрізав би). */
 :is(.focus, .low-box) > :first-child { margin-top: auto; } :is(.focus, .low-box) > :last-child { margin-bottom: auto; }
+.ring { display: grid; gap: 10px; }
 .signal { max-width: 640px; width: 100%; margin: 0 auto; font-size: 18px; border-left: 4px solid #f0b45c; padding: 4px 0 4px 12px; }
 .big { position: relative; background: #ddd6c1 var(--fibre); color: #17272d; min-height: 52%; max-width: 640px; width: 100%; margin: 0 auto; clip-path: polygon(0 5px, 45% 0, 100% 6px, calc(100% - 5px) 60%, 100% 100%, 40% calc(100% - 5px), 0 100%, 5px 40%); display: grid; }
 .grow { position: absolute; inset: 0; background: var(--wood-tex); box-shadow: inset 0 5px 0 var(--wood-hi), inset 0 -14px 0 var(--wood-lo); }
@@ -367,6 +368,11 @@ input[type=checkbox]:checked { background: linear-gradient(currentColor, current
 .paper-box textarea { resize: vertical; }
 .hint { font-size: 16px; color: var(--ink-2); }
 .tick { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.tick small { display: block; font-weight: 400; font-size: 15px; line-height: 1.25; color: var(--ink-2); }
+.ticks { display: grid; gap: 6px; } .ticks > :is(.choice, .line-field, .hint) { margin: 0 0 6px 32px; }
+/* День і година поруч; на вузькому екрані «Прибрати» сходить під них. */
+.when { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; } .when > :is(input, label) { flex: 1 1 128px; } .when + .hint { margin-top: 8px; }
+.bubble { display: grid; gap: 2px; max-width: 380px; padding: 11px 15px; background: color-mix(in srgb, var(--paper), #fff 60%); box-shadow: inset 5px 0 0 var(--brass); overflow-wrap: anywhere; } .bubble b { font-weight: 600; } .bubble span { font-size: 16px; color: var(--ink-2); white-space: pre-line; }
 .add-line input { flex: 1; }
 .dirs-edit { display: grid; grid-template-columns: 62px 1fr; gap: 14px; align-items: start; }
 .dirs-edit ol { display: grid; gap: 7px; } .dirs-edit li { display: flex; gap: 6px; }

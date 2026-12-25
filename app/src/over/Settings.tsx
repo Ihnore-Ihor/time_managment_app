@@ -1,4 +1,4 @@
-/** Налаштування: вигляд, час, Майстер, пристрої, копія. */
+/** Налаштування: вигляд, час, сповіщення, Майстер, пристрої, копія. */
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { addDays, daysBetween, setCare, setHours, setStrict, weekday, workedOn, LIMITS, STRICT, type Me, type Strict, type View } from '@app/rules'
 import { BackupError, exportBackup, formatCode, importBackup, type DeviceInfo, type InviteInfo, type PersonInfo } from '@app/sync'
@@ -11,6 +11,7 @@ import { serverSays, words } from '../ui/server.ts'
 import { setMotion, setSound, setTheme, useTheme } from '../ui/theme.ts'
 import { lang, t } from '@app/lang'
 import { Claude } from './Claude.tsx'
+import { Notices } from './Notices.tsx'
 
 /** Вибір мови підписано обома: хто перемкнув випадково, той знайде дорогу назад. */
 export const LangChoice = () => <Choice label="Мова / Language" hideLabel value={lang()} options={LANGS} onPick={l => app.speakIn(l)} />
@@ -29,6 +30,7 @@ export function Settings() {
       </Part>
       <Hours view={view} me={me} started={workedOn(view, view.day) > 0} />
       <Limits view={view} />
+      <Notices view={view} demo={demo} />
       <Part title={t('Майстер', 'Shipwright')}>
         <label className="tick"><input type="checkbox" checked={!me.mute} onChange={e => app.act([{ table: 'me', id: 'me', set: { mute: !e.target.checked } }])} /><span>{t('Хай радить, коли є що сказати (до двох разів на день)', `Give advice when there's something to say (up to twice a day)`)}</span></label>
       </Part>

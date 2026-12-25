@@ -30,7 +30,7 @@ export {
 } from './week.ts'
 export { calendarDay, clockOf, eventDay, instantAt, isAhead, isEventOn } from './event.ts'
 export {
-  fromApp, keysOf, later, morningItems, nextRing, noticePrefs, NOTICES, ringing, setBell, tomorrowBell,
+  fromApp, keysOf, later, morningItems, nextRing, noticePrefs, NOTICES, ringing, saidToday, setBell, tomorrowBell,
   type Heard, type ItemWhy, type Notice, type NoticeItem, type NoticeKind,
 } from './notices.ts'
 export { opponent, said, type Moment, type Move } from './opponent.ts'

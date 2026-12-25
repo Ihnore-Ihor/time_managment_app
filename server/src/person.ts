@@ -14,6 +14,8 @@ import { stampDevice, stampMs, wins, type Stamp } from "../../packages/sync/src/
 import { Agents, type Agent, type NewAgent } from "./agents.ts";
 import { Desk } from "./desk.ts";
 import { failure, type Result } from "./errors.ts";
+import type { Post, Vapid } from "./push.ts";
+import { Ringer, type PushRow } from "./ringer.ts";
 
 /** Поле в базі: значення, мітка, номер зміни і, для довгих текстів, мітка попередньої версії. */
 type StoredField = [value: string, stamp: Stamp, seq: number, base?: Stamp | ""];
@@ -49,6 +51,13 @@ export class Person extends DurableObject<unknown> {
   private readonly buckets = new Map<string, { tokens: number; at: number }>();
   private readonly agents = new Agents(() => this.sql, () => this.now());
   private desk: Desk | null = null;
+  private readonly ringer = new Ringer(() => this.sql, {
+    now: () => this.now(),
+    arm: (at) => this.arm(at),
+    look: async (zone) => (this.sql.databaseSize > Desk.maxBytes ? null : this.table().see(zone)),
+    vapid: () => JSON.parse(this.meta("vapid") ?? "null") as Vapid | null,
+    post: (url, init) => this.post(url, init),
+  });
 
   constructor(ctx: DurableObjectState, env: unknown) {
     super(ctx, env);
@@ -59,11 +68,15 @@ export class Person extends DurableObject<unknown> {
     return Date.now();
   }
 
+  protected post(...[url, init]: Parameters<Post>): ReturnType<Post> {
+    return fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(10_000) });
+  }
+
   /** Об'єкт без бази не створює її від самого запиту: чужі спроби не залишають сліду. */
   private exists(): boolean {
     if (!this.ready && this.sql.exec("SELECT 1 FROM sqlite_master WHERE name = 'meta'").toArray().length > 0) {
       // Таблиці, яких не було в першій версії: у давніших баз вони з'являються тут.
-      this.sql.exec(Agents.schema);
+      this.sql.exec(Agents.schema + Ringer.schema);
       this.ready = true;
     }
     return this.ready;
@@ -180,18 +193,22 @@ export class Person extends DurableObject<unknown> {
     // Прохання стерти можна додати й згодом, але не зняти.
     this.sql.exec("UPDATE devices SET revoked = 1, wipe = max(wipe, ?) WHERE id = ?", wipe ? 1 : 0, target);
     if (wipe) this.agents.dropFrom(target);
+    this.ringer.drop(target);
     this.buckets.delete(target);
     return { ok: { done: true } };
   }
 
-  setBlocked(blocked: boolean): void {
-    if (this.exists()) this.setMeta("blocked", blocked ? "1" : "0");
+  async setBlocked(blocked: boolean): Promise<void> {
+    if (!this.exists()) return;
+    this.setMeta("blocked", blocked ? "1" : "0");
+    if (!blocked) await this.ringer.changed();
   }
 
   /** Стерти все. Після цього жоден ключ не діє. */
   async destroy(): Promise<void> {
     this.ready = false;
     this.desk = null;
+    await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
   }
 
@@ -238,13 +255,50 @@ export class Person extends DurableObject<unknown> {
     if (found.error) return found;
     if (this.meta("blocked") === "1") return failure("blocked");
     if (this.sql.databaseSize > Desk.maxBytes) return failure("storage-full");
-    this.desk ??= new Desk({
+    return this.table().run(tool, args, found.ok.zone);
+  }
+
+  private table(): Desk {
+    return (this.desk ??= new Desk({
       now: () => this.now(),
       exchange: (cursor, ops) => this.ctx.storage.transactionSync(() => this.exchange(cursor, ops, this.now())),
       answered: (key) => this.agents.answered(key),
       remember: (key, answer) => this.agents.remember(key, answer),
-    });
-    return this.desk.run(tool, args, found.ok.zone);
+    }));
+  }
+
+  // ── Сповіщення ─────────────────────────────────────────────────────────
+
+  /** Ключі сервера приходять із запитом: будильник дзвонить сам, без вхідних дверей. */
+  async setPush(row: PushRow, vapid: Vapid): Promise<void> {
+    this.setMeta("vapid", JSON.stringify(vapid));
+    await this.ringer.add(row);
+  }
+
+  dropPush(device: string): void {
+    this.ringer.drop(device);
+  }
+
+  async testPush(device: string): Promise<Result<{ done: true }>> {
+    return (await this.ringer.test(device)) ? { ok: { done: true } } : failure("push-failed");
+  }
+
+  /** Будильник у людини один, тож ставимо його на найближче з потрібного. */
+  private async arm(at: number): Promise<void> {
+    const real = Date.now() + Math.max(0, at - this.now());
+    const set = await this.ctx.storage.getAlarm();
+    if (set === null || set > real) await this.ctx.storage.setAlarm(real);
+  }
+
+  override async alarm(): Promise<void> {
+    if (!this.exists() || this.meta("blocked") === "1") return;
+    try {
+      await this.ringer.ring();
+    } catch (error) {
+      // Cloudflare повторила б лише шість разів, а нагадування мають жити й після збою.
+      console.error("ring", error instanceof Error ? error.stack : String(error));
+      await this.arm(this.now() + 10 * 60_000);
+    }
   }
 
   // ── Синхронізація ──────────────────────────────────────────────────────
@@ -361,6 +415,7 @@ export class Person extends DurableObject<unknown> {
         return failure("daily-limit", { retryAfter: Math.ceil(((today + 1) * DAY - now) / 1000) + 60 });
       }
       this.setMeta("writes", `${today}:${total}`);
+      void this.ringer.changed().catch((error: unknown) => console.error("arm", String(error)));
       let seq = last;
       for (const record of changed) {
         seq++;

@@ -4,12 +4,14 @@
  */
 import { hashCode, normalizeCode, INVITE_LENGTH, LINK_LENGTH } from "../../packages/sync/src/codes.ts";
 import { sha256Text } from "../../packages/sync/src/bytes.ts";
-import { LIMITS } from "../../packages/sync/src/protocol.ts";
+import { LIMITS, type Language } from "../../packages/sync/src/protocol.ts";
 import { failure, reply, respond, type Result } from "./errors.ts";
 import { answerMcp, MCP_BODY_BYTES } from "./mcp.ts";
 import { askToSignIn, authorize, register, resourceMetadata, serverMetadata, token, unpack, type Doors } from "./oauth.ts";
 import { Person } from "./person.ts";
+import { isPushAddress, isPushKey } from "./push.ts";
 import { Registry } from "./registry.ts";
+import type { PushRow } from "./ringer.ts";
 
 export { Person, Registry };
 
@@ -99,6 +101,23 @@ async function route(request: Request, env: Env): Promise<Response> {
       if (!isZone(zone) || (language !== "uk" && language !== "en")) return respond(failure("bad-request"));
       return reply(await registry.createAgentCode(key.person, { device: key.device, zone, language }));
     }
+    case "GET push":
+      return reply({ key: (await registry.vapid()).key });
+    case "PUT push": {
+      const body = await readJson(request);
+      if (body.error) return respond(body);
+      const { endpoint, p256dh, auth, language, names, zone } = body.ok;
+      if (!isPushAddress(endpoint) || !isPushKey(p256dh, 65) || !isPushKey(auth, 16)) return respond(failure("bad-request"));
+      if ((language !== "uk" && language !== "en") || typeof names !== "boolean" || !isZone(zone)) return respond(failure("bad-request"));
+      const row: PushRow = { device: key.device, endpoint, p256dh, auth, language: language as Language, names: names ? 1 : 0, zone, origin: url.origin };
+      await key.stub.setPush(row, await registry.vapid());
+      return reply({ done: true });
+    }
+    case "DELETE push":
+      await key.stub.dropPush(key.device);
+      return reply({ done: true });
+    case "POST push/*":
+      return item === "test" ? respond(await key.stub.testPush(key.device)) : respond(failure("not-found"));
     case "PUT recovery": {
       const body = await readJson(request);
       if (body.error) return respond(body);

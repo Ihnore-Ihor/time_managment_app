@@ -194,7 +194,7 @@ export function finish(view: View, cardId: Id, how: { said?: Said; min?: Min } =
   return {
     changes, actualMin: actual, shownMin: shown, parentId,
     verdict: actual === null ? 'unknown' : actual < shown * 0.75 ? 'faster' : actual <= shown * 1.25 ? 'close' : 'longer',
-    playerWon: actual !== null && est !== null && !card.timebox && from !== 'said'
+    playerWon: actual !== null && est !== null && !card.timebox && !card.at && from !== 'said'
       && Math.abs(Math.log(actual / est)) + 0.1 < Math.abs(Math.log(actual / shown)),
   }
 }

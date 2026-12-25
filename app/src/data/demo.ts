@@ -73,6 +73,7 @@ export function demoWorld(now: Now): World {
   card('g4_2', t('Звірити рахунки', 'Check the bills'), 30, 'routine', 1)
   card(null, t('Подарунок мамі', 'A present for mom'), null, null, 0)
   card(null, t('Квитки додому', 'Tickets home'), null, null, 0)
+  const dentist = card('g4_0', t('Стоматолог', 'Dentist'), 60, 'talk', 4, { at: { day: addDays(day, 3), min: 14 * 60, roadMin: 30 } })
   card(null, t('Розібрати фото з моря', 'Sort the seaside photos'), 60, 'routine', 41)
   card(null, t('Навчитись пекти хліб', 'Learn to bake bread'), 120, 'scout', 55)
   card('g1_1', t('Відповідь від наукової керівниці', 'A reply from my supervisor'), 15, 'talk', 3, { state: 'waiting', until: addDays(day, 2) })
@@ -80,6 +81,7 @@ export function demoWorld(now: Now): World {
   for (let i = 60; i >= 1; i--) out.push({ table: 'days', id: ago(i), set: { seen: true, closedAt: at(ago(i), 1140) } })
   out.push({ table: 'days', id: day, set: { seen: true } })
   plan.forEach((cid, i) => out.push({ table: 'placements', id: `${cid}@${day}`, set: { cardId: cid, day, at: at(day, 300) + i, forecastMin: 45, portionMin: null, over: false, offAt: null, offWhy: null } }))
+  out.push({ table: 'placements', id: `${dentist}@${addDays(day, 3)}`, set: { cardId: dentist, day: addDays(day, 3), at: at(addDays(day, 3), 840), forecastMin: 60, portionMin: null, over: false, offAt: null, offWhy: null } })
   for (const c of out) if (c.table === 'placements' || c.table === 'days') (c.set as { id?: string }).id = c.id
   return apply(world, out)
 }

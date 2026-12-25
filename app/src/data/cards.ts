@@ -1,11 +1,11 @@
 /** Картки для показу: правила рахують числа, тут вони стають тим, що вміє малювати packages/cards. */
 import {
-  ageOf, capacityOf, dayState, daysBetween, forecastOf, isLive, loadOf, place, placementId, returnsOf, stageOf, timer,
+  ageOf, capacityOf, clockOf, isEventOn, dayState, daysBetween, forecastOf, isLive, loadOf, place, placementId, returnsOf, stageOf, timer,
   type Capacity, type Card, type Day, type DayState, type Id, type View, type World,
 } from '@app/rules'
 import type { CardView, Fit, GoalRef } from '@app/cards'
 import { useRef } from 'react'
-import { lower, plainDay, tillDay, untilDay, whereOf } from '../text.ts'
+import { atTime, hhmm, lower, onDay, plainDay, tillDay, untilDay, whereOf } from '../text.ts'
 import { dirsOf, shownDay, type Bar, type Snap } from './app.ts'
 import { atFor, rowsOf, type Row } from './sheet.ts'
 import { t } from '@app/lang'
@@ -16,7 +16,7 @@ function goalRef(world: World, card: Card): GoalRef | null {
   const dirs = w.goal.kind === 'base' ? [] : dirsOf(world, w.goal.id), index = dirs.findIndex(d => d.id === w.direction.id)
   return { id: w.goal.id, name: w.goal.title, part: w.direction.title, index: index < 0 ? null : index, of: dirs.length || null }
 }
-const soon = (view: View, card: Card): string | null => (card.due && daysBetween(view.day, card.due) < 14 ? lower(tillDay(card.due, view.day)) : null)
+const soon = (view: View, card: Card): string | null => (card.at ? `${lower(onDay(card.at.day, clockOf(view.now.at, view.now.zone).day))} ${atTime(card.at.min)}` : card.due && daysBetween(view.day, card.due) < 14 ? lower(tillDay(card.due, view.day)) : null)
 
 /* ---------- аркуш ---------- */
 
@@ -40,7 +40,7 @@ export function sheetOf(s: Snap): SheetView {
       state: done ? 'done' : live ? 'running' : worked >= 60_000 ? 'paused' : 'open',
       goal: goalRef(view.world, c), blind: !done && c.estimateMin === null && r.portionMin === null, guessMin: c.estimateMin, firstStep: c.firstStep || null,
       timer: live ? { startedAt: run.session.start, spentMs: Math.max(0, worked - Math.round((view.now.at - run.session.start) / 1000) * 1000) } : worked >= 60_000 ? { startedAt: null, spentMs: worked } : null,
-      due: soon(view, c), tag: r.portionMin !== null && !done ? t('Шматок', 'Piece') : null,
+      due: c.at ? null : soon(view, c), tag: r.portionMin !== null && !done ? t('Шматок', 'Piece') : c.at && isEventOn(view.world, c, day) ? hhmm(c.at.min) : null,
       ask: !done && returnsOf(view, c) >= view.limits.returnsToAsk ? t('Поверталась тричі. Чому?', 'Came back three times. Why?') : null,
     }
   })
@@ -79,7 +79,7 @@ export function afloat(view: View, onSheet: ReadonlySet<Id>): Afloat[] {
     const planned = (view.byCard.get(id) ?? []).filter(p => p.offAt === null && p.day > view.day).map(p => p.day).sort()[0]
     const fresh = live && card.touchedAt <= card.createdAt && view.now.at - card.createdAt < 12 * 3600_000
     const rank = !live ? 4 : planned ? 3 : !awake ? 5 : stage === 'stale' ? 2 : stage === 'faded' ? 1 : 0
-    const word = !live ? (card.until ? `${card.state === 'waiting' ? t('чекає', 'waiting') : t('спить', 'asleep')} ${untilDay(card.until, view.day)}` : t('спить', 'asleep')) : planned ? plainDay(planned, view.day) : !awake ? t('ціль спить', 'goal is asleep') : fresh && card.directionId ? t('щойно', 'just now') : null
+    const word = !live ? (card.until ? `${card.state === 'waiting' ? t('чекає', 'waiting') : t('спить', 'asleep')} ${untilDay(card.until, view.day)}` : t('спить', 'asleep')) : planned ? (card.at ? null : plainDay(planned, view.day)) : !awake ? t('ціль спить', 'goal is asleep') : fresh && card.directionId ? t('щойно', 'just now') : null
     out.push({
       rank, card, zone: names[rank]!, free: rank < 4,
       view: {

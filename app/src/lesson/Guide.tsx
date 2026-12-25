@@ -6,6 +6,7 @@ import { Act, Dialog } from '../ui/bits.tsx'
 import { CHAPTERS } from './chapters.ts'
 
 const more = (): [string, string][] => [
+  [t('Щоб нагадало вчасно', 'Get reminded in time'), t('Допиши годину: «Лікар завтра о 14:00». Або вибери справу, далі «Ще» й «Нагадати». Що й коли дзвонить, вирішуєш у налаштуваннях, у «Сповіщеннях».', 'Add a time: “Doctor tomorrow at 14:00”. Or select a task, then “More” and “Remind me”. You decide what rings and when in Settings, under “Notifications”.')],
   [t('Передумати', 'Change your mind'), t('Після кожної дії десять секунд видно «Повернути». Далі назад веде Ctrl або ⌘ + Z.', 'After every action you see “Undo” for ten seconds. After that, Ctrl or ⌘ + Z still takes you back.')],
   [t('Перетягнути картку', 'Drag a card'), t('Мишею тягни одразу, пальцем спершу затримай. Усе те саме можна зробити й кнопками знизу.', 'With a mouse just drag, with a finger press and hold first. The buttons at the bottom do all the same things.')],
   [t('Справа повертається знов і знов', 'A task keeps coming back'), t('Після третього разу картка спитає чому. Причин лише пʼять, і на кожну є одна дія.', 'After the third time its card asks why. There are only five reasons, and each has one action.')],

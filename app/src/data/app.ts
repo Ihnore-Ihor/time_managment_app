@@ -2,8 +2,8 @@
 import {
   accept, another, apply, borrow, capacityOf, closeDay, dayBroke, dayRec, dayState, endOf, finish, fixSession, forecastOf, forgotten, goalOf, laterDay, leftOf, letGo,
   look, lowPower, newCard, newDirection, newGoal, openDay, opponent, place, placementId, powerBack, reopen, restore, running, said, sleep, start, stop, stuckBecause,
-  swap, timer, undo, waitFor, weekOf, weekState, welcome, cut, addDays, placeMany, noteDone, deadlines, liveCards, scoreOf, setToday,
-  type Card, type Change, type Day, type Direction, type Finished, type Goal, type Id, type Min, type Move, type Now, type Option, type Outcome, type Pick, type Said, type StuckWhy, type View, type World,
+  calendarDay, clockOf, eventDay, isAhead, later, morningItems, setBell, setEvent, swap, timer, tomorrowBell, undo, waitFor, weekOf, weekState, welcome, cut, addDays, placeMany, noteDone, deadlines, liveCards, scoreOf, setToday,
+  type Card, type Change, type Clock, type Day, type Direction, type Finished, type Goal, type Happening, type Id, type Min, type Move, type Now, type Option, type Outcome, type Pick, type Said, type StuckWhy, type View, type World,
 } from '@app/rules'
 import { newId } from '@app/sync'
 import { useSyncExternalStore } from 'react'
@@ -16,7 +16,7 @@ import { CHAPTERS, stepsOf } from '../lesson/chapters.ts'
 import { lessonWorld } from '../lesson/world.ts'
 import { chooseLang, openLang } from '../ui/lang.ts'
 import { sound } from '../ui/sound.ts'
-import { about, count, dur, toDay, untilDay } from '../text.ts'
+import { about, atTime, count, dur, onDay, toDay, untilDay } from '../text.ts'
 import { lang, t, type Lang } from '@app/lang'
 
 export type Place = 'day' | 'sea' | 'yard'
@@ -40,6 +40,12 @@ export type Bar =
   | { k: 'risk'; cardIds: Id[] }
   | { k: 'ask'; id: Id }
   | { k: 'note'; title: string; text?: string }
+  /** Нагадування: подія ось-ось або прийшла година, яку людина назвала сама. */
+  | { k: 'notice'; id: Id; kind: 'event' | 'bell' }
+  /** «Нагадати»: коли саме. */
+  | { k: 'bell'; id: Id }
+  /** Ранковий список, на який натиснули в сповіщенні. */
+  | { k: 'today' }
 
 export type Over =
   | { k: 'start'; step?: number }
@@ -126,6 +132,16 @@ export class App {
     addEventListener('pageshow', () => this.tick())
     this.tellZone()
     this.tick()
+    this.fromNotice()
+    addEventListener('hashchange', this.fromNotice)
+  }
+
+  /** Сповіщення відкриває програму за адресою #remind=… */
+  private fromNotice = (): void => {
+    const m = decodeURIComponent(location.hash).match(/^#remind=(.+)$/)
+    if (!m) return
+    history.replaceState(null, '', location.pathname + location.search)
+    this.remind(m[1]!)
   }
 
   /** У Claude немає годинника людини, тож її пояс лежить серед даних. Діє той пристрій, який відкрили останнім. */
@@ -143,6 +159,8 @@ export class App {
     this.measure()
   }
 
+  /** Справжні дані, навіть поки на екрані приклад або навчання. */
+  get own(): Db { return this.real! }
   get isDemo(): boolean { return this.db !== this.real }
 
   /** Показ на прикладі поверх справжніх даних, які лежать недоторкані. */
@@ -347,22 +365,23 @@ export class App {
   /* ---------- думки ---------- */
 
   capture(text: string, set: Partial<Card> = {}): Id[] {
-    const list = parseThoughts(text, this.view.day).slice(0, 60)
+    const now = this.now(), list = parseThoughts(text, this.view.day, clockOf(now.at, now.zone)).slice(0, 60)
     if (!list.length) return []
-    const now = this.now(), world = this.db.world(), ids: Id[] = []
+    const world = this.db.world(), ids: Id[] = []
     const changes: Change[] = list.map((x, i) => {
       const id = newId()
       ids.push(id)
       return newCard(world, { ...now, at: now.at - i }, id, x.title, { estimateMin: x.estimateMin, due: x.due, ...set })
     })
     // «У п'ятницю» означає день, коли робити: справа лягає туди, а як не влазить, спить до того дня.
-    let laid = ''
+    let laid = '', event: Clock | null = null
     list.forEach((x, i) => {
+      if (x.at) { changes.push(...setEvent(look(apply(world, changes), now), ids[i]!, { ...x.at, roadMin: 0 })); event = x.at }
       if (!x.on) return
       const view = look(apply(world, changes), now), r = place(view, ids[i]!, { day: x.on })
       if (r.ok) { changes.push(...r.changes); laid = x.on } else if (x.on > view.day) changes.push(...sleep(view, ids[i]!, x.on))
     })
-    this.act(changes, list.length > 1 ? t(`${count(list.length, ['думка', 'думки', 'думок'], ['thought', 'thoughts'])} у воді`, `${count(list.length, ['думка', 'думки', 'думок'], ['thought', 'thoughts'])} in the water`) : laid ? t(`Покладено ${toDay(laid, this.view.day)}`, `Planned ${toDay(laid, this.view.day)}`) : t('Думка у воді', 'Thought tossed in'))
+    this.act(changes, list.length > 1 ? t(`${count(list.length, ['думка', 'думки', 'думок'], ['thought', 'thoughts'])} у воді`, `${count(list.length, ['думка', 'думки', 'думок'], ['thought', 'thoughts'])} in the water`) : event ? this.eventWords(event) : laid ? t(`Покладено ${toDay(laid, this.view.day)}`, `Planned ${toDay(laid, this.view.day)}`) : t('Думка у воді', 'Thought tossed in'))
     // Розбір на вимогу: спершу людина бачить аркуш, а не ще одне запитання.
     if (list.length > 1 && !set.directionId && rawThoughts(this.view).length) this.slip(this.ui.slip!.text, true, { label: t('Розібрати', 'Sort'), run: () => this.over({ k: 'sort' }) })
     sound.play('splash')
@@ -373,6 +392,45 @@ export class App {
   edit(id: Id, set: Partial<Card>, label?: string): void {
     this.act([{ table: 'cards', id, set: { ...set, touchedAt: this.now().at, touchedDay: this.view.day } }], label)
     this.emit()
+  }
+
+  /* ---------- година й нагадування ---------- */
+
+  private eventWords({ day, min }: Clock): string {
+    const now = this.now(), when = `${onDay(day, clockOf(now.at, now.zone).day)} ${atTime(min)}`
+    return t(`Подія ${when}`, `Event ${when}`)
+  }
+  /** Подія з годиною. day тут день, як його бачить людина: о першій ночі ще вчорашній вечір. null: справа без години. */
+  setEvent(id: Id, at: Happening | null): void {
+    this.act(setEvent(this.view, id, at), at ? this.eventWords(at) : t('Години більше немає', 'No set hour any more'))
+    this.emit()
+  }
+  bellAt(id: Id, bell: Clock | null): void {
+    const now = this.now(), when = bell && `${onDay(bell.day, clockOf(now.at, now.zone).day)} ${atTime(bell.min)}`
+    this.act(setBell(this.view, id, bell), when ? t(`Нагадаю ${when}`, `Reminder ${when}`) : t('Нагадування знято', 'Reminder removed'))
+    this.emit()
+  }
+  /** Відповідь на нагадування. Своє нагадування після відповіді зникає всюди, тож інші пристрої мовчать. */
+  answerBell(id: Id, how: 'ok' | 'start' | 'tomorrow' | number): void {
+    const card = this.card(id), view = this.view
+    if (!card) { this.bar(null); return }
+    if (typeof how === 'number' || how === 'tomorrow') {
+      const set = how === 'tomorrow' ? tomorrowBell(view, id) : later(view, id, how)
+      this.act(set)
+      const bell = this.card(id)?.bell
+      if (bell) this.slip(t(`Нагадаю ${onDay(bell.day, clockOf(view.now.at, view.now.zone).day)} ${atTime(bell.min)}`, `Reminder ${onDay(bell.day, clockOf(view.now.at, view.now.zone).day)} ${atTime(bell.min)}`), false)
+      this.bar(null)
+      return
+    }
+    if (card.bell) this.act(setBell(view, id, null))
+    if (how === 'start') this.startCard(id); else this.bar(null)
+  }
+  /** Людина натиснула на сповіщення: показати саме те, про що воно. */
+  remind(notice: string): void {
+    if (this.isDemo || this.ui.lesson || this.ui.over?.k === 'start') return
+    const m = notice.match(/^(event|bell):(.+):\d{4}-\d\d-\d\dT\d{4}(?::\d+)?$/), card = m && this.card(m[2]!)
+    if (m && card && ['open', 'waiting', 'sleeping'].includes(card.state)) { this.set({ over: null, place: 'day', day: null }); this.bar({ k: 'notice', id: card.id, kind: m[1] as 'event' | 'bell' }) }
+    else if (notice.startsWith('day:') && morningItems(this.view).length) { this.set({ over: null, place: 'day', day: null }); this.bar({ k: 'today' }) }
   }
 
   /** Записати вже зроблене: «зробив щойно». */

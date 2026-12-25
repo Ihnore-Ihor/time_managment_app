@@ -22,6 +22,7 @@ const STATUS: Record<ErrorCode, number> = {
   "too-many-invites": 409,
   "last-owner": 409,
   "not-ready": 503,
+  "push-failed": 502,
   server: 500,
 };
 
@@ -48,6 +49,7 @@ const MESSAGE: Record<ErrorCode, string> = {
   "too-many-invites": "Забагато невикористаних запрошень. Скасуй старе.",
   "last-owner": "Власник не може призупинити сам себе.",
   "not-ready": "Сервер ще не налаштовано: немає власницького коду.",
+  "push-failed": "Служба сповіщень не прийняла. Вимкни сповіщення тут і ввімкни знову.",
   server: "На сервері щось зламалося. Дані на пристрої цілі.",
 };
 

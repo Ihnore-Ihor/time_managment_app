@@ -2,6 +2,9 @@
 import worker, { Person as RealPerson, Registry as RealRegistry, type Env } from "../../src/worker.ts";
 
 let shift = 0;
+/** Служби сповіщень Google й Apple у тестах немає: конверти складаємо сюди. */
+let posted: { url: string; headers: Record<string, string>; body: string }[] = [];
+let answer = 201;
 
 /** Лічить записані рядки так, як їх рахує Cloudflare. */
 function counting(sql: SqlStorage, count: { written: number }): SqlStorage {
@@ -29,13 +32,24 @@ export class Person extends RealPerson {
   protected override now(): number {
     return Date.now() + shift;
   }
-  override fetch(request: Request): Response {
+  protected override async post(url: string, init: { headers: Record<string, string>; body: Uint8Array }): Promise<{ status: number }> {
+    if (answer === 0) throw new TypeError("network");
+    posted.push({ url, headers: init.headers, body: btoa(String.fromCharCode(...init.body)) });
+    return { status: answer };
+  }
+  override async fetch(request: Request): Promise<Response> {
+    if (request.url.endsWith("/alarm")) {
+      const at = await this.ctx.storage.getAlarm();
+      await this.ctx.storage.deleteAlarm();
+      await this.alarm();
+      return Response.json({ was: at === null ? null : at + shift, next: await this.ctx.storage.getAlarm().then((next) => next === null ? null : next + shift) });
+    }
     if (request.url.endsWith("/cost")) return Response.json({ ...this.count, bytes: this.ctx.storage.sql.databaseSize });
     return dump(this.ctx.storage.sql);
   }
 }
 
-const TABLES = ["people", "invites", "links", "failures", "meta", "devices", "records", "agents", "agent_keys", "agent_adds", "agent_codes"];
+const TABLES = ["pushes", "heard", "secrets", "people", "invites", "links", "failures", "meta", "devices", "records", "agents", "agent_keys", "agent_adds", "agent_codes"];
 
 function dump(sql: SqlStorage): Response {
   const known = new Set(sql.exec<{ name: string }>("SELECT name FROM sqlite_master").toArray().map((row) => row.name));
@@ -59,6 +73,15 @@ export default {
     if (url.pathname === "/test/shift") {
       shift = Number(url.searchParams.get("ms"));
       return new Response(null);
+    }
+    if (url.pathname === "/test/pushes") {
+      const list = posted;
+      posted = [];
+      answer = Number(url.searchParams.get("answer") ?? 201);
+      return Response.json(list);
+    }
+    if (url.pathname === "/test/alarm") {
+      return env.PERSON.get(env.PERSON.idFromString(url.searchParams.get("person")!)).fetch("http://x/alarm");
     }
     if (url.pathname === "/test/cost") {
       return env.PERSON.get(env.PERSON.idFromString(url.searchParams.get("person")!)).fetch("http://x/cost");

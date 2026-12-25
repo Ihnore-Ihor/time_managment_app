@@ -126,6 +126,7 @@ export type ErrorCode =
   | "too-many-invites"
   | "last-owner"
   | "not-ready"
+  | "push-failed"
   | "server";
 
 export interface ErrorBody {

@@ -1,45 +1,28 @@
 /** Усі слова про час, дні й місця. Числа рахує packages/rules, тут вони лише стають реченнями. */
 import { addDays, daysBetween, weekday, type CapWhy, type Card, type Day, type Direction, type Goal, type Min, type Move, type Reason, type World } from '@app/rules'
 import { count, isEn, plural, t } from '@app/lang'
+import { cap, date, dayName, dur, month, MONTHS_EN, num, onDay, plainDay, type Week } from '@app/lang/days'
 import { named } from './data/home.ts'
 
-export { count, plural }
+export { cap, count, date, dayName, dur, onDay, plainDay, plural }
+export { atTime, hhmm } from '@app/lang/days'
 
-/** «1 год 15 хв», "1 h 15 min". Дрібнішого за п'ять хвилин на око не буває. */
-export function dur(min: Min): string {
-  const m = Math.max(0, Math.round(min)), H = t('год', 'h'), M = t('хв', 'min')
-  if (m < 60) return `${m} ${M}`
-  const h = Math.floor(m / 60), r = m % 60
-  return r ? `${h} ${H} ${r} ${M}` : `${h} ${H}`
-}
 /** Для місць, де точність зайва: до п'яти хвилин. */
 export const about = (min: Min): string => dur(Math.max(5, Math.round(min / 5) * 5))
 export const hours = (min: Min): string => (min < 60 ? dur(min) : `${Math.round(min / 60)} ${t('год', 'h')}`)
 
-type Week = [string, string, string, string, string, string, string]
-const DAYS: Week = ['понеділок', 'вівторок', 'середа', 'четвер', 'пʼятниця', 'субота', 'неділя']
-const ON: Week = ['у понеділок', 'у вівторок', 'у середу', 'у четвер', 'у пʼятницю', 'у суботу', 'у неділю']
 const TO: Week = ['на понеділок', 'на вівторок', 'на середу', 'на четвер', 'на пʼятницю', 'на суботу', 'на неділю']
 const TILL: Week = ['до понеділка', 'до вівторка', 'до середи', 'до четверга', 'до пʼятниці', 'до суботи', 'до неділі']
 const SHORT: Week = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд']
-const MONTHS = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня']
-const DAYS_EN: Week = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const SHORT_EN: Week = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
-const month = (day: Day) => Number(day.slice(5, 7)) - 1
-const num = (day: Day) => Number(day.slice(8))
-
-export const cap = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s)
 /** Мала літера на початку. Англійське I («I'll») лишається великим. */
 export const lower = (s: string) => (s && !/^I\b/.test(s) ? s[0]!.toLowerCase() + s.slice(1) : s)
 /** Чужий текст після двокрапки: українською з малої, англійською як записано. */
 export const after = (s: string) => (isEn() ? s : lower(s))
 
-/** «3 січня», "January 3". */
-export const date = (day: Day) => (isEn() ? `${MONTHS_EN[month(day)]} ${num(day)}` : `${num(day)} ${MONTHS[month(day)]}`)
 /** Назва дня за номером від понеділка: «Пн», "Mon". */
-export const shortDay = (i: number) => (isEn() ? DAYS_EN[i]!.slice(0, 3) : SHORT[i]!)
-export const dayName = (day: Day) => (isEn() ? DAYS_EN : DAYS)[weekday(day)]!
+export const shortDay = (i: number) => (isEn() ? SHORT_EN : SHORT)[i]!
 export const dayTitle = (day: Day) => `${cap(dayName(day))}, ${date(day)}`
 /** Заголовок аркуша, що влазить у room літер: «Понеділок, 21 грудня», «Пн, 21 грудня» або «Пн, 21»; "Mon, Dec 21", "Mon 21". */
 export function dayHead(day: Day, room: number): string {
@@ -48,12 +31,6 @@ export function dayHead(day: Day, room: number): string {
   return names.find(n => n.length <= room) ?? `${short}${t(',', '')} ${num(day)}`
 }
 
-/** «завтра», «у четвер»; "tomorrow", "Thursday", "January 3": день без прийменника там, де він англійською зайвий. */
-export function plainDay(day: Day, now: Day): string {
-  if (!isEn()) return onDay(day, now)
-  const n = daysBetween(now, day)
-  return n === 0 ? 'today' : n === 1 ? 'tomorrow' : n === -1 ? 'yesterday' : n > 1 && n < 7 ? dayName(day) : date(day)
-}
 /** День як назва кнопки: «Середу», "Wednesday". */
 export const whichDay = (day: Day, now: Day): string => cap(plainDay(day, now).replace(/^у /, ''))
 /** «на завтра», «на четвер», «на 3 січня»; "for tomorrow". */
@@ -61,12 +38,6 @@ export function toDay(day: Day, now: Day): string {
   if (isEn()) return `for ${plainDay(day, now)}`
   const n = daysBetween(now, day)
   return n === 0 ? 'на сьогодні' : n === 1 ? 'на завтра' : n > 1 && n < 7 ? TO[weekday(day)]! : `на ${date(day)}`
-}
-/** «завтра», «у четвер», «3 січня»; "tomorrow", "on Thursday", "on January 3". */
-export function onDay(day: Day, now: Day): string {
-  const n = daysBetween(now, day)
-  if (isEn()) return n >= -1 && n <= 1 ? plainDay(day, now) : `on ${plainDay(day, now)}`
-  return n === 0 ? 'сьогодні' : n === 1 ? 'завтра' : n === -1 ? 'вчора' : n > 1 && n < 7 ? ON[weekday(day)]! : date(day)
 }
 /** Строк: «до пʼятниці», "by Friday". */
 export function tillDay(day: Day, now: Day): string {
@@ -97,6 +68,7 @@ export function where(world: World, card: Pick<Card, 'directionId'>): string {
 /** Чому Майстер радить саме цю справу. */
 export function reason(why: Reason): string {
   switch (why) {
+    case 'event': return t('має свою годину', 'has its own hour')
     case 'due': return t('має строк', 'has a deadline')
     case 'leftover': return t('не дійшла черга минулого разу', `didn't get its turn last time`)
     case 'started': return t('вже почата', 'already started')

@@ -77,7 +77,7 @@ export function historyOf(world: World, now: Now): History {
   const little: Point[] = []
   const blind: { x: number; w: number }[] = []
   for (const c of done) {
-    if (c.timebox) continue // межа часу не є оцінкою
+    if (c.timebox || c.at) continue // межа часу й тривалість чужої події не є оцінкою
     const w = weightOf(c, L)
     if (c.estimateMin) {
       (c.estimateMin <= L.smallMin ? little : points).push({
@@ -125,7 +125,7 @@ export function roundMin(min: Min): Min {
 /** Прогноз усієї картки, без урахування вже зробленого. */
 export function forecast(card: Card, h: History): Forecast {
   const unsure = h.known < h.limits.knowsAfter
-  if (card.timebox && card.estimateMin) {
+  if ((card.timebox || card.at) && card.estimateMin) { // подія триває стільки, скільки триває: запас тут ні до чого
     return { min: card.estimateMin, low: card.estimateMin, high: card.estimateMin, basis: 'box', unsure: false }
   }
   const blind = !card.estimateMin
@@ -148,7 +148,7 @@ export function similar(world: World, card: Card, limit = 3): Card[] {
   const scored: { c: Card; s: number }[] = []
   for (const id in world.cards) {
     const c = world.cards[id]!
-    if (c.id === card.id || c.state !== 'done' || !c.actualMin || !c.estimateMin || c.excluded || c.timebox) continue
+    if (c.id === card.id || c.state !== 'done' || !c.actualMin || !c.estimateMin || c.excluded || c.timebox || c.at) continue
     let s = 0
     for (const w of stems(c.title)) if (words.has(w)) s += 2
     if (s === 0) continue // самий лише тип не робить справи схожими
@@ -171,7 +171,7 @@ export function sumForecast(cards: { card: Card; leftMin: Min }[], h: History): 
   let mean = 0
   let vari = 0
   for (const { card, leftMin } of cards) {
-    if (card.timebox) { mean += leftMin; continue }
+    if (card.timebox || card.at) { mean += leftMin; continue }
     const s = (card.type && h.spreadByType[card.type]) ?? h.spread
     const m = leftMin * Math.exp((s * s) / 2)
     mean += m

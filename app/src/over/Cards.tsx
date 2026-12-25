@@ -6,6 +6,7 @@ import { count, dur, onDay } from '../text.ts'
 import { Hull } from '@app/cards'
 import { Act, Choice, Dialog } from '../ui/bits.tsx'
 import { Sizes } from '../bar/Bar.tsx'
+import { Times } from './Times.tsx'
 import { t } from '@app/lang'
 
 const types = (): [WorkType, string][] => [['routine', t('Рутина', 'Routine')], ['assembly', t('Збирання', 'Assembly')], ['scout', t('Розвідка', 'Scouting')], ['repair', t('Лагодження', 'Repair')], ['craft', t('Творення', 'Making')], ['talk', t('Розмова', 'Talking')]]
@@ -56,7 +57,7 @@ export function CardSheet({ id }: { id: Id }) {
       <fieldset className="choice"><legend>{t(`Скільки забере${card.estimateMin ? `: ${dur(card.estimateMin)}` : ''}`, `How long it takes${card.estimateMin ? `: ${dur(card.estimateMin)}` : ''}`)}</legend>
         <Sizes value={card.estimateMin} onPick={m => set({ estimateMin: m, estimateGuessed: false })} />
         <label className="tick"><input type="checkbox" checked={card.timebox} disabled={!card.estimateMin} onChange={e => set({ timebox: e.target.checked })} /><span>{t('Рівно стільки й стоп, навіть якщо не закінчу', 'Exactly this long, then stop, finished or not')}</span></label>
-        {!card.timebox && <p className="hint">{t(`Міра Майстра: ${dur(f.min)}${f.basis === 'blind' ? ', бо оцінки ще немає' : ''}.${past ? ` Схоже «${past.title}» забрало ${dur(past.actualMin!)}, а думалось ${dur(past.estimateMin!)}.` : ''}`, `Shipwright's measure: ${dur(f.min)}${f.basis === 'blind' ? `, since there's no guess yet` : ''}.${past ? ` The similar “${past.title}” took ${dur(past.actualMin!)}, though you guessed ${dur(past.estimateMin!)}.` : ''}`)}</p>}
+        {!card.timebox && !card.at && <p className="hint">{t(`Міра Майстра: ${dur(f.min)}${f.basis === 'blind' ? ', бо оцінки ще немає' : ''}.${past ? ` Схоже «${past.title}» забрало ${dur(past.actualMin!)}, а думалось ${dur(past.estimateMin!)}.` : ''}`, `Shipwright's measure: ${dur(f.min)}${f.basis === 'blind' ? `, since there's no guess yet` : ''}.${past ? ` The similar “${past.title}” took ${dur(past.actualMin!)}, though you guessed ${dur(past.estimateMin!)}.` : ''}`)}</p>}
       </fieldset>
       <Line label={t('Перший крок', 'First step')} value={card.firstStep} placeholder={t('Рух, який можна почати за дві хвилини', 'A move you can start within two minutes')} onSave={v => set({ firstStep: v })} />
       <Line label={t('Готово, коли', 'Done when')} value={card.doneWhen} placeholder={t('Як ти це побачиш', `How you'll know`)} onSave={v => set({ doneWhen: v })} />
@@ -64,7 +65,7 @@ export function CardSheet({ id }: { id: Id }) {
         <ul className="checks">{card.checks.map(c => <li key={c.id}><label><input type="checkbox" checked={c.done} onChange={e => set({ checks: card.checks.map(x => (x.id === c.id ? { ...x, done: e.target.checked } : x)) })} /><span>{c.title}</span></label><button type="button" className="x" aria-label={t(`Прибрати «${c.title}»`, `Remove “${c.title}”`)} onClick={() => set({ checks: card.checks.filter(x => x.id !== c.id) })}>{t('Прибрати', 'Remove')}</button></li>)}</ul>
         <form className="add-line" onSubmit={e => { e.preventDefault(); if (check.trim()) { set({ checks: [...card.checks, { id: crypto.randomUUID().slice(0, 8), title: check.trim(), done: false }] }); setCheck('') } }}><input type="text" value={check} onChange={e => setCheck(e.target.value)} placeholder={t('Ще крок', 'One more step')} aria-label={t('Ще крок', 'One more step')} />{check.trim() && <button type="submit" className="x">{t('Додати', 'Add')}</button>}</form>
       </fieldset>
-      <label className="line-field"><span>{t('Зробити до (строк)', 'Due by')}</span><input type="date" value={card.due ?? ''} onChange={e => set({ due: e.target.value || null })} /></label>
+      <Times card={card} />
       {(card.state === 'waiting' || card.state === 'sleeping') && <p className="hint">{card.state === 'waiting' ? t('Чекає', 'Waiting') : t('Спить', 'Asleep')}{card.until ? t(`, повернеться ${onDay(card.until, view.day)}`, `, back ${onDay(card.until, view.day)}`) : t(', доки не покличеш', ' until you call it')}. <button type="button" className="txt" onClick={() => app.restore(id)}>{t('Повернути зараз', 'Bring it back now')}</button></p>}
       <Choice label={t('Повторюється', 'Repeats')} value={card.repeat?.everyDays ?? 0} options={[[0, t('Ні', 'No')], [1, t('Щодня', 'Every day')], [2, t('Через день', 'Every other day')], [3, t('Кожні три дні', 'Every three days')], [7, t('Щотижня', 'Every week')], [30, t('Щомісяця', 'Every month')]]} onPick={n => set({ repeat: n ? { everyDays: n, from: card.repeat?.from ?? 'done' } : null })} />
       {card.repeat && <Choice label={t('Наступна рахується', 'The next one counts')} value={card.repeat.from} options={[['done', t('Відколи зроблено', `From when it's done`)], ['calendar', t('За календарем', 'By the calendar')]]} onPick={from => set({ repeat: { everyDays: card.repeat!.everyDays, from } })} />}

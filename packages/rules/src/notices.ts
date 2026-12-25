@@ -2,7 +2,7 @@ import { capacityOf, countedOn, homeOn, kindOf } from './capacity.ts'
 import { clockOf, eventDay, instantAt, isEventOn } from './event.ts'
 import { deadlines } from './goals.ts'
 import { forecast } from './forecast.ts'
-import { addDays, daysBetween, instantOf } from './time.ts'
+import { addDays, dayAt, daysBetween, instantOf } from './time.ts'
 import { restUntil, timer } from './timer.ts'
 import { dayRec, goalAwake, goalOf, isHome } from './world.ts'
 import { running, type View } from './view.ts'
@@ -250,6 +250,12 @@ export function ringing(view: View, heard: Heard = () => false, sent = 0): Notic
 
 /** Чи рахується це сповіщення в денний запас. */
 export const fromApp = (n: Notice): boolean => n.kind !== 'event' && n.kind !== 'bell'
+/** Скільки разів програма вже озвалась сама цього дня. log: що й коли звучало. */
+export function saidToday(view: View, log: Iterable<[string, Ms]>): number {
+  let n = 0
+  for (const [key, at] of log) if (/^(day|limit|forgot|box|hard):/.test(key) && dayAt(at, view.now.zone, view.world.me.dayStartMin) === view.day) n++
+  return n
+}
 /** Усе, що після цього сповіщення вже сказано. */
 export const keysOf = (n: Notice): string[] => [n.id, ...n.items.map(i => i.key)]
 

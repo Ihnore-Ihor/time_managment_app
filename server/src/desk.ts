@@ -3,7 +3,7 @@
  * сервера. Він бачить той самий світ, кличе ті самі правила й надсилає зміни
  * тим самим шляхом, що й телефон. Окремого входу до даних немає.
  */
-import { look } from "../../packages/rules/src/index.ts";
+import { look, type View } from "../../packages/rules/src/index.ts";
 import { newId, sha256Text } from "../../packages/sync/src/bytes.ts";
 import type { Op, SyncResponse } from "../../packages/sync/src/protocol.ts";
 import type { Commit, Snapshot, Storage } from "../../packages/sync/src/storage.ts";
@@ -44,6 +44,21 @@ export class Desk {
 
   constructor(private readonly room: Room) {}
 
+  /** Світ, яким він є зараз: для сповіщень. null: базу не прочитати. */
+  see(zone: string): Promise<View | null> {
+    const turn = this.tail.then(async () => {
+      let view: View | null = null;
+      try {
+        if (!(await this.fresh())) view = this.view(zone);
+        return view;
+      } finally {
+        if (!view) this.forget();
+      }
+    });
+    this.tail = turn.catch(() => {});
+    return turn;
+  }
+
   /** По одній дії за раз: Claude може кликати кілька одночасно, а рахувати вони мають від того самого дня. */
   run(name: string, input: string, zone: string): Promise<Answer> {
     const turn = this.tail.then(async () => {
@@ -52,10 +67,7 @@ export class Desk {
         return (answer = await this.act(name, input, zone));
       } finally {
         // У пам'яті могло лишитися незаписане: наступна дія почне з бази.
-        if (!answer || answer.error) {
-          this.store = null;
-          this.cursor = 0;
-        }
+        if (!answer || answer.error) this.forget();
       }
     });
     this.tail = turn.catch(() => {});
@@ -73,22 +85,33 @@ export class Desk {
     const before = key && this.room.answered(key);
     if (before) return say(before);
 
-    this.store ??= await WorldStore.open({ storage: new NoStorage(), wall: () => this.room.now() });
-    const pulled = await this.sync();
+    const pulled = await this.fresh();
     if (pulled) return pulled;
-    const world = this.store.world();
-    const view = look(world, { at: this.store.store.now(), zone: world.me.zone ?? zone });
+    const view = this.view(zone);
     const answer = tool.run(view, args, newId);
     if (typeof answer === "string") return say(answer, true);
     const heavy = tooHeavy(view, answer.changes);
     if (heavy) return say(heavy, true);
 
-    await this.store.apply(answer.changes);
+    await this.store!.apply(answer.changes);
     const pushed = await this.sync();
     if (pushed) return pushed;
-    const done = say(answer.data(look(this.store.world(), view.now)));
+    const done = say(answer.data(look(this.store!.world(), view.now)));
     if (key) this.room.remember(key, done.ok.text);
     return done;
+  }
+
+  private async fresh(): Promise<Result<never> | null> {
+    this.store ??= await WorldStore.open({ storage: new NoStorage(), wall: () => this.room.now() });
+    return this.sync();
+  }
+  private view(zone: string): View {
+    const world = this.store!.world();
+    return look(world, { at: this.store!.store.now(), zone: world.me.zone ?? zone });
+  }
+  private forget(): void {
+    this.store = null;
+    this.cursor = 0;
   }
 
   /** Надіслати своє й забрати чуже. Повертає відмову, якщо база її дала. */

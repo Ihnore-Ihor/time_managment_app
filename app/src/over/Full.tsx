@@ -1,14 +1,15 @@
 /** Екрани на весь зріст: одна справа, мало сил, вечір, кістка в горлі, спуск, повернення. Тло дає верф. */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  addDays, dayRec, dropDates, endOf, forecastOf, goalState, kindOf, liveCards, scoreOf, spentOn, timer, welcome, cleanStart,
+  addDays, dayRec, dropDates, endOf, forecastOf, goalState, isAhead, isEventOn, kindOf, liveCards, scoreOf, spentOn, timer, welcome, cleanStart,
   type Card, type Id,
 } from '@app/rules'
 import { app, local, useApp, type Over } from '../data/app.ts'
-import { after, cap, dur, nextDays, onDay, plainDay, plural, where } from '../text.ts'
+import { after, cap, dur, hhmm, nextDays, onDay, plainDay, plural, where } from '../text.ts'
 import { Act } from '../ui/bits.tsx'
 import { anim, calm, clamp } from '../ui/motion.ts'
 import { t } from '@app/lang'
+import { noticeText } from '@app/lang/notice'
 
 /** Фокус переходить на перший зміст екрана, щоб клавіатура й читач одразу були на місці. */
 function useArrive(delay = 0) {
@@ -26,7 +27,7 @@ const Screen = ({ name, cls, children, delay }: { name: string; cls: string; chi
 /* ---------- одна справа ---------- */
 
 export function Focus() {
-  const { view, ui } = useApp(), run = timer(view)
+  const { view, ui } = useApp(), run = timer(view), notice = ui.bar?.k === 'notice' ? ui.bar : null
   const card = run && view.world.cards[run.session.cardId]
   if (!run || !card) return null
   const total = run.totalMin + Math.max(0, run.leftMin), part = clamp(run.totalMin / Math.max(5, total)), f = forecastOf(view, card).min
@@ -46,11 +47,19 @@ export function Focus() {
           <p className="usual">{card.timebox ? t(`Рівно ${dur(f)}`, `Exactly ${dur(f)}`) : t(`Міра ${dur(f)}`, `Measured ${dur(f)}`)}{run.totalMin > run.min + 1 ? t(`, разом уже ${dur(run.totalMin)}`, `, ${dur(run.totalMin)} in total`) : ''}</p>
         </div>
       </div>
+      {notice && <Ring id={notice.id} kind={notice.kind} />}
       {signal && <p className="signal" role="status">{signal}</p>}
-      {wip && !signal && <p className="signal">{t(`Уже почато ще «${wip.title}». Може, спершу закрити її?`, `“${wip.title}” is under way too. Maybe finish that one first?`)}</p>}
+      {wip && !signal && !notice && <p className="signal">{t(`Уже почато ще «${wip.title}». Може, спершу закрити її?`, `“${wip.title}” is under way too. Maybe finish that one first?`)}</p>}
       <div className="acts"><Act main onClick={() => app.finishCard(card.id)}><span data-first>{t('Зроблено', 'Done')}</span></Act><Act onClick={() => app.stopTimer()}>{t('Пауза', 'Pause')}</Act><Act onClick={() => app.set({ small: true })}>{t('До аркуша', 'To the sheet')}</Act></div>
     </Screen>
   )
+}
+
+/** Нагадування посеред роботи: таймер іде далі, людина вирішує сама. */
+function Ring({ id, kind }: { id: Id; kind: 'event' | 'bell' }) {
+  const { view } = useApp(), text = view.world.cards[id] && noticeText(view, { kind, cardId: id, items: [], signal: null })
+  if (!text) return null
+  return <div className="signal ring" role="alert"><p><b>{text.title}.</b> {text.body}.</p><div className="acts"><Act onClick={() => app.answerBell(id, 'ok')}>{t('Зрозуміло', 'Got it')}</Act><Act onClick={() => app.answerBell(id, 10)}>{t('За 10 хв', 'In 10 min')}</Act></div></div>
 }
 
 /* ---------- мало сил ---------- */
@@ -80,14 +89,17 @@ export function Evening() {
   const planned = (view.byDay.get(next) ?? []).filter(p => p.offAt === null).map(p => view.world.cards[p.cardId]!)
   const [step, setStep] = useState(''), [said, setSaid] = useState(false), [pick, setPick] = useState<Id | null>(null)
   // Найімовірніше завтрашнє перше: те, що почато сьогодні, або що проситься найбільше.
-  const list = liveCards(view).filter(c => c.state === 'open').map(c => ({ c, s: scoreOf(view, c, next).score + (spentOn(view, c.id, view.day) > 0 ? 200 : 0) + (planned.includes(c) ? 100 : 0) })).sort((a, b) => b.s - a.s).slice(0, 3).map(x => x.c)
+  const list = liveCards(view).filter(c => c.state === 'open' && !isAhead(view.world, c, next)).map(c => ({ c, s: scoreOf(view, c, next).score + (spentOn(view, c.id, view.day) > 0 ? 200 : 0) + (planned.includes(c) ? 100 : 0) })).sort((a, b) => b.s - a.s).slice(0, 3).map(x => x.c)
   const first = view.world.cards[pick ?? ''] ?? list[0]
+  // Те, що завтра станеться саме: знати про це ввечері спокійніше, ніж згадати вночі.
+  const events = Object.values(view.world.cards).filter(c => (c.state === 'open' || c.state === 'sleeping') && isEventOn(view.world, c, tomorrow)).sort((a, b) => a.at!.min - b.at!.min)
   const done = end.doneIds.map(id => view.world.cards[id]!)
   return (
     <Screen name={t('Вечір', 'Evening')} cls="eve" delay={calm() || rec.closedAt === null || view.now.at - rec.closedAt > 5000 ? 0 : 700}>
       <h2 data-first tabIndex={-1}>{t('На сьогодні все', `That's all for today`)}</h2>
       {done.length ? <ul>{done.map(c => <li key={c.id}>{c.title}</li>)}</ul> : <p>{t('День без дощок теж день.', 'A day without planks is still a day.')}</p>}
       <p>{end.overMin > 10 ? rest ? t(`Понад метр вийшло ${dur(end.overMin)}. Завтра вихідний.`, `You went ${dur(end.overMin)} past the ruler. Tomorrow is a day off.`) : t(`Понад метр вийшло ${dur(end.overMin)}, тож завтра він коротший.`, `You went ${dur(end.overMin)} past the ruler, so tomorrow's is shorter.`) : rest ? t('Решта знов у воді. Завтра вихідний.', 'The rest is back in the water. Tomorrow is a day off.') : t('Решта знов у воді. Завтра буде чистий аркуш.', 'The rest is back in the water. Tomorrow starts with a clean sheet.')}</p>
+      {events.length > 0 && <p className="fw">{t('Завтра: ', 'Tomorrow: ')}{events.map(c => `${hhmm(c.at!.min)} ${c.title}`).join(', ')}.</p>}
       {first && !said && (
         <form className="morrow" onSubmit={e => { e.preventDefault(); app.tomorrowFirst(first.id, step.trim(), next); setSaid(true) }}>
           <p>{t(`${cap(onDay(next, view.day))} почну з:`, `${cap(onDay(next, view.day))} I'll start with:`)}</p>

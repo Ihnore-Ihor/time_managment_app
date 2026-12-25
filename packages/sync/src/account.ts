@@ -56,6 +56,16 @@ export interface PersonInfo {
   blocked: boolean;
 }
 
+/** Підписка браузера на сповіщення. names: чи можна писати назви справ. */
+export interface PushTo {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  language: Language;
+  names: boolean;
+  zone: string;
+}
+
 export type AccountProblem =
   /** Код запрошення або пристрою написано не повністю чи з чужими знаками. */
   | "bad-code-shape"
@@ -220,6 +230,27 @@ export class Account<S extends Schema> {
   /** Забрати в Claude доступ. Діє одразу; те, що він уже записав, лишається. */
   async disconnectAgent(id: string): Promise<void> {
     await this.authed("DELETE", `/api/agents/${encodeURIComponent(id)}`);
+  }
+
+  // ── Сповіщення ────────────────────────────────────────────────────────
+
+  /** Ключ, яким браузер упізнає саме цей сервер. */
+  pushKey(): Promise<string> {
+    return this.authed<{ key: string }>("GET", "/api/push").then((body) => body.key);
+  }
+
+  /** Куди надсилати сповіщення на цей пристрій. Повторний виклик замінює попередній. */
+  async setPush(to: PushTo): Promise<void> {
+    await this.authed("PUT", "/api/push", to);
+  }
+
+  async dropPush(): Promise<void> {
+    await this.authed("DELETE", "/api/push");
+  }
+
+  /** Надіслати на цей пристрій одне пробне. */
+  async testPush(): Promise<void> {
+    await this.authed("POST", "/api/push/test", {});
   }
 
   /** Вийти на цьому пристрої. Дані лишаються, якщо не попросити стерти. */

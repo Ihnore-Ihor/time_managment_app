@@ -7,6 +7,7 @@ import { newCode, hashCode, INVITE_LENGTH, LINK_LENGTH } from "../../packages/sy
 import { randomNode } from "../../packages/sync/src/bytes.ts";
 import { LIMITS, type Language } from "../../packages/sync/src/protocol.ts";
 import { failure, type Result } from "./errors.ts";
+import { newVapid, type Vapid } from "./push.ts";
 
 export type Role = "owner" | "friend";
 
@@ -62,6 +63,7 @@ export class Registry extends DurableObject<unknown> {
         code TEXT PRIMARY KEY, person TEXT NOT NULL, expires INTEGER NOT NULL,
         device TEXT NOT NULL, zone TEXT NOT NULL, language TEXT NOT NULL, request TEXT
       ) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS secrets (name TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS failures (
         address TEXT PRIMARY KEY, count INTEGER NOT NULL, until INTEGER NOT NULL
       ) WITHOUT ROWID;
@@ -74,6 +76,16 @@ export class Registry extends DurableObject<unknown> {
 
   health(): { owner: boolean } {
     return { owner: this.hasOwner() };
+  }
+
+  /** Ключі для сповіщень сервер робить собі сам, коли їх уперше просять. Міняти їх не можна: злетять усі підписки. */
+  async vapid(): Promise<Vapid> {
+    const read = () => this.sql.exec<{ value: string }>("SELECT value FROM secrets WHERE name = 'vapid'").toArray()[0]?.value;
+    if (read() === undefined) {
+      const made = JSON.stringify(await newVapid());
+      this.sql.exec("INSERT INTO secrets (name, value) VALUES ('vapid', ?) ON CONFLICT (name) DO NOTHING", made);
+    }
+    return JSON.parse(read()!) as Vapid;
   }
 
   private hasOwner(): boolean {

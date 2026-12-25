@@ -7,7 +7,7 @@ export type { EngineOptions, SyncPhase, SyncStatus } from "./engine.ts";
 export { HttpTransport, NetworkError, ServerError } from "./transport.ts";
 export type { Credentials, HttpOptions, SyncTransport } from "./transport.ts";
 export { Account, AccountError, RecoveryWordsError } from "./account.ts";
-export type { AccountInfo, AccountProblem, AgentInfo, DeviceInfo, InviteInfo, PersonInfo } from "./account.ts";
+export type { AccountInfo, AccountProblem, AgentInfo, DeviceInfo, InviteInfo, PersonInfo, PushTo } from "./account.ts";
 export { BackupError, exportBackup, importBackup } from "./backup.ts";
 export type { BackupProblem, ImportResult } from "./backup.ts";
 export { formatCode, normalizeCode, INVITE_LENGTH, LINK_LENGTH } from "./codes.ts";
