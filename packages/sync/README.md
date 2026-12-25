@@ -62,6 +62,7 @@ if (result.ok) world.apply(result.changes);                          // екра
 | Повернутися за 12 словами | `account.recover({ words, deviceName })`; підказки `suggestWords("кор")` |
 | Пристрої, відключення, стирання загубленого | `devices()`, `revokeDevice(id, true)` |
 | Дозволити Claude бачити план і вносити зміни (8 знаків, 10 хвилин) | `account.createAgentCode(language)`; хто підключений: `agents()`, забрати доступ: `disconnectAgent(id)` |
+| Сповіщення на цей пристрій | `pushKey()` → підписка браузера → `setPush({ endpoint, p256dh, auth, language, names, zone })`; `testPush()`, `dropPush()` |
 | Вийти, стерти запис | `signOut({ wipe })`, `deleteAccount()` |
 | Власник: запрошення й люди | `createInvite("для Олі")`, `invites()`, `cancelInvite(id)`, `people()`, `setBlocked(id, true)` |
 
