@@ -2,12 +2,13 @@ import { roundMin } from './forecast.ts'
 import {
   capacityOf, countedOn, dayState, kindOf, levelOf, loadOf, usualFree, type Level,
 } from './capacity.ts'
-import { addDays, daysBetween, weekday, weekOf } from './time.ts'
+import { calendarDay, eventDay, isAhead, isEventOn } from './event.ts'
+import { addDays, daysBetween, instantOf, weekday, weekOf } from './time.ts'
 import { apply, dayRec, energyOf, goalOf, isHome, isLive, repeatRoot, weekRec } from './world.ts'
 import {
   dueMatters, forecastOf, leftOf, liveCards, look, returnsOf, running, spentOn, stageOf, workedOn, type View,
 } from './view.ts'
-import type { Card, Change, Day, Id, Min, OffWhy, Placement } from './types.ts'
+import type { Card, Change, Day, Happening, Id, Min, Ms, OffWhy, Placement } from './types.ts'
 
 /** Вихід, який можна натиснути одразу. Відмови без жодного виходу не буває. */
 export type Option =
@@ -45,7 +46,7 @@ export function activeOn(view: View, day: Day): Placement[] {
 function leaveOthers(view: View, card: Card, day: Day): Change[] {
   const live = running(view.world)
   return (view.byCard.get(card.id) ?? [])
-    .filter(p => p.offAt === null && p.day !== day && p.day >= view.day && spentOn(view, card.id, p.day) <= 0 && !(live?.cardId === card.id && p.day === view.day))
+    .filter(p => p.offAt === null && p.day !== day && p.day >= view.day && !isEventOn(view.world, card, p.day) && spentOn(view, card.id, p.day) <= 0 && !(live?.cardId === card.id && p.day === view.day))
     .map(p => ({ table: 'placements', id: p.id, set: { offAt: view.now.at, offWhy: 'later' } }))
 }
 
@@ -62,6 +63,26 @@ function put(view: View, card: Card, day: Day, portionMin: Min | null, over: boo
     },
     touch(view, card.id, card.state === 'open' ? {} : { state: 'open', until: null }),
   ]
+}
+
+/** Події стоять на аркуші першими, одна за одною за годинником. */
+const eventOrder = (view: View, at: Happening): Ms => {
+  const { dayStartMin } = view.world.me
+  return instantOf(eventDay(view.world, at), dayStartMin, view.now.zone, dayStartMin) + (at.min < dayStartMin ? at.min + 1440 : at.min) * 1000
+}
+
+function putEvent(view: View, card: Card, at: Happening): Change[] {
+  const day = eventDay(view.world, at)
+  return put(view, { ...card, at }, day, null, false).map(c => (c.table === 'placements' && c.id === placementId(card.id, day)
+    ? { ...c, set: { ...c.set, at: eventOrder(view, at) } } as Change : c))
+}
+
+/** Призначити подію або зняти годину (null). Подія одразу займає місце у своєму дні, навіть якщо він повний. */
+export function setEvent(view: View, cardId: Id, at: Happening | null): Change[] {
+  const card = view.world.cards[cardId]
+  if (!card || card.state === 'done' || card.state === 'released' || card.state === 'split') return []
+  const set = touch(view, cardId, { at })
+  return at && eventDay(view.world, at) >= view.day ? [...putEvent(view, card, at), set] : [set]
 }
 
 export function takeOff(view: View, cardId: Id, why: OffWhy, day: Day = view.day): Change[] {
@@ -88,6 +109,15 @@ export function place(view: View, cardId: Id, ask: PlaceAsk = {}): Outcome {
   }
   const portionMin = ask.portionMin ?? null
   const cap = capacityOf(view, day)
+  if (card.at && portionMin === null && eventDay(view.world, card.at) >= view.day) {
+    // Перекласти подію на інший день означає перенести її; почати раніше лише таймером не переносить.
+    const at = ask.day === undefined || isEventOn(view.world, card, day) ? card.at : { ...card.at, day: calendarDay(view.world, day, card.at.min) }
+    if (eventDay(view.world, at) === day) {
+      const { loadMin } = loadOf(view, day, { card, portionMin })
+      const changes = at === card.at ? putEvent(view, card, at) : setEvent(view, cardId, at)
+      return { ok: true, changes, level: levelOf({ ...loadOf(view, day), loadMin }, cap, view.limits.nearAt), loadMin, capMin: cap.min }
+    }
+  }
   const load = loadOf(view, day, { card, portionMin })
   const yes = (over: boolean): Outcome => ({
     ok: true, changes: put(view, card, day, portionMin, over, ask.nth),
@@ -157,7 +187,7 @@ function swapFor(view: View, card: Card, day: Day, portionMin: Min | null): Opti
   const live = running(view.world)
   const can = loadOf(view, day).cards.filter(c => {
     const k = view.world.cards[c.cardId]!
-    return !c.done && c.workedMin === 0 && c.cardId !== card.id && c.cardId !== live?.cardId
+    return !c.done && c.workedMin === 0 && c.cardId !== card.id && c.cardId !== live?.cardId && !isEventOn(view.world, k, day)
       && !(k.due !== null && k.due <= day && dueMatters(view, k))
       && view.world.placements[placementId(c.cardId, day)]?.offAt === null
   })
@@ -247,7 +277,7 @@ export function setToday(view: View, freeMin: Min): Change[] {
   return [{ table: 'days', id: view.day, set: { free: Math.max(0, freeMin) } }]
 }
 
-export type Reason = 'due' | 'leftover' | 'started' | 'focus' | 'goal' | 'pull' | 'old' | 'any'
+export type Reason = 'event' | 'due' | 'leftover' | 'started' | 'focus' | 'goal' | 'pull' | 'old' | 'any'
 
 /** Наскільки справа проситься на цей день і головна причина словами. */
 export function scoreOf(view: View, card: Card, day: Day = view.day): { score: number; why: Reason } {
@@ -255,6 +285,7 @@ export function scoreOf(view: View, card: Card, day: Day = view.day): { score: n
   let why: Reason = 'any'
   let top = 0
   const plus = (n: number, r: Reason) => { score += n; if (n > top) { top = n; why = r } }
+  if (isEventOn(view.world, card, day)) plus(120, 'event')
   if (dueMatters(view, card)) {
     const d = daysBetween(day, card.due!)
     // Велика справа зі строком має проситись раніше за дрібну.
@@ -297,7 +328,7 @@ export function proposeDay(view: View, max = view.limits.proposeCards, skip: rea
   let work = cap.min * L.proposeFill - now.loadMin
   let home = now.homeLeft
   const list = liveCards(view)
-    .filter(c => !onDay.has(c.id) && !skip.includes(c.id) && stageOf(view, c) !== 'stale' && !settled(view, c, day))
+    .filter(c => !onDay.has(c.id) && !skip.includes(c.id) && !isAhead(view.world, c, day) && stageOf(view, c) !== 'stale' && !settled(view, c, day))
     .map(card => ({ card, ...scoreOf(view, card, day) }))
     .filter(x => x.score >= 90 || returnsOf(view, x.card) < L.returnsToAsk)
     .sort((a, b) => b.score - a.score || b.card.touchedAt - a.card.touchedAt || (a.card.id < b.card.id ? -1 : 1))
@@ -413,6 +444,7 @@ export function pickOne(view: View): Pick[] {
   const low = dayRec(view.world, view.day).low
   const placed = st.cards.filter(c => !c.done && c.cardId !== running(view.world)?.cardId)
     .map(c => ({ c: view.world.cards[c.cardId]!, cost: c.costMin, portion: c.portionMin }))
+    .filter(x => !isEventOn(view.world, x.c, view.day)) // у події своя година
     .filter(x => !low || isEasy(view, x.c) || x.portion !== null && x.portion <= 15)
     .map(x => ({ cardId: x.c.id, portionMin: x.portion, costMin: x.cost, ...scoreOf(view, x.c) }))
     .sort((a, b) => b.score - a.score)
@@ -428,6 +460,7 @@ export function lowPower(view: View): { changes: Change[]; picks: Pick[]; bite: 
   const changes: Change[] = [{ table: 'days', id: view.day, set: { low: true, seen: true } }]
   const open = loadOf(view).cards.filter(c => !c.done)
     .map(c => view.world.cards[c.cardId]!)
+    .filter(c => !isEventOn(view.world, c, view.day)) // подія від утоми не скасується: це вирішує людина
   const easy = open.filter(c => isEasy(view, c))
     .sort((a, b) => scoreOf(view, b).score + b.pull * 20 - scoreOf(view, a).score - a.pull * 20)
   const keep = easy.slice(0, 3)
@@ -435,11 +468,11 @@ export function lowPower(view: View): { changes: Change[]; picks: Pick[]; bite: 
   const asPick = (c: Card): Pick => ({ cardId: c.id, portionMin: null, costMin: leftOf(view, c), why: scoreOf(view, c).why })
   const picks = keep.map(asPick)
   if (!picks.length) {
-    const more = liveCards(view).filter(c => isEasy(view, c) && stageOf(view, c) !== 'stale')
+    const more = liveCards(view).filter(c => isEasy(view, c) && stageOf(view, c) !== 'stale' && !c.at)
       .sort((a, b) => scoreOf(view, b).score + b.pull * 20 - scoreOf(view, a).score - a.pull * 20 || leftOf(view, a) - leftOf(view, b))
     picks.push(...more.slice(0, 3).map(asPick))
   }
-  const pressing = liveCards(view).filter(c => !isEasy(view, c))
+  const pressing = liveCards(view).filter(c => !isEasy(view, c) && !c.at)
     .map(c => ({ c, ...scoreOf(view, c) })).filter(x => x.score >= 60).sort((a, b) => b.score - a.score)[0]
   const bite = pressing ? { cardId: pressing.c.id, portionMin: 10, costMin: 10, why: pressing.why } : null
   return { changes, picks, bite }
@@ -469,6 +502,7 @@ export function dayBroke(view: View): { changes: Change[]; keep: Id[]; back: Id[
   const back: Id[] = []
   for (const c of open) {
     const need = Math.max(0, c.costMin - c.workedMin)
+    if (isEventOn(view.world, view.world.cards[c.cardId]!, view.day)) { keep.push(c.cardId); room -= need; continue }
     if ((need <= room + TOLERANCE || c.s >= 1000) && keep.length < 2) { keep.push(c.cardId); room -= need } else back.push(c.cardId)
   }
   const stillDue = back.filter(id => { const c = view.world.cards[id]!; return dueMatters(view, c) && c.due! <= view.day })
@@ -530,6 +564,10 @@ export function openDay(view: View): Change[] {
       changes.push({ table: 'placements', id: p.id, set: { offAt: view.now.at, offWhy: spentOn(view, c.id, day) > 0 ? 'later' : whyNight(view, day) } })
     }
   }
+  // Подія цього дня лягає на аркуш сама. Знята рукою вдруге не вертається.
+  for (const c of liveCards(view)) {
+    if (c.at && isEventOn(view.world, c, view.day) && !view.world.placements[placementId(c.id, view.day)]) changes.push(...putEvent(view, c, c.at))
+  }
   // Повторювану закрили без мережі на двох пристроях у різні дні: лишається пізніша.
   const last = new Map<Id, Card>()
   for (const id in view.world.cards) {
@@ -537,7 +575,8 @@ export function openDay(view: View): Change[] {
     if (!c.repeat || c.state === 'done' || c.state === 'released') continue
     const root = repeatRoot(id)
     const old = last.get(root)
-    const [keep, drop] = !old || (c.due ?? '') > (old.due ?? '') ? [c, old] : [old, c]
+    const day = (x: Card) => x.due ?? x.at?.day ?? ''
+    const [keep, drop] = !old || day(c) > day(old) ? [c, old] : [old, c]
     last.set(root, keep)
     if (drop) changes.push({ table: 'cards', id: drop.id, set: { state: 'released' } })
   }

@@ -1,5 +1,6 @@
 import { forecast, historyOf, type Forecast, type History } from './forecast.ts'
 import { limitsOf, type Limits } from './limits.ts'
+import { eventDay } from './event.ts'
 import { daysBetween, instantOf, today } from './time.ts'
 import { goalAwake, isLive } from './world.ts'
 import type { Card, Day, Id, Min, Now, Placement, Session, World } from './types.ts'
@@ -162,6 +163,7 @@ export const dueMatters = (view: View, card: Card): boolean =>
 
 export function stageOf(view: View, card: Card): Stage {
   if (!isLive(card, view.day) || dueMatters(view, card) || !goalAwake(view.world, card)) return 'fresh'
+  if (card.at && eventDay(view.world, card.at) >= view.day) return 'fresh' // подія попереду не старіє
   const age = ageOf(view, card)
   return age >= view.limits.staleDays ? 'stale' : age >= view.limits.fadeDays ? 'faded' : 'fresh'
 }

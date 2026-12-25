@@ -1,5 +1,6 @@
 import { capacityOf, countedOn, kindOf, loadOf } from './capacity.ts'
 import { sumForecast } from './forecast.ts'
+import { eventDay } from './event.ts'
 import { addDays, daysBetween } from './time.ts'
 import { goalAwake, isLive } from './world.ts'
 import { dueMatters, leftOf, type View } from './view.ts'
@@ -121,6 +122,7 @@ export function deadlines(view: View, within = 28): DueRisk[] {
     if (c.state === 'done' || c.state === 'released' || c.state === 'split') continue
     if (!isLive(c, view.day) && !(c.state === 'sleeping' && c.until && c.due)) continue
     if (!goalAwake(view.world, c)) continue
+    if (c.at && !c.due && eventDay(view.world, c.at) >= view.day) continue // подію наперед не зробиш
     const goal = c.directionId ? view.world.goals[view.world.directions[c.directionId]?.goalId ?? ''] : undefined
     const due = c.due && dueMatters(view, c) ? c.due : goal?.due ?? null
     if (!due || daysBetween(view.day, due) > within || daysBetween(due, view.day) > 14) continue

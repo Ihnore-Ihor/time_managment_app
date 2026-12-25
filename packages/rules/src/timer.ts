@@ -1,5 +1,6 @@
 import { capacityOf, countedOn, homeOn } from './capacity.ts'
 import { borrowDays, canFire, laterDay, place, placementId, type Option } from './day.ts'
+import { eventDay } from './event.ts'
 import { roundMin } from './forecast.ts'
 import { addDays, daysBetween } from './time.ts'
 import { dayRec, goalOf, isHome, isLive, newCard, repeatRoot } from './world.ts'
@@ -212,16 +213,19 @@ function halfTimed(view: View, cardId: Id, own: Session[], timed: Min, shown: Mi
 function again(view: View, card: Card): Change[] {
   const r = card.repeat!
   const every = Math.max(1, Math.round(r.everyDays))
+  // Подію, що повторюється, лічимо від її дня, а не від дня, коли її відмітили.
+  const base = card.at ? card.at.day : r.from === 'calendar' ? card.due : null
   let due = addDays(view.day, every)
-  if (r.from === 'calendar' && card.due) {
-    const missed = Math.max(0, Math.floor(daysBetween(card.due, view.day) / every))
-    due = addDays(card.due, every * (missed + 1))
+  if (base) {
+    const missed = Math.max(0, Math.floor(daysBetween(base, view.day) / every))
+    due = addDays(base, every * (missed + 1))
   }
   const id = `${repeatRoot(card.id)}~${due}`
   return [newCard(view.world, view.now, id, card.title, {
     directionId: card.directionId, type: card.type, energy: card.energy, pull: card.pull,
-    estimateMin: card.estimateMin, timebox: card.timebox, repeat: card.repeat, due, order: card.order,
-    state: 'sleeping', until: r.from === 'calendar' ? due : addDays(due, -Math.min(1, every - 1)),
+    estimateMin: card.estimateMin, timebox: card.timebox, repeat: card.repeat, order: card.order,
+    ...(card.at ? { at: { ...card.at, day: due } } : { due }), remind: card.remind,
+    state: 'sleeping', until: card.at ? eventDay(view.world, { ...card.at, day: due }) : r.from === 'calendar' ? due : addDays(due, -Math.min(1, every - 1)),
     checks: card.checks.map(c => ({ ...c, done: false })),
   })]
 }
@@ -284,6 +288,7 @@ export function cut(view: View, cardId: Id, parts: readonly Part[], newId: NewId
     changes.push(newCard(view.world, view.now, id, p.title, {
       directionId, parentId: cardId, type: p.type ?? card.type, energy: card.energy, due: card.due,
       estimateMin: p.min ?? share, estimateGuessed: !p.min && share !== null, checks, order: `${card.order}.${i}`,
+      ...(i === 0 ? { at: card.at, remind: card.remind, bell: card.bell } : {}), // подія лишається подією, тепер це перша частина
     }))
     return id
   })

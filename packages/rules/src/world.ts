@@ -5,7 +5,7 @@ import type {
 } from './types.ts'
 
 export function newMe(set: Partial<Me> = {}): Me {
-  return { id: 'me', free: null, outside: null, shifts: null, dayStartMin: 240, endsAt: null, zone: null, mute: false, tune: {}, ...set }
+  return { id: 'me', free: null, outside: null, shifts: null, dayStartMin: 240, endsAt: null, zone: null, mute: false, notices: {}, tune: {}, ...set }
 }
 
 export function emptyWorld(me: Partial<Me> = {}): World {
@@ -27,7 +27,7 @@ export function newCard(world: World, now: Now, id: Id, title: string, set: Part
   const card: Card = {
     id, title, directionId: null, parentId: null, type: null, energy: null, pull: 0,
     estimateMin: null, timebox: false, estimateGuessed: false, firstStep: '', doneWhen: '', checks: [],
-    state: 'open', until: null, due: null, repeat: null,
+    state: 'open', until: null, due: null, at: null, remind: null, bell: null, repeat: null,
     createdAt: now.at, touchedAt: now.at, touchedDay: today(world, now),
     doneAt: null, doneDay: null, actualMin: null, actualFrom: null, shownMin: null, excluded: false,
     stuckWhy: null, stuckDay: null,
