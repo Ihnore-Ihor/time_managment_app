@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   addDays, calendarDay, clockOf, dayState, finish, instantAt, keysOf, later, letGo, nextRing, noticePrefs, openDay, place, placementId, proposeDay,
-  pickOne, ringing, setBell, setEvent, stop, tomorrowBell, undo, waitFor, apply, lowPower, dayBroke,
+  pickOne, ringing, rollEvents, setBell, setEvent, stop, tomorrowBell, undo, waitFor, apply, lowPower, dayBroke,
   type Notice, type NoticePrefs,
 } from '../src/index.ts'
 import { Kit } from './kit.ts'
@@ -92,6 +92,41 @@ test('подія, що повторюється, тримає свій день 
   assert.equal(k.world.placements[placementId(next.id, '2026-03-09')]!.offAt, null)
   const once = openDay(k.v)
   assert.deepEqual(once, [], 'вдруге нічого не міняє')
+})
+
+test('подію, що повторюється, забули відмітити: наступного разу вона все одно є і дзвонить', () => {
+  const k = new Kit(MON)
+  const lesson = k.card('Урок', { repeat: { everyDays: 7, from: 'done' }, checks: [{ id: 'a', title: 'Зошит', done: true }] })
+  k.do(setEvent(k.v, lesson, at(MON, 18 * H)))
+  k.to('2026-03-18') // два понеділки минули, програму не відкривали
+  k.do(openDay(k.v))
+  assert.deepEqual(k.c(lesson).at, at('2026-03-23', 18 * H))
+  assert.equal(k.c(lesson).checks[0]!.done, false)
+  assert.equal(Object.values(k.world.cards).length, 1, 'пропущене не множиться')
+  assert.deepEqual(openDay(k.v), [])
+  k.to('2026-03-23'); k.do(openDay(k.v))
+  assert.equal(k.world.placements[placementId(lesson, '2026-03-23')]!.offAt, null)
+  assert.deepEqual(live(k, k.to('2026-03-23').now.at + 12 * H * 60_000).map(x => x.min), ['23 17:45'])
+  // Згадали у вівторок: відмічено минулий урок, а наступний нікуди не дівся.
+  k.to('2026-03-24'); k.do(openDay(k.v)); k.do(finish(k.v, lesson)!.changes)
+  const next = Object.values(k.world.cards).filter(c => c.state !== 'done')
+  assert.deepEqual(next.map(c => c.at), [at('2026-03-30', 18 * H)])
+  // А якщо відмітили наперед той, що вже має свою картку, лишається ще наступний.
+  k.do(finish(k.v, next[0]!.id)!.changes)
+  assert.deepEqual(Object.values(k.world.cards).filter(c => c.state !== 'done').map(c => c.at!.day), ['2026-04-06'])
+})
+
+test('щоденна подія перед самим світанком дзвонить щодня, хоч програму й не відкривали', () => {
+  const k = new Kit(MON)
+  const pill = k.card('Ліки', { repeat: { everyDays: 1, from: 'done' } })
+  k.do(setEvent(k.v, pill, at(MON, 4 * H + 30)))
+  const heard = new Set<string>(), rang: string[] = []
+  for (const until = k.now.at + 72 * H * 60_000; k.now.at < until;) {
+    k.do(rollEvents(k.world, k.v.day)) // так само робить сервер перед кожним поглядом
+    for (const n of ringing(k.v, x => heard.has(x))) { keysOf(n).forEach(x => heard.add(x)); if (n.kind === 'event') rang.push(clockOf(k.now.at, k.now.zone).day) }
+    k.now = { ...k.now, at: nextRing(k.v, x => heard.has(x)) }
+  }
+  assert.deepEqual(rang, [TUE, WED, '2026-03-05'])
 })
 
 test('перед подією дзвонить один раз, за п’ятнадцять хвилин до виходу', () => {

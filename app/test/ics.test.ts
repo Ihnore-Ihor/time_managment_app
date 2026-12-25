@@ -1,0 +1,30 @@
+import { expect, test } from 'vitest'
+import { emptyWorld, look, newCard, type Card } from '@app/rules'
+import { calendarFile } from '../src/data/ics.ts'
+
+const now = { at: Date.parse('2026-03-23T09:00:00+02:00'), zone: 'Europe/Kyiv' }
+const make = (set: Partial<Card>, title = 'Лікар') => {
+  const world = emptyWorld({ free: [240, 240, 240, 240, 240, 0, 0] })
+  const card = { ...newCard(world, now, 'a1', title).set, ...set, id: 'a1' } as Card
+  return calendarFile(look({ ...world, cards: { a1: card } }, now), card)?.replace(/\r\n /g, '').split('\r\n') ?? null
+}
+
+test('подія, власне нагадування й строк стають подією календаря з дзвінком', () => {
+  const event = make({ at: { day: '2026-03-30', min: 14 * 60, roadMin: 30 }, estimateMin: 40, firstStep: 'Взяти, картку' })!
+  expect(event).toEqual(expect.arrayContaining(['DTSTART:20260330T110000Z', 'DTEND:20260330T114000Z', 'TRIGGER:-PT45M', 'DESCRIPTION:Взяти\\, картку'])) // уже літній час
+  expect(make({ bell: { day: '2026-03-24', min: 9 * 60 } })).toEqual(expect.arrayContaining(['DTSTART:20260324T070000Z', 'TRIGGER:PT0M']))
+  expect(make({ due: '2026-03-27' })).toEqual(expect.arrayContaining(['DTSTART;VALUE=DATE:20260327', 'DTEND;VALUE=DATE:20260328', 'TRIGGER:-PT900M']))
+  expect(make({})).toBeNull()
+})
+
+test('щотижнева подія повторюється й лишається о своїй годині після переведення годинника', () => {
+  const lesson = make({ at: { day: '2026-03-23', min: 18 * 60 + 5, roadMin: 0 }, estimateMin: 60, repeat: { everyDays: 7, from: 'done' }, remind: [] })!
+  expect(lesson).toEqual(expect.arrayContaining(['DTSTART:20260323T180500', 'DURATION:PT60M', 'RRULE:FREQ=DAILY;INTERVAL=7']))
+  expect(lesson.some(l => l.startsWith('TRIGGER'))).toBe(false)
+})
+
+test('рядки не довші за 75 байтів, навіть кирилицею', () => {
+  const world = emptyWorld({ free: null }), card = { ...newCard(world, now, 'a1', 'Дуже довга назва справи '.repeat(12)).set, id: 'a1', at: { day: '2026-03-30', min: 600, roadMin: 0 } } as Card
+  const file = calendarFile(look({ ...world, cards: { a1: card } }, now), card)!
+  for (const line of file.split('\r\n')) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75)
+})

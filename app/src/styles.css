@@ -451,6 +451,7 @@ ul.topics li::before { box-shadow: none; background: color-mix(in srgb, var(--in
   .head { height: 58px; } .eve h2, .launch h2 { font-size: 26px !important; } .big { min-height: 0; } .big h2 { font-size: 26px; }
   .eve, .launch, .start { padding-top: 44px; background: linear-gradient(transparent, rgb(6 14 18 / .9) 44px); align-content: safe end; }
   .two { grid-template-columns: 1fr 1fr; } .two button, [data-mode=desk] .two button { min-height: 96px; }
+  .ring { grid-template-columns: 1fr auto; align-items: center; }
 }
 @media (max-height: 480px) and (min-width: 640px) { .coach { width: 262px; } .coach p { font-size: 17px; line-height: 1.2; } .coach-in { gap: 6px; padding: 10px 10px 9px 13px; } .coach .links { display: none; } .low { padding: 0 10px; } [data-mode=desk] .head h1 { font-size: 21px; } .boat-head p { display: none; } [data-mode=desk] .boat-head { left: 14px; top: 14px; max-width: calc(100% - 24px); } [data-mode=desk] .boat-head h2 { font-size: 26px; } }
 

@@ -20,6 +20,7 @@ const SERVER = { name: "plavnyk", title: "Плавник · Driftwood", version:
 const INSTRUCTIONS = `Плавник (Driftwood in English) is this person's own time manager, styled as a small harbour. Tasks without a day float in the Water (Вода). A day is a Sheet (Аркуш) with a time limit. Goals are boats in the Shipyard (Верф), built from sections (відсіки).
 - estimate_min is what the person thinks; forecast_min is what the app expects from their history, and that is what takes room in a day.
 - The day's limit protects the person from overworking. A task that does not fit is refused, with options. Only the person can go over the limit, in the app.
+- A task with an event has a fixed time (appointment, train). The app reminds about events, deadlines and remind_at on the person's devices by their own notification settings; do not add reminders nobody asked for.
 - Nothing can be deleted from here. To drop a task or close a goal, the person uses the app.
 - Changes reach the person's devices within about a minute while the app is open.`;
 

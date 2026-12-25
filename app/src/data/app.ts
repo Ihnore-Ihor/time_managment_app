@@ -112,6 +112,8 @@ export class App {
   private slipTimer: ReturnType<typeof setTimeout> | null = null
   private slips = 0
   private day: Day = ''
+  /** Чи є хтось біля екрана: вікно, лишене на ніч відкритим, саме нового дня не починає. */
+  private here = true
   /** Де людина була, коли почала вчитись: туди ж і повернеться. */
   private aside: { db: Db; undos: Undo[]; day: Day; ui: Partial<Ui> } | null = null
   ui: Ui = { place: 'day', day: null, sel: null, bar: null, over: null, slip: null, boat: null, sec: null, small: false, wip: null, lesson: null, mode: 'phone', w: 390, h: 844, sab: 0 }
@@ -127,9 +129,9 @@ export class App {
     this.real.live?.sync?.engine.start()
     void navigator.storage?.persist?.().catch(() => {})
     addEventListener('resize', this.measure)
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) { this.tellZone(); this.tick() } })
-    addEventListener('focus', () => this.tick())
-    addEventListener('pageshow', () => this.tick())
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { this.here = true; this.tellZone(); this.tick() } })
+    for (const e of ['focus', 'pageshow']) addEventListener(e, () => { this.here = true; this.tick() })
+    for (const e of ['click', 'keyup']) addEventListener(e, this.present)
     this.tellZone()
     this.tick()
     this.fromNotice()
@@ -257,12 +259,19 @@ export class App {
     return this.seen.view
   }
 
+  /** Людина справді тут. Доки її немає, ранковий список на телефоні не вважає день побаченим. */
+  private present = (): void => {
+    this.here = true
+    if (this.isDemo || this.ui.lesson || dayRec(this.view.world, this.view.day).seen || isBare(this.view.world)) return
+    this.db.apply(openDay(this.view))
+  }
+
   private tick = (): void => {
     if (this.clock) clearTimeout(this.clock)
     const view = this.view
     if (this.day && view.day !== this.day) { if (this.ui.lesson) this.chapter(this.ui.lesson.ch, this.ui.lesson.all); else this.arrive() }
     else this.emit()
-    if (!document.hidden) this.clock = setTimeout(this.tick, running(view.world) ? 20_000 : 60_000)
+    if (!document.hidden) this.clock = setTimeout(() => { this.here = false; this.tick() }, running(view.world) ? 20_000 : 60_000)
   }
 
   /** Людина відкрила програму або настав новий день: один екран, не більше. */
@@ -272,7 +281,7 @@ export class App {
     const w = this.view.world
     if (isBare(w)) { this.set({ over: { k: 'start' } }); return }
     const back = welcome(this.view)
-    this.db.apply(openDay(this.view))
+    this.db.apply(openDay(this.view).filter(c => this.here || c.table !== 'days'))
     this.seen = null
     const view = this.view
     const lost = forgotten(view)[0]

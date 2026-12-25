@@ -219,6 +219,8 @@ function again(view: View, card: Card): Change[] {
   if (base) {
     const missed = Math.max(0, Math.floor(daysBetween(base, view.day) / every))
     due = addDays(base, every * (missed + 1))
+    // Подію наперед не роблять: якщо вона вже перейшла на наступний раз, відмітили попередню. Той раз і лишається.
+    if (card.at && base > view.day && card.id !== `${repeatRoot(card.id)}~${base}`) due = base
   }
   const id = `${repeatRoot(card.id)}~${due}`
   return [newCard(view.world, view.now, id, card.title, {

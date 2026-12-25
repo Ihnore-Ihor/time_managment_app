@@ -1,5 +1,5 @@
 import { capacityOf, countedOn, homeOn, kindOf } from './capacity.ts'
-import { clockOf, eventDay, instantAt, isEventOn } from './event.ts'
+import { clockOf, eventDay, instantAt, isEventOn, nextTurn } from './event.ts'
 import { deadlines } from './goals.ts'
 import { forecast } from './forecast.ts'
 import { addDays, dayAt, daysBetween, instantOf } from './time.ts'
@@ -80,10 +80,12 @@ function clocks(view: View, prefs: NoticePrefs): Notice[] {
   for (const id in view.world.cards) {
     const c = view.world.cards[id]!
     if (!c.at && !c.bell || !open(view, c) || live?.cardId === id) continue // за цим уже сидять
-    if (c.at) {
-      const start = instantAt(view.world, c.at, view.now.zone)
-      const go = start - c.at.roadMin * MIN
-      const ring = (lead: Min, at: Ms) => out.push({ id: `event:${id}:${stamp(c.at!)}:${lead}`, kind: 'event', at, till: start + EVENT_LASTS * MIN, cardId: id, items: [], signal: null })
+    // Наступний раз теж тут: щоденна подія о пів на п'яту дзвонить раніше, ніж почнеться її день.
+    for (const turn of [c.at, c.at && nextTurn(view.world, c, addDays(eventDay(view.world, c.at), 1))]) {
+      if (!turn) continue
+      const start = instantAt(view.world, turn, view.now.zone)
+      const go = start - turn.roadMin * MIN
+      const ring = (lead: Min, at: Ms) => out.push({ id: `event:${id}:${stamp(turn)}:${lead}`, kind: 'event', at, till: start + EVENT_LASTS * MIN, cardId: id, items: [], signal: null })
       const all = leads(c, prefs).sort((a, b) => b - a), ahead = all.filter(lead => go - lead * MIN >= c.touchedAt)
       for (const lead of ahead) ring(lead, go - lead * MIN)
       // Записано, коли до події вже менше, ніж за скільки нагадують: одразу дзвонити безглуздо, а забути за десять хвилин легко.
@@ -278,7 +280,7 @@ const touch = (view: View, id: Id, set: Partial<Card>): Change => ({ table: 'car
 export const setBell = (view: View, cardId: Id, bell: Clock | null): Change[] => (view.world.cards[cardId] ? [touch(view, cardId, { bell })] : [])
 
 /** «За 10 хв». Відкладене лежить у самій справі, тож діє на всіх пристроях і зникає разом із нею. */
-export const later = (view: View, cardId: Id, min: Min): Change[] => setBell(view, cardId, clockOf(Math.ceil((view.now.at + min * MIN) / MIN) * MIN, view.now.zone))
+export const later = (view: View, cardId: Id, min: Min): Change[] => setBell(view, cardId, clockOf(Math.round((view.now.at + min * MIN) / MIN) * MIN, view.now.zone))
 
 /** «Завтра»: разом із початком наступного робочого дня, а не ввечері. */
 export function tomorrowBell(view: View, cardId: Id): Change[] {

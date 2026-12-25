@@ -18,7 +18,7 @@ before(async () => {
   cpSync(DIST, site, { recursive: true }); cpSync(join(SERVER, 'public/_headers'), join(site, '_headers'))
   server = spawn(process.execPath, [join(SERVER, 'node_modules/wrangler/bin/wrangler.js'), 'dev', '--local', '--port', String(port), '--assets', site, '--persist-to', join(dir, 'state'), '--var', 'OWNER_CODE:TEST-0000-TEST'], { cwd: SERVER, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } })
   server.stdout.on('data', d => (log += d)); server.stderr.on('data', d => (log += d))
-  b = await launch()
+  b = await launch({ full: true })
   for (let i = 0; i < 120; i++) { if (await fetch(`${url}api/health`).then(r => r.ok, () => false)) return; await new Promise(r => setTimeout(r, 250)) }
   throw new Error(`сервер не піднявся\n${log.slice(-1500)}`)
 })
@@ -70,6 +70,33 @@ test('власник, другий пристрій, друг і загубле�
     await data(f, a => a.capture('Таємниця друга')); await f.waitForTimeout(1500)
     assert.equal(await cardOf(f, 'Записано на Mac'), null)
     assert.equal(await cardOf(p, 'Таємниця друга'), null)
+  })
+
+  await t.test('сповіщення: пристрій підписується на сервері, змінює вибір і відписується', async () => {
+    // Справжньої служби Google чи Apple тут немає: підписку браузера вигадано, решта шляху справжня.
+    await mac.ctx.grantPermissions(['notifications'], { origin: new URL(url).origin })
+    await p.evaluate(async () => {
+      const text = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '')
+      const { publicKey } = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits'])
+      const keys = { p256dh: text(await crypto.subtle.exportKey('raw', publicKey)), auth: text(crypto.getRandomValues(new Uint8Array(16))) }, endpoint = 'https://fcm.googleapis.com/fcm/send/e2e'
+      let now = null
+      PushManager.prototype.getSubscription = async () => now
+      PushManager.prototype.subscribe = async o => (now = { endpoint, options: { applicationServerKey: o.applicationServerKey.slice().buffer }, toJSON: () => ({ endpoint, keys }), unsubscribe: async () => { now = null; return true } })
+    })
+    const calls = []
+    p.on('response', r => { if (/\/api\/push$/.test(r.url())) calls.push([r.request().method(), r.status(), r.request().postDataJSON()]) })
+    await data(p, a => a.over({ k: 'settings' }))
+    await press(p, 'Увімкнути на цьому пристрої')
+    await p.getByText('Увімкнено, навіть коли програму закрито').waitFor()
+    await p.getByLabel(/Показувати назви справ/).uncheck()
+    await p.waitForTimeout(400)
+    const puts = calls.filter(c => c[0] === 'PUT')
+    assert.deepEqual(puts.map(c => [c[1], c[2].language, c[2].names]), [[200, 'uk', true], [200, 'uk', false]])
+    assert.equal(calls.find(c => c[0] === 'GET')[1], 200)
+    await press(p, 'Вимкнути тут')
+    await p.getByText('На цьому пристрої вимкнено').waitFor()
+    await p.waitForTimeout(300)
+    assert.deepEqual(calls.at(-1).slice(0, 2), ['DELETE', 200])
   })
 
   await t.test('Claude: код із налаштувань, дозвіл на сторінці, справа на аркуші, відключення', async () => {

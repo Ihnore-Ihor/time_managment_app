@@ -5,7 +5,7 @@
  * рядок у самій програмі: завжди, без жодного дозволу.
  * Що й коли казати, вирішують правила (packages/rules/src/notices.ts), тут лише доставка.
  */
-import { fromApp, keysOf, look, nextRing, ringing, saidToday, type Notice, type World } from '@app/rules'
+import { fromApp, instantAt, keysOf, look, nextRing, noticePrefs, ringing, saidToday, type Notice, type World } from '@app/rules'
 import { noticeText, tryText } from '@app/lang/notice'
 import { lang, onLang, t } from '@app/lang'
 import { app, local } from './app.ts'
@@ -115,7 +115,11 @@ export async function tryOne(): Promise<void> {
 export function sample(names = wish().names): { title: string; body: string } {
   const view = app.view
   const next = Object.values(view.world.cards).filter(c => c.at && c.state === 'open' && c.at.day > view.day).sort((a, b) => (a.at!.day < b.at!.day ? -1 : 1))[0]
-  if (next) return noticeText(look(view.world, { at: view.now.at, zone: view.now.zone }), { kind: 'event', cardId: next.id, items: [], signal: null }, names)
+  if (next) {
+    // Так, як воно прозвучить тоді, а не зараз.
+    const { zone } = view.now, at = instantAt(view.world, next.at!, zone) - (next.at!.roadMin + noticePrefs(view.world).leadMin) * 60_000
+    return noticeText(look(view.world, { at, zone }), { kind: 'event', cardId: next.id, items: [], signal: null }, names)
+  }
   return demoText(names)
 }
 const demoText = (names: boolean) => ({ title: names ? t('Лікар, о 14:00', 'Doctor, at 14:00') : t('Подія о 14:00', 'Event at 14:00'), body: t('За 15 хв', 'In 15 min') })
@@ -169,6 +173,14 @@ export function plan(): void {
   clock = setTimeout(plan, Math.min(6 * 3600_000, Math.max(1000, nextRing(view, known) - view.now.at + 200)))
 }
 
+/** Service worker питає: чи людина вже бачить це просто в програмі? Межу дня, таймер і ранкове видно на екрані й так. */
+function sees(ring: string): boolean {
+  if (document.hidden || !document.hasFocus() || app.isDemo) return false
+  plan()
+  const [kind, id] = ring.split(':'), b = app.ui.bar
+  return kind !== 'event' && kind !== 'bell' || b?.k === 'notice' && b.kind === kind && b.id === id
+}
+
 /** Один раз після відкриття програми. */
 export function startNotices(): void {
   let soon: ReturnType<typeof setTimeout> | null = null
@@ -190,8 +202,7 @@ export function startNotices(): void {
   if (!__FILE_BUILD__ && 'serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', (e: MessageEvent<{ remind?: string; ring?: string }>) => {
       if (e.data?.remind) app.remind(e.data.remind)
-      // Сервер питає через service worker: чи людина вже бачить це нагадування просто в програмі?
-      if (e.data?.ring) { plan(); const [kind, id] = e.data.ring.split(':'), b = app.ui.bar; e.ports[0]?.postMessage(!document.hidden && document.hasFocus() && b?.k === 'notice' && b.kind === kind && b.id === id) }
+      if (e.data?.ring) e.ports[0]?.postMessage(sees(e.data.ring))
     })
   }
   wake()

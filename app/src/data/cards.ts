@@ -79,7 +79,7 @@ export function afloat(view: View, onSheet: ReadonlySet<Id>): Afloat[] {
     const planned = (view.byCard.get(id) ?? []).filter(p => p.offAt === null && p.day > view.day).map(p => p.day).sort()[0]
     const fresh = live && card.touchedAt <= card.createdAt && view.now.at - card.createdAt < 12 * 3600_000
     const rank = !live ? 4 : planned ? 3 : !awake ? 5 : stage === 'stale' ? 2 : stage === 'faded' ? 1 : 0
-    const word = !live ? (card.until ? `${card.state === 'waiting' ? t('чекає', 'waiting') : t('спить', 'asleep')} ${untilDay(card.until, view.day)}` : t('спить', 'asleep')) : planned ? (card.at ? null : plainDay(planned, view.day)) : !awake ? t('ціль спить', 'goal is asleep') : fresh && card.directionId ? t('щойно', 'just now') : null
+    const word = !live ? (card.until ? `${card.state === 'waiting' ? t('чекає', 'waiting') : t('спить', 'asleep')} ${untilDay(card.until, view.day)}` : t('спить', 'asleep')) : planned ? (card.at ? '' : plainDay(planned, view.day)) : !awake ? t('ціль спить', 'goal is asleep') : fresh && card.directionId ? t('щойно', 'just now') : null
     out.push({
       rank, card, zone: names[rank]!, free: rank < 4,
       view: {

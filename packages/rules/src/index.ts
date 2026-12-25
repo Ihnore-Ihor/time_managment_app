@@ -28,7 +28,7 @@ export {
   takeOffDays, weekState, welcome,
   type ReviewItem, type ReviewWhy, type StuckMap, type Tune, type WeekState, type Welcome,
 } from './week.ts'
-export { calendarDay, clockOf, eventDay, instantAt, isAhead, isEventOn } from './event.ts'
+export { calendarDay, clockOf, eventDay, instantAt, isAhead, isEventOn, nextTurn, rollEvents } from './event.ts'
 export {
   fromApp, keysOf, later, morningItems, nextRing, noticePrefs, NOTICES, ringing, saidToday, setBell, tomorrowBell,
   type Heard, type ItemWhy, type Notice, type NoticeItem, type NoticeKind,

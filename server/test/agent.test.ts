@@ -1,7 +1,7 @@
 /** Підключення Claude від першого запиту до змін на пристрої людини. */
 import { createHash, randomBytes } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { closeDay, dayState, look, newCard, newGoal, type Change, type Now } from "../../packages/rules/src/index.ts";
+import { addDays, closeDay, dayState, look, newCard, newGoal, type Change, type Now } from "../../packages/rules/src/index.ts";
 import { Account, HttpTransport, MemoryStorage, SyncEngine } from "../../packages/sync/src/index.ts";
 import { WorldStore } from "../../packages/sync/src/world.ts";
 import { allow, CLOUD, connectClaude, type Claude } from "./claude.ts";
@@ -399,6 +399,34 @@ describe("дії", () => {
     const world = mac.world.world();
     expect(Object.values(world.placements).some((each) => each.over)).toBe(false);
     expect(Object.values(world.days).some((each) => each.borrowed || each.fireId || each.free !== null)).toBe(false);
+  });
+
+  test("подія з годиною лягає й на повний день, а нагадування видно на пристрої", async () => {
+    const tomorrow = addDays(today, 1), next = addDays(today, 2);
+    await claude.call("add_tasks", { tasks: Array.from({ length: 12 }, (_, n) => ({ title: `Справа ${n}`, estimate_min: 45, day: tomorrow })) });
+    const { added: [visit], days: [day] } = await claude.call("add_tasks", { tasks: [
+      { title: "Стоматолог", estimate_min: 60, event: { day: tomorrow, time: "14:30", travel_min: 25 }, remind_before_min: [60, 10] },
+    ] });
+    expect(visit).toMatchObject({ event: { day: tomorrow, time: "14:30" } });
+    expect(day.planned_min).toBeGreaterThan(day.limit_min);
+    const { days: [plan] } = await claude.call("get_plan", { from: tomorrow });
+    expect(plan.tasks.find((each: any) => each.id === visit.id)).toMatchObject({ starts: "14:30" });
+    await mac.sync();
+    expect(mac.world.world().cards[visit.id]).toMatchObject({ at: { day: tomorrow, min: 870, roadMin: 25 }, remind: [60, 10], bell: null });
+
+    const { task } = await claude.call("update_task", { id: visit.id, event: { day: next, time: "09:00" }, remind_at: { day: tomorrow, time: "20:00" }, remind_before_min: null });
+    expect(task).toMatchObject({ event: { day: next, time: "09:00" }, remind_at: { day: tomorrow, time: "20:00" }, planned_on: [next] });
+    expect(task.remind_before_min).toBeUndefined();
+    await mac.sync();
+    expect(mac.world.world().cards[visit.id]).toMatchObject({ at: { day: next, min: 540, roadMin: 0 }, remind: null, bell: { day: tomorrow, min: 1200 } });
+    const { task: plain } = await claude.call("update_task", { id: visit.id, event: null, remind_at: null });
+    expect(plain.event ?? plain.remind_at).toBeUndefined();
+
+    for (const [bad, why] of [
+      [{ event: { day: today, time: "00:00" } }, "already passed"], [{ event: { day: tomorrow, time: "25:00" } }, "24-hour time"],
+      [{ remind_at: { day: tomorrow } }, '"time" is required'], [{ event: { day: tomorrow, time: "10:00" }, day: tomorrow }, "its own day"],
+      [{ event: { day: tomorrow, time: "10:00" }, done: true }, "done task"],
+    ] as const) expect(await claude.call("add_tasks", { tasks: [{ title: "x", ...bad }] })).toContain(why);
   });
 
   test("закритий людиною день не відкрити", async () => {

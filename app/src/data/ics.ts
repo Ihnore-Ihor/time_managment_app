@@ -1,5 +1,6 @@
 /** Подія для календаря телефона чи компʼютера. Календар дзвонить сам, без нашого сервера й без мережі. */
 import { addDays, forecastOf, instantAt, noticePrefs, type Card, type Clock, type View } from '@app/rules'
+import { hhmm } from '../text.ts'
 
 const utc = (ms: number) => new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, '')
 const date = (day: string) => day.replaceAll('-', '')
@@ -23,7 +24,10 @@ export function calendarFile(view: View, card: Card): string | null {
   let when: string[], leads: number[]
   if (card.at) {
     const start = at(card.at)
-    when = [`DTSTART:${utc(start)}`, `DTEND:${utc(start + Math.max(5, card.estimateMin ?? Math.max(60, min)) * 60_000)}`]
+    const long = Math.max(5, card.estimateMin ?? Math.max(60, min))
+    // Щотижневе лишається о своїй годині й після переведення годинника, тому без поясу: «о сьомій там, де ти є».
+    when = card.repeat ? [`DTSTART:${date(card.at.day)}T${hhmm(card.at.min).replace(':', '')}00`, `DURATION:PT${long}M`, `RRULE:FREQ=DAILY;INTERVAL=${Math.max(1, Math.round(card.repeat.everyDays))}`]
+      : [`DTSTART:${utc(start)}`, `DTEND:${utc(start + long * 60_000)}`]
     leads = (card.remind ?? [noticePrefs(view.world).leadMin]).map(m => m + card.at!.roadMin)
   } else if (card.bell) {
     const start = at(card.bell)

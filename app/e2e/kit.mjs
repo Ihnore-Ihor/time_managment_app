@@ -30,7 +30,8 @@ export async function serve(root = DIST) {
 }
 
 // LANG: без нього Chromium у контейнері не може назвати файл кирилицею.
-export const launch = () => pw.chromium.launch({ env: { ...process.env, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' }, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+// full: повний Chromium без вікна; скорочений сповіщень не вміє.
+export const launch = ({ full = false } = {}) => pw.chromium.launch({ ...(full && { channel: 'chromium' }), env: { ...process.env, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' }, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 export const SIZES = { phone: [390, 844], tablet: [820, 1180], desk: [1440, 900], small: [320, 640], land: [844, 390] }
 /** Понеділок, 9 ранку в Києві: перевірки не залежать від того, коли їх пустили. */
 export const MONDAY = Date.parse('2026-12-21T09:00:00+02:00')
@@ -71,8 +72,8 @@ export const onDay = p => data(p, a => (a.view.byDay.get(a.view.day) ?? []).filt
 export const cardOf = (p, title) => data(p, (a, t) => Object.values(a.db.world().cards).find(c => c.title === t) ?? null, title)
 export const saved = p => p.evaluate(() => window.plavnyk.db.flush())
 
-/** Знайомство позаду, вода порожня. */
-export const own = p => data(p, a => { a.act([{ table: 'me', id: 'me', set: { free: [240, 240, 240, 240, 240, 0, 0] } }]); a.over(null) })
+/** Знайомство позаду, вода порожня, день уже почато. */
+export const own = p => data(p, a => { a.act([{ table: 'me', id: 'me', set: { free: [240, 240, 240, 240, 240, 0, 0] } }]); a.over(null); a.present() })
 export const world = p => data(p, a => JSON.stringify(a.db.world()))
 export const lesson = p => data(p, a => a.ui.lesson && `${a.ui.lesson.ch}:${a.ui.lesson.step}`)
 

@@ -2,7 +2,7 @@ import { roundMin } from './forecast.ts'
 import {
   capacityOf, countedOn, dayState, kindOf, levelOf, loadOf, usualFree, type Level,
 } from './capacity.ts'
-import { calendarDay, eventDay, isAhead, isEventOn } from './event.ts'
+import { calendarDay, eventDay, isAhead, isEventOn, rollEvents } from './event.ts'
 import { addDays, daysBetween, instantOf, weekday, weekOf } from './time.ts'
 import { apply, dayRec, energyOf, goalOf, isHome, isLive, repeatRoot, weekRec } from './world.ts'
 import {
@@ -565,8 +565,12 @@ export function openDay(view: View): Change[] {
     }
   }
   // Подія цього дня лягає на аркуш сама. Знята рукою вдруге не вертається.
-  for (const c of liveCards(view)) {
-    if (c.at && isEventOn(view.world, c, view.day) && !view.world.placements[placementId(c.id, view.day)]) changes.push(...putEvent(view, c, c.at))
+  const moved = rollEvents(view.world, view.day)
+  changes.push(...moved)
+  const world = apply(view.world, moved)
+  for (const { id } of liveCards(view)) {
+    const c = world.cards[id]!
+    if (c.at && isEventOn(world, c, view.day) && !world.placements[placementId(id, view.day)]) changes.push(...putEvent(view, c, c.at))
   }
   // Повторювану закрили без мережі на двох пристроях у різні дні: лишається пізніша.
   const last = new Map<Id, Card>()
@@ -575,7 +579,7 @@ export function openDay(view: View): Change[] {
     if (!c.repeat || c.state === 'done' || c.state === 'released') continue
     const root = repeatRoot(id)
     const old = last.get(root)
-    const day = (x: Card) => x.due ?? x.at?.day ?? ''
+    const day = (x: Card) => x.due ?? world.cards[x.id]!.at?.day ?? ''
     const [keep, drop] = !old || day(c) > day(old) ? [c, old] : [old, c]
     last.set(root, keep)
     if (drop) changes.push({ table: 'cards', id: drop.id, set: { state: 'released' } })

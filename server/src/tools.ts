@@ -7,11 +7,12 @@
  * Описи англійською, бо їх читає модель; людина бачить лише `title`.
  */
 import {
-  addDays, apply, canWake, cut, dayRec, dayState, daysBetween, deadlines, energyOf, finish, forecastOf, goalDates, goalOf, goalState,
-  isLive, laterDay, look, minuteOfDay, newCard, newDirection, newGoal, noteDone, place, placementId, proposeDay, reopen, restore, running, scoreOf, sleep,
-  takeOff, waitFor, weekday,
-  type Card, type Change, type Day, type Goal, type Id, type NewId, type Option, type View,
+  addDays, apply, canWake, cut, dayRec, dayState, daysBetween, deadlines, energyOf, eventDay, finish, forecastOf, goalDates, goalOf, goalState,
+  instantAt, isLive, laterDay, look, minuteOfDay, newCard, newDirection, newGoal, noteDone, place, placementId, proposeDay, reopen, restore, running, scoreOf,
+  setEvent, sleep, takeOff, waitFor, weekday,
+  type Card, type Change, type Clock, type Day, type Goal, type Happening, type Id, type NewId, type Option, type View,
 } from "../../packages/rules/src/index.ts";
+import { hhmm } from "../../packages/lang/src/days.ts";
 import type { Language } from "../../packages/sync/src/protocol.ts";
 
 // ── Опис вхідних даних: одне джерело і для Claude, і для перевірки ────────
@@ -21,6 +22,7 @@ interface Shape {
   description?: string;
   enum?: readonly string[];
   format?: "date";
+  pattern?: string;
   minLength?: number;
   maxLength?: number;
   minimum?: number;
@@ -36,6 +38,7 @@ interface Shape {
 const text = (maxLength: number, description?: string): Shape => ({ type: "string", minLength: 1, maxLength, ...(description && { description }) });
 const id = (description: string): Shape => text(240, description);
 const date = (description: string): Shape => ({ type: "string", format: "date", description });
+const time = (description: string): Shape => ({ type: "string", pattern: "^([01]\\d|2[0-3]):[0-5]\\d$", description });
 const int = (minimum: number, maximum: number, description: string): Shape => ({ type: "integer", minimum, maximum, description });
 const list = (items: Shape, minItems: number, maxItems: number, description: string): Shape => ({ type: "array", items, minItems, maxItems, description });
 const object = (properties: Record<string, Shape>, required: string[] = []): Shape => ({ type: "object", properties, required, additionalProperties: false });
@@ -71,6 +74,7 @@ function check(shape: Shape, value: unknown, path: string): { value: unknown } |
   if (!types.includes(kind)) return `${at}: expected ${types.join(" or ")}, got ${kind}`;
   if (typeof value === "string") {
     if (shape.format === "date" && !isDay(value)) return `${at}: expected a real date like 2026-12-31`;
+    if (shape.pattern && !new RegExp(shape.pattern).test(value)) return `${at}: expected a 24-hour time like 14:30`;
     if (shape.enum && !shape.enum.includes(value)) return `${at}: expected one of ${shape.enum.join(", ")}`;
     const clean = value.replace(/[^\P{C}\n]/gu, " ").trim();
     const { length } = [...clean];
@@ -125,6 +129,10 @@ const oneLine = (value: string) => value.replace(/\s+/g, " ");
 const statusOf = (view: View, card: Card) => (isLive(card, view.day) ? "open" : card.state === "released" ? "let_go" : card.state);
 const plannedOn = (view: View, cardId: Id) => (view.byCard.get(cardId) ?? []).filter((p) => p.offAt === null && p.day >= view.day).sort((a, b) => (a.day < b.day ? -1 : 1));
 
+const clockInfo = (at: Clock) => ({ day: at.day, time: hhmm(at.min) });
+const readClock = (at: Args): Clock => ({ day: at["day"], min: Number(at["time"].slice(0, 2)) * 60 + Number(at["time"].slice(3)) });
+const readEvent = (at: Args): Happening => ({ ...readClock(at), roadMin: at["travel_min"] ?? 0 });
+
 function taskInfo(view: View, card: Card): object {
   const goal = goalOf(view.world, card);
   const open = card.state !== "done" && card.state !== "split" && card.state !== "released";
@@ -132,7 +140,9 @@ function taskInfo(view: View, card: Card): object {
     id: card.id, title: card.title, status: statusOf(view, card),
     estimate_min: card.estimateMin, forecast_min: open ? forecastOf(view, card).min : null,
     spent_min: Math.round(view.spent.get(card.id) ?? 0) || null,
-    due: card.due, planned_on: open ? plannedOn(view, card.id).map((p) => p.day) : [],
+    due: card.due, event: card.at && tidy({ ...clockInfo(card.at), travel_min: card.at.roadMin || null }),
+    remind_before_min: card.remind, never_reminds: card.remind?.length === 0, remind_at: open && card.bell ? clockInfo(card.bell) : null,
+    planned_on: open ? plannedOn(view, card.id).map((p) => p.day) : [],
     goal: goal?.title, goal_asleep: goal?.state === "asleep", section_id: card.directionId, section: card.directionId ? view.world.directions[card.directionId]?.title : null,
     energy: energyOf(card), first_step: card.firstStep, done_when: card.doneWhen,
     steps: card.checks.map((step) => tidy({ id: step.id, title: step.title, done: step.done })),
@@ -207,7 +217,9 @@ export function tooHeavy(view: View, changes: readonly Change[]): string | null 
   const before = facts.length > 0 ? look(apply(view.world, facts), view.now) : view;
   for (const day of days) {
     const [was, now] = [dayState(before, day), dayState(after, day)];
-    const open = (state: typeof was) => state.cards.reduce((sum, card) => sum + (card.done ? 0 : card.costMin), 0);
+    // Подія з годиною є фактом, а не планом: вона буде, навіть якщо день повний. Місце для неї звільняє решта.
+    const fact = (cardId: Id) => !!(before.world.cards[cardId]?.at || after.world.cards[cardId]?.at);
+    const open = (state: typeof was) => state.cards.reduce((sum, card) => sum + (card.done || fact(card.cardId) ? 0 : card.costMin), 0);
     if (now.loadMin > now.capacity.min + 5 && open(now) > open(was)) {
       return `This would make ${day} heavier than its limit (${now.loadMin} of ${now.capacity.min} min). Nothing was changed. First take something off that day with move_tasks, or ask the person: only they can go over the limit, in the app.`;
     }
@@ -222,6 +234,13 @@ function badDay(view: View, day: Day | null | undefined, name: string): string |
   if (!day) return null;
   if (day < view.day) return `${name}: ${day} is in the past, today is ${view.day}. Nothing was changed.`;
   return daysBetween(view.day, day) > MAX_AHEAD * 5 ? `${name}: ${day} is too far away. Nothing was changed.` : null;
+}
+
+/** Година, що вже минула, не подзвонить: краще сказати про це одразу. */
+function badClock(view: View, at: Args | null | undefined, name: string): string | null {
+  if (!at) return null;
+  return badDay(view, at["day"], `${name}.day`) ?? (instantAt(view.world, readClock(at), view.now.zone) <= view.now.at
+    ? `${name}: ${at["day"]} ${at["time"]} has already passed, it is ${view.day} ${hhmm(minuteOfDay(view.now))} for the person. Nothing was changed.` : null);
 }
 
 function badSection(view: View, sectionId: Id | null | undefined): string | null {
@@ -260,6 +279,15 @@ const daysOf = (view: View, days: Iterable<Day | null | undefined>) => [...new S
 
 const ENERGY: Shape = { type: "string", enum: ["light", "heavy"], description: "Heavy tasks need concentration; more than two a day take extra room." };
 const DUE = "Real deadline, YYYY-MM-DD. Not the day to work on it.";
+const EVENT = object({
+  day: date("Calendar day, YYYY-MM-DD."),
+  time: time("When it starts, 24-hour local time of the person, HH:MM."),
+  travel_min: int(0, 1440, "How long it takes to get there. The reminder comes before leaving, not before the start."),
+}, ["day", "time"]);
+const EVENT_IS = "Something that happens at a fixed time: an appointment, a call, a train. Not a time the person would like to work. It takes its place on that day even if the day is full, and the app reminds about it.";
+const REMIND_AT = object({ day: date("Calendar day, YYYY-MM-DD."), time: time("24-hour local time of the person, HH:MM.") }, ["day", "time"]);
+const REMIND_AT_IS = "One reminder about this task at an exact time. Only when the person asked to be reminded.";
+const REMIND_BEFORE = list({ type: "integer", minimum: 0, maximum: 43_200 }, 0, 5, "Only when the person asked for something other than their usual settings: how many minutes before leaving to remind, for example [60, 10]. 1440, 2880 and so on mean whole days before the event or the deadline. [] means never.");
 
 export const TOOLS: readonly Tool[] = [
   {
@@ -279,7 +307,7 @@ export const TOOLS: readonly Tool[] = [
           ...dayInfo(view, each),
           tasks: cards.filter((row) => view.world.cards[row.cardId]).sort((a, b) => at(a.cardId) - at(b.cardId)).map((row) => {
             const card = view.world.cards[row.cardId]!;
-            return tidy({ id: card.id, title: card.title, min: row.costMin, portion_min: row.portionMin, done: row.done, spent_min: Math.round(row.workedMin) || null, due: card.due, goal: goalOf(view.world, card)?.title });
+            return tidy({ id: card.id, title: card.title, starts: card.at && eventDay(view.world, card.at) === each ? hhmm(card.at.min) : null, min: row.costMin, portion_min: row.portionMin, done: row.done, spent_min: Math.round(row.workedMin) || null, due: card.due, goal: goalOf(view.world, card)?.title });
           }),
           suggested: suggest && each >= view.day
             ? proposeDay(view, undefined, [], each).map((pick) => tidy({ id: pick.cardId, title: view.world.cards[pick.cardId]!.title, min: pick.costMin, portion_min: pick.portionMin, why: pick.why })) : [],
@@ -346,6 +374,9 @@ export const TOOLS: readonly Tool[] = [
         estimate_min: int(1, 1440, "The person's own estimate. The app corrects it from their history. Leave out if unknown."),
         day: date("Day to work on it, YYYY-MM-DD, today or later."),
         due: date(DUE),
+        event: { ...EVENT, description: EVENT_IS },
+        remind_at: { ...REMIND_AT, description: REMIND_AT_IS },
+        remind_before_min: REMIND_BEFORE,
         section_id: id("Section of a goal, from list_goals. Leave out for a task on its own."),
         first_step: text(500, "The smallest first action."),
         done_when: text(500, "How the person will know it is done."),
@@ -359,21 +390,26 @@ export const TOOLS: readonly Tool[] = [
     run(view, { tasks }, newId) {
       for (const [n, task] of (tasks as Args[]).entries()) {
         const problem = badDay(view, task["day"], `tasks[${n}].day`) ?? badDay(view, task["due"], `tasks[${n}].due`) ?? badSection(view, task["section_id"])
+          ?? badClock(view, task["event"], `tasks[${n}].event`) ?? badClock(view, task["remind_at"], `tasks[${n}].remind_at`)
+          ?? (task["event"] && task["day"] ? `tasks[${n}]: an event has its own day, leave out day. Nothing was changed.` : null)
+          ?? (task["done"] && (task["event"] || task["remind_at"]) ? `tasks[${n}]: a done task cannot have event or remind_at. Nothing was changed.` : null)
           ?? (task["done"] && task["day"] ? `tasks[${n}]: done is for today, it cannot have a day. Nothing was changed.` : null)
           ?? (task["actual_min"] && !task["done"] ? `tasks[${n}]: actual_min needs done. Nothing was changed.` : null);
         if (problem) return problem;
       }
       const steps = new Steps(view);
       const made = new Map<Args, { id: Id; note: object }>();
-      // Спершу зроблене: воно вже зайняло свій час у дні.
-      const sorted = [...(tasks as Args[])].sort((a, b) => Number(!!b["done"]) - Number(!!a["done"]));
+      // Спершу зроблене й події: їхній час у дні вже зайнятий.
+      const rank = (task: Args) => (task["done"] ? 0 : task["event"] ? 1 : 2);
+      const sorted = [...(tasks as Args[])].sort((a, b) => rank(a) - rank(b));
       for (const [n, task] of sorted.entries()) {
         const taskId = newId();
         const set: Partial<Card> = {
           directionId: task["section_id"] ?? null, estimateMin: task["estimate_min"] ?? null, due: task["due"] ?? null,
           firstStep: task["first_step"] ?? "", doneWhen: task["done_when"] ?? "", energy: task["energy"] ?? null,
           checks: (task["steps"] ?? []).map((title: string) => ({ id: newId(), title: oneLine(title), done: false })),
-          repeat: task["repeat_every_days"] ? { everyDays: task["repeat_every_days"], from: task["due"] ? "calendar" : "done" } : null,
+          repeat: task["repeat_every_days"] ? { everyDays: task["repeat_every_days"], from: task["due"] || task["event"] ? "calendar" : "done" } : null,
+          remind: task["remind_before_min"] ?? null, bell: task["remind_at"] ? readClock(task["remind_at"]) : null,
         };
         const title = oneLine(task["title"]);
         if (task["done"]) {
@@ -383,6 +419,12 @@ export const TOOLS: readonly Tool[] = [
         }
         // Як у програмі: перша зі списку стоїть найвище серед нерозкладених.
         steps.add([newCard(steps.view.world, { ...view.now, at: view.now.at - n }, taskId, title, set)]);
+        if (task["event"]) {
+          const at = readEvent(task["event"]);
+          steps.add(setEvent(steps.view, taskId, at));
+          made.set(task, { id: taskId, note: { event: clockInfo(at) } });
+          continue;
+        }
         const day = task["day"] as Day | undefined;
         if (!day) { made.set(task, { id: taskId, note: { unplanned: true } }); continue; }
         const laid = lay(steps.view, taskId, day, null, n);
@@ -403,7 +445,7 @@ export const TOOLS: readonly Tool[] = [
             const card = after.world.cards[taskId]!;
             return tidy({ id: taskId, title: card.title, forecast_min: card.state === "done" ? null : forecastOf(after, card).min, ...note });
           }),
-          days: daysOf(after, (tasks as Args[]).map((task) => (task["done"] ? view.day : task["day"]))),
+          days: daysOf(after, (tasks as Args[]).map((task) => (task["done"] ? view.day : task["event"] ? eventDay(view.world, readClock(task["event"])) : task["day"]))),
         }),
       };
     },
@@ -417,6 +459,9 @@ export const TOOLS: readonly Tool[] = [
       title: text(300),
       estimate_min: clearable(int(1, 1440, "The person's own estimate.")),
       due: clearable(date(DUE)),
+      event: { ...clearable(EVENT), description: `${EVENT_IS} Give all of it to move the event; null makes it an ordinary task.` },
+      remind_at: { ...clearable(REMIND_AT), description: `${REMIND_AT_IS} null cancels it.` },
+      remind_before_min: { ...clearable(REMIND_BEFORE), description: `${REMIND_BEFORE.description} null: back to the person's settings.` },
       section_id: clearable(id("Section of a goal, from list_goals.")),
       first_step: clearable(text(500)),
       done_when: clearable(text(500)),
@@ -434,7 +479,12 @@ export const TOOLS: readonly Tool[] = [
       }
       const problem = (args["due"] !== card.due ? badDay(view, args["due"], "due") : null) ?? badSection(view, args["section_id"]);
       if (problem) return problem;
+      if (card.state === "done" && (args["event"] || args["remind_at"])) return "The task is already done: there is nothing to remind about. Reopen it with set_task_status first. Nothing was changed.";
+      const late = badClock(view, args["event"], "event") ?? badClock(view, args["remind_at"], "remind_at");
+      if (late) return late;
       const set: Partial<Card> = {};
+      if (args["remind_at"] !== undefined) set.bell = args["remind_at"] && readClock(args["remind_at"]);
+      if (args["remind_before_min"] !== undefined) set.remind = args["remind_before_min"];
       if (args["title"] !== undefined) set.title = oneLine(args["title"]);
       if (args["estimate_min"] !== undefined) Object.assign(set, { estimateMin: args["estimate_min"], estimateGuessed: false });
       if (args["due"] !== undefined) set.due = args["due"];
@@ -457,14 +507,18 @@ export const TOOLS: readonly Tool[] = [
         ];
         if (set.checks.length > 40) return "A task can hold 40 steps. Split it with split_task. Nothing was changed.";
       }
-      if (Object.keys(set).length === 0) return "Nothing to change: give at least one field besides id.";
-      return { changes: [{ table: "cards", id: card.id, set: { ...set, ...touched(view) } }], data: (after) => ({ task: taskInfo(after, after.world.cards[card.id]!) }) };
+      const event = args["event"] === undefined ? undefined : args["event"] && readEvent(args["event"]);
+      if (Object.keys(set).length === 0 && event === undefined) return "Nothing to change: give at least one field besides id.";
+      const steps = new Steps(view);
+      steps.add([{ table: "cards", id: card.id, set: { ...set, ...touched(view) } }]);
+      if (event !== undefined) steps.add(card.state === "done" ? [{ table: "cards", id: card.id, set: { at: null } }] : setEvent(steps.view, card.id, event));
+      return { changes: steps.changes, data: (after) => tidy({ task: taskInfo(after, after.world.cards[card.id]!), days: event && daysOf(after, [eventDay(after.world, event)]) }) };
     },
   },
   {
     name: "move_tasks",
     title: { uk: "Перенести справи", en: "Move tasks" },
-    description: "Plans tasks on a day, moves them to another day, or takes them off the plan with day: null. Each move is applied only if the task fits the day's limit; the answer says what moved and, for the rest, why not and what can be done. Moves run in order, so take something off first to make room.",
+    description: "Plans tasks on a day, moves them to another day, or takes them off the plan with day: null. Moving an event to another day reschedules the event at the same hour. Each move is applied only if the task fits the day's limit; the answer says what moved and, for the rest, why not and what can be done. Moves run in order, so take something off first to make room.",
     input: object({
       moves: list(object({
         id: id("Task id."),

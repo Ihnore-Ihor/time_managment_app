@@ -10,6 +10,7 @@ import { emptyDay, emptyWeek, newCard, newDirection, newGoal, newMe, emptyWorld 
 import { CONFLICTS } from "./protocol.ts";
 import { Store, type CollectionOptions, type Entity, type StoreChange, type StoreOptions, type Tx } from "./store.ts";
 import { t } from "../../lang/src/index.ts";
+import { hhmm } from "../../lang/src/days.ts";
 
 type Row<T extends TableName> = Omit<World[T][string], "id">;
 type Rows = { [T in TableName]: Row<T> };
@@ -203,6 +204,7 @@ export function worldToText(world: World): string {
     const mark = card.state === "done" ? "x" : " ";
     const extra = [
       card.estimateMin ? t(`${card.estimateMin} хв`, `${card.estimateMin} min`) : "", card.due ? t(`до ${card.due}`, `by ${card.due}`) : "",
+      card.at ? `${card.at.day} ${hhmm(card.at.min)}` : "", card.state !== "done" && card.bell ? t(`нагадати ${card.bell.day} ${hhmm(card.bell.min)}`, `remind ${card.bell.day} ${hhmm(card.bell.min)}`) : "",
       card.state === "waiting" ? t("чекає", "waiting") : card.state === "sleeping" ? t("спить", "asleep") : card.state === "released" ? t("відпущено", "let go") : "",
     ].filter(Boolean);
     lines.push(`- [${mark}] ${plain(card.title)}${extra.length ? ` (${extra.join(", ")})` : ""}`);
