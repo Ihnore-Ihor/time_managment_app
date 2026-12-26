@@ -467,10 +467,10 @@ ul.topics li::before { box-shadow: none; background: color-mix(in srgb, var(--in
   .ring { grid-template-columns: 1fr auto; align-items: center; }
 }
 @media (max-height: 520px) and (min-width: 640px) { .tc-bar-in > .acts.col:has(> :nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tc-bar-in > .acts.col .act { padding-inline: 8px; } .tc-bar-in:has(> .spans) > .bar-s { display: none; } .sizes.spans button { min-height: 44px; } }
-@media (max-height: 480px) and (min-width: 640px) { .coach { width: 262px; } .coach p { font-size: 17px; line-height: 1.2; } .coach-in { gap: 6px; padding: 10px 10px 9px 13px; } .coach .links { display: none; } .low { padding: 0 10px; } [data-mode=desk] .head h1 { font-size: 21px; } .boat-head p { display: none; } [data-mode=desk] .boat-head { left: 14px; top: 14px; max-width: calc(100% - 24px); } [data-mode=desk] .boat-head h2 { font-size: 26px; } }
+@media (max-height: 480px) and (min-width: 640px) { .coach { width: 262px; } .coach p { font-size: 17px; line-height: 1.2; } .coach-in { gap: 6px; padding: 10px 10px 9px 13px; } .coach .links { display: none; } .coach footer { gap: 6px; } .low { padding: 0 10px; } [data-mode=desk] .head h1 { font-size: 21px; } .boat-head p { display: none; } [data-mode=desk] .boat-head { left: 14px; top: 14px; max-width: calc(100% - 24px); } [data-mode=desk] .boat-head h2 { font-size: 26px; } }
 
 /* ---- спокійний рух: місця не їздять, лише змінюються ---- */
 [data-motion=calm] :is(.sheet, .water, .act) { transition-duration: 1ms !important; }
 [data-motion=calm] .slip { animation: none; }
 @media (prefers-reduced-motion: reduce) { :root:not([data-motion=full]) :is(.sheet, .water, .act) { transition-duration: 1ms !important; } }
-@media (max-width: 359px) { .paper-foot { padding-left: 8px; padding-right: 8px; } .paper-foot button { padding-left: 8px; padding-right: 8px; } .head { padding: 8px 4px 0 12px; gap: 0 4px; } .head h1 { font-size: 19px; } .low { padding: 0 10px; } .gear { width: 40px; } .left button { padding-right: 2px; } .eve, .launch { padding-left: 12px; padding-right: 12px; } }
+@media (max-width: 359px) { .coach .links { display: none; } .paper-foot { padding-left: 8px; padding-right: 8px; } .paper-foot button { padding-left: 8px; padding-right: 8px; } .head { padding: 8px 4px 0 12px; gap: 0 4px; } .head h1 { font-size: 19px; } .low { padding: 0 10px; } .gear { width: 40px; } .left button { padding-right: 2px; } .eve, .launch { padding-left: 12px; padding-right: 12px; } }
