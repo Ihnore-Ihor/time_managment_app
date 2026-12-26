@@ -1,7 +1,7 @@
 /** Дрібні спільні частини: кнопка дії, метр Майстра, діалог. */
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { sound } from './sound.ts'
-import { app, local, useApp } from '../data/app.ts'
+import { app, KEEP_MS, local, useApp } from '../data/app.ts'
 import { t } from '@app/lang'
 
 export function Act({ children, note, main, onClick, disabled, autoFocus, type = 'button' }: { children: ReactNode; note?: ReactNode; main?: boolean; onClick?: () => void; disabled?: boolean; autoFocus?: boolean; type?: 'button' | 'submit' }) {
@@ -60,10 +60,30 @@ export function Choice<T extends string | number>({ label, value, options, onPic
 
 export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(' ')
 
+export const newsWords = () => t('Є новіша програма', 'A newer version is ready')
+/** Рядок про нову версію. Десять секунд йдуть від першого руху людини перед ним, а не від появи: вікно могло стояти без неї. */
+function News() {
+  useEffect(() => {
+    let wait: ReturnType<typeof setTimeout> | undefined
+    const here = () => { wait ??= setTimeout(() => app.quietNews(), KEEP_MS) }, gone = () => { if (document.hidden) { clearTimeout(wait); wait = undefined } }
+    const signs = ['pointermove', 'pointerdown', 'keydown', 'wheel'] as const
+    for (const e of signs) addEventListener(e, here, { passive: true })
+    document.addEventListener('visibilitychange', gone)
+    return () => { clearTimeout(wait); for (const e of signs) removeEventListener(e, here); document.removeEventListener('visibilitychange', gone) }
+  }, [])
+  return (
+    <div className="slip">
+      <p>{newsWords()}</p>
+      <button type="button" onClick={() => app.takeNews()}>{t('Оновити', 'Update')}</button>
+    </div>
+  )
+}
+
 /** Клаптик «що сталося» з кнопкою «Повернути». Живе десять секунд. */
 export function Slip({ inside }: { inside?: boolean }) {
-  const { slip } = useApp().ui
-  if (!slip) return null
+  const { slip, news } = useApp().ui
+  // Нова версія не поспішає: спершу слово про те, що людина щойно зробила.
+  if (!slip) return inside || news !== 'call' ? null : <News />
   return (
     <div className={cx('slip', inside && 'inside')} key={slip.n}>
       <p>{slip.text}</p>

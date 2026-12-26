@@ -44,26 +44,86 @@ test('без мережі: відкривається, записує, пам\'�
   await ctx.close()
 })
 
-test('нова версія: чекає згоди, а дані лишаються', async () => {
+/** Сусідня збірка: той самий код із позначкою й іншим номером версії. */
+function nextBuild(t) {
   const dir = mkdtempSync(join(tmpdir(), 'plavnyk-')), next = join(dir, 'next')
   cpSync(DIST, next, { recursive: true })
   const js = readdirSync(join(next, 'assets')).find(f => /^index-.*\.js$/.test(f)), sw = readFileSync(join(next, 'sw.js'), 'utf8')
   writeFileSync(join(next, 'assets', js), readFileSync(join(next, 'assets', js), 'utf8') + '\n;window.nextVersion = true')
   writeFileSync(join(next, 'sw.js'), sw.replace(/VERSION = '[^']+'/, "VERSION = 'next'"))
-  const mine = await serve(), { page: p, ctx } = await person(b)
-  await visit(p, mine.url)
-  assert.ok(await installed(p))
-  await data(p, a => { a.act([{ table: 'me', id: 'me', set: { free: [240, 240, 240, 240, 240, 0, 0] } }]); a.over(null); a.capture('Старша за версію') })
+  t.after(() => rmSync(dir, { recursive: true }))
+  return next
+}
+/** Людина з програмою, що вже стоїть на пристрої, і день із однією справою. */
+async function settledIn(t, mode) {
+  const mine = await serve()
+  t.after(() => mine.stop())
+  const { page: p, ctx } = await person(b, mode)
+  await visit(p, mine.url); assert.ok(await installed(p))
+  await data(p, a => { a.act([{ table: 'me', id: 'me', set: { free: [240, 240, 240, 240, 240, 0, 0] } }]); a.over(null); a.capture('Старша за версію 20 хв'); a.dropSlip(); a.present() })
+  t.after(() => ctx.close())
   await saved(p)
+  return { p, ctx, mine }
+}
+const line = p => p.locator('.slip').filter({ hasText: 'Є новіша програма' })
+/** Вікно знов на передньому плані: саме тоді програма питає про нову версію. */
+const front = p => p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+const arrived = p => p.waitForFunction(() => window.plavnyk.ui.news)
+
+test('нова версія: чекає згоди, а дані лишаються', async t => {
+  const next = nextBuild(t), { p, mine } = await settledIn(t)
   mine.root = next
   await p.reload(); await ready(p)
   assert.equal(await p.evaluate(() => window.nextVersion), undefined, 'без згоди працює та сама версія')
-  await btn(p, 'Оновити').waitFor()
+  await line(p).waitFor()
   await Promise.all([p.waitForEvent('load'), press(p, 'Оновити')])
   await ready(p)
   assert.equal(await p.evaluate(() => window.nextVersion), true)
   assert.ok(await cardOf(p, 'Старша за версію'))
   assert.deepEqual(await p.evaluate(() => caches.keys()), ['plavnyk-next'], 'стара версія прибрана')
+  await p.waitForTimeout(400); assert.equal(await line(p).count(), 0, 'після оновлення рядка немає')
   assert.deepEqual(p.errors, [])
-  await ctx.close(); await mine.stop(); rmSync(dir, { recursive: true })
+})
+
+test('рядок про нову версію чекає на людину, переживає перезавантаження, поступається «Повернути», далі лишається знак', async t => {
+  const next = nextBuild(t), { p, mine } = await settledIn(t, 'phone')
+  mine.root = next; await front(p); await line(p).waitFor()
+  await p.waitForTimeout(10_600); assert.equal(await line(p).count(), 1, 'біля вікна нікого не було, рядок на місці')
+  for (let i = 0; i < 2; i++) { await p.reload(); await ready(p); await line(p).waitFor() }
+  await data(p, a => a.capture('Нова думка')); assert.equal(await line(p).count(), 0, 'спершу слово про щойно зроблене')
+  await data(p, a => a.dropSlip()); await line(p).waitFor()
+  await p.mouse.move(200, 300); await p.waitForTimeout(10_600)
+  assert.equal(await line(p).count(), 0, 'людина була тут десять секунд, рядок більше не затуляє аркуша')
+  await press(p, 'Налаштування. Є новіша програма'); await btn(p, 'Оновити', 'dialog').waitFor(); await press(p, 'Закрити', 'dialog')
+  assert.equal(await line(p).count(), 0)
+  await p.reload(); await ready(p); await line(p).waitFor()
+})
+
+test('рядок про нову версію не перериває: таймер, навчання, вечір і діалог лишаються такими, як були', async t => {
+  const next = nextBuild(t), { p, mine } = await settledIn(t, 'phone')
+  const id = (await cardOf(p, 'Старша за версію')).id
+  await data(p, (a, id) => { a.putOn(id, { sure: true }); a.startCard(id) }, id); await p.locator('.focus').waitFor()
+  mine.root = next; await front(p); await arrived(p); await p.waitForTimeout(300)
+  assert.equal(await line(p).count(), 0); assert.ok(await p.locator('.focus').isVisible())
+  await data(p, a => a.learn(0)); await p.locator('.coach').waitFor(); assert.equal(await line(p).count(), 0)
+  await data(p, a => a.leaveLesson()); await p.locator('.focus').waitFor(); assert.equal(await line(p).count(), 0)
+  await data(p, a => { a.stopTimer(); a.over(null); a.bar(null) }); await line(p).waitFor()
+  await data(p, a => a.over({ k: 'settings' })); await p.locator('dialog').waitFor(); assert.equal(await line(p).count(), 0)
+  await data(p, a => { a.over(null); a.endDay() }); await p.locator('.eve').waitFor(); assert.equal(await line(p).count(), 0)
+  await saved(p); await p.reload(); await ready(p); await p.locator('.eve').waitFor(); await arrived(p); assert.equal(await line(p).count(), 0)
+  // Хто не хоче чекати ранку, оновиться з налаштувань вечора.
+  await press(p, 'Налаштування', '.eve')
+  await Promise.all([p.waitForEvent('load'), press(p, 'Оновити', 'dialog')]); await ready(p)
+  assert.equal(await p.evaluate(() => window.nextVersion), true)
+  assert.deepEqual(p.errors, [])
+})
+
+test('два вікна: одне оновилось, у другому кнопка теж працює', async t => {
+  const next = nextBuild(t), { p, ctx, mine } = await settledIn(t, 'desk')
+  const q = await ctx.newPage(); q.setDefaultTimeout(6000); q.mode = 'desk'; await visit(q, mine.url)
+  mine.root = next; await front(p); await line(p).waitFor(); await line(q).waitFor()
+  await Promise.all([p.waitForEvent('load'), press(p, 'Оновити')]); await ready(p)
+  assert.equal(await p.evaluate(() => window.nextVersion), true); assert.equal(await q.evaluate(() => window.nextVersion), undefined, 'друге вікно ніхто не перериває')
+  await Promise.all([q.waitForEvent('load'), press(q, 'Оновити')]); await ready(q)
+  assert.equal(await q.evaluate(() => window.nextVersion), true)
 })

@@ -70,6 +70,8 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 .head-act { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 2px; align-items: center; }
 .low { min-height: 44px; padding: 0 14px; font-weight: 600; font-size: 16px; background: var(--sheet-2); clip-path: polygon(5px 0, 100% 3px, calc(100% - 4px) 100%, 0 calc(100% - 3px)); }
 .gear { width: 44px; height: 44px; display: grid; place-items: center; color: var(--on-sheet-2); }
+/* Знак нової версії: маленька лампа, а не число. */
+.gear[data-news] { position: relative; } .gear[data-news]::after { content: ''; position: absolute; right: 3px; top: 3px; width: 13px; height: 13px; background: var(--lamp); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
 .scroll { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 4px 12px calc(max(0px, var(--tc-bar) - var(--wat)) + 32px) 8px; scrollbar-width: none; }
 /* Скільки знизу займає смужка дій: каже сцена карток. */
 #app, .sheet, .sheet-in, .scroll, .slip { --tc-bar: inherit; }

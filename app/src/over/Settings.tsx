@@ -5,7 +5,7 @@ import { BackupError, exportBackup, formatCode, importBackup, type DeviceInfo, t
 import { worldToText } from '@app/sync/world'
 import { app, local, useApp } from '../data/app.ts'
 import { count, dur, shortDay } from '../text.ts'
-import { Act, Choice, Dialog, Part } from '../ui/bits.tsx'
+import { Act, Choice, Dialog, newsWords, Part } from '../ui/bits.tsx'
 import { LANGS } from '../ui/lang.ts'
 import { serverSays, words } from '../ui/server.ts'
 import { setMotion, setSound, setTheme, useTheme } from '../ui/theme.ts'
@@ -21,6 +21,7 @@ export function Settings() {
   return (
     <Dialog title={t('Налаштування', 'Settings')} wide onClose={() => app.shutOver()}>
       <Part title="Мова / Language"><LangChoice /></Part>
+      {ui.news && !ui.lesson && <Part title={newsWords()}><p className="hint">{t('Записи лишаться на місці.', 'Everything you wrote stays in place.')}</p><div className="acts"><Act main onClick={() => app.takeNews()}>{t('Оновити', 'Update')}</Act></div></Part>}
       {ui.lesson && <Part title={t('Пробне плавання', 'Sea trial')}><p className="hint">{t('Зараз видно навчальну воду. Твої справи лежать недоторкані.', 'This is the training water. Your own tasks are untouched.')}</p><div className="acts"><Act main onClick={() => app.leaveLesson()}>{t('Вийти з навчання', 'Leave the lesson')}</Act></div></Part>}
       {demo && !ui.lesson && <Part title={t('Приклад', 'Example')}><p className="hint">{t('Зараз видно вигадані справи. Твої дані лежать недоторкані.', 'These are made-up tasks. Your own data is untouched.')}</p><div className="acts"><Act main onClick={() => app.demo(false)}>{t('Вийти з прикладу', 'Leave the example')}</Act></div></Part>}
       <Part title={t('Вигляд', 'Look')}>
