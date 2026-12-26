@@ -121,8 +121,11 @@ Claude питатиме дозволу перед діями. Для тих, щ�
 
 ```
 cd ~/Documents/myprojects/time_managment_app
+git pull
 npm ci && npm run build && cd server && npm ci && npm run deploy
 ```
+
+`git pull` забирає свіжий код із GitHub. Якщо він відповів `Already up to date`, нового нічого немає. Якщо `npm ci` не може перевірити сертифікат, дивись таблицю нижче.
 
 Дані не зачіпаються. Пристрої візьмуть нову версію, коли програму відкриють наступного разу.
 
