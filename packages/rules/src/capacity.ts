@@ -254,7 +254,7 @@ export function loadOf(
   const heavy = cards.filter(c => { const k = view.world.cards[c.cardId]; return k && energyOf(k) === 'heavy' })
     .sort((a, b) => b.costMin - a.costMin || (a.cardId < b.cardId ? -1 : 1))
   heavy.slice(view.limits.heavyFree).forEach(c => {
-    if (c.done) return // зроблене вже не робиться важчим
+    if (c.done || c.costMin <= r5(c.workedMin)) return // зроблене вже не робиться важчим
     c.heavyMin = r5(c.costMin * (view.limits.heavyFactor - 1))
     c.costMin += c.heavyMin
   })

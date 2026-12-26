@@ -1,7 +1,7 @@
 /** Підключення Claude від першого запиту до змін на пристрої людини. */
 import { createHash, randomBytes } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { addDays, closeDay, dayState, look, newCard, newGoal, type Change, type Now } from "../../packages/rules/src/index.ts";
+import { addDays, closeDay, dayState, look, newCard, newGoal, weekday, type Change, type Now } from "../../packages/rules/src/index.ts";
 import { Account, HttpTransport, MemoryStorage, SyncEngine } from "../../packages/sync/src/index.ts";
 import { WorldStore } from "../../packages/sync/src/world.ts";
 import { allow, CLOUD, connectClaude, type Claude } from "./claude.ts";
@@ -466,6 +466,77 @@ describe("дії", () => {
     expect(await claude.call("add_tasks", { tasks: [{ title: "x", day: today, when: { important: true } }] })).toContain("no exact day");
     // Коло «перша чекає на другу, друга на першу» неможливе.
     expect(await claude.call("update_task", { id: exam.id, when: { after_id: trip.id } })).toContain("not an open task");
+  });
+
+  test("справа на багато днів: частка на день, залишок зі слів, а межа дня та сама", async () => {
+    const inDays = (n: number) => addDays(today, n);
+    const { added: [exam, book] } = await claude.call("add_tasks", { tasks: [
+      { title: "Підготовка до тесту", estimate_min: 600, due: inDays(7), little_by_little: {}, day: today }, { title: "Дочитати книжку", little_by_little: { min_per_day: 30, weekdays: ["Monday", "Thursday"] } },
+    ] });
+    expect(exam).toMatchObject({ planned_on: today, little_by_little: { share_today_min: expect.any(Number) } });
+    expect(exam.little_by_little.share_today_min).toBeLessThan(200);
+    expect(exam.little_by_little.coming_days.length).toBeGreaterThan(3);
+    expect(book.little_by_little).toMatchObject({ min_per_day: 30, weekdays: ["Monday", "Thursday"] });
+    await mac.sync();
+    const at = (id: string) => mac.world.world().cards[id]!;
+    expect(at(exam.id).pace).toEqual({ min: null, days: null });
+    expect(at(book.id).pace).toEqual({ min: 30, days: [0, 3] });
+    const share = mac.world.world().placements[`${exam.id}@${today}`]!.portionMin!;
+    const { days: [plan] } = await claude.call("get_plan");
+    expect(plan.tasks).toMatchObject([{ id: exam.id, portion_min: share }]);
+    expect(plan.planned_min).toBeLessThanOrEqual(plan.limit_min);
+
+    // Зробили сьогоднішнє й сказали, скільки ще: частку дня закрито, справа триває.
+    const { task } = await claude.call("set_task_status", { id: exam.id, status: "partly_done", actual_min: share, left_min: 300 });
+    expect(task).toMatchObject({ status: "open", spent_min: share, left_min: expect.any(Number), little_by_little: { share_today_done: true } });
+    expect((await claude.call("get_plan")).days[0].tasks).toMatchObject([{ id: exam.id, portion_done: true }]);
+    await mac.sync();
+    expect(at(exam.id)).toMatchObject({ state: "open", left: { min: 300, spent: share, by: "min" } });
+    // Нова оцінка всієї справи скасовує сказане про залишок.
+    await claude.call("update_task", { id: exam.id, estimate_min: 700, little_by_little: { min_per_day: 60 } });
+    await mac.sync();
+    expect(at(exam.id)).toMatchObject({ estimateMin: 700, left: null, pace: { min: 60, days: null } });
+    expect((await claude.call("update_task", { id: exam.id, little_by_little: { min_per_day: 30 } })).task.little_by_little).toMatchObject({ days_fall_short_by_min: expect.any(Number), needed_per_day_min: expect.any(Number) });
+    expect((await claude.call("update_task", { id: exam.id, little_by_little: null })).task.little_by_little).toBeUndefined();
+
+    // Без таймера й без слів про залишок записувати нічого.
+    const { added: [essay] } = await claude.call("add_tasks", { tasks: [{ title: "Твір", estimate_min: 100 }] });
+    expect(await claude.call("set_task_status", { id: essay.id, status: "partly_done" })).toContain("how much is left");
+    expect(await claude.call("set_task_status", { id: essay.id, status: "done", left: "about_half" })).toContain("partly_done");
+    expect((await claude.call("set_task_status", { id: essay.id, status: "partly_done", left: "about_half" })).task).toMatchObject({ status: "open", spent_min: expect.any(Number) });
+  });
+
+  test("ритми й поїздка: до свого дня справа спить, поїздка звільняє свої дні", async () => {
+    const inDays = (n: number) => addDays(today, n), names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+    const { added: [bins, swim, rent, birthday] } = await claude.call("add_tasks", { tasks: [
+      { title: "Винести сміття", repeat: { weekdays: [names[weekday(inDays(2))]] } }, { title: "Басейн", repeat: { times_a_week: 3 } }, { title: "Квартплата", repeat: { day_of_month: 31 } },
+      { title: "День народження мами", event: { day: inDays(20) }, repeat: { day_of_month: Number(inDays(20).slice(8)), month: Number(inDays(20).slice(5, 7)) } },
+    ] });
+    expect(bins).toMatchObject({ comes_back_on: inDays(2) });
+    expect(swim).toMatchObject({ unplanned: true });
+    await mac.sync();
+    const at = (id: string) => mac.world.world().cards[id]!;
+    expect(at(bins.id)).toMatchObject({ state: "sleeping", until: inDays(2), due: inDays(2), repeat: { days: [weekday(inDays(2))] } });
+    expect(at(swim.id).repeat).toMatchObject({ times: 3 });
+    expect(at(rent.id).repeat).toMatchObject({ date: 31 });
+    expect(at(birthday.id)).toMatchObject({ at: { day: inDays(20) }, repeat: { month: Number(inDays(20).slice(5, 7)) - 1 } });
+    expect((await claude.call("update_task", { id: swim.id, repeat: { weekdays: ["Monday", "Friday"] } })).task.repeat).toEqual({ weekdays: ["Monday", "Friday"] });
+
+    const { added: [report] } = await claude.call("add_tasks", { tasks: [{ title: "Звіт", estimate_min: 60, day: inDays(4), due: inDays(5) }] });
+    const { added: [trip], days } = await claude.call("add_tasks", { tasks: [{ title: "Карпати", event: { day: inDays(3), until: inDays(6) } }] });
+    expect(trip).toMatchObject({ event: { day: inDays(3), until: inDays(6) }, taken_off_those_days: [{ id: report.id, title: "Звіт" }], deadlines_on_those_days: [{ id: report.id }] });
+    expect(days.map((each: any) => [each.kind, each.free_from_tasks_because_of])).toEqual(Array(4).fill(["off", "Карпати"]));
+    const { days: [plan] } = await claude.call("get_plan", { from: inDays(5), suggest: true });
+    expect(plan.suggested).toBeUndefined();
+    expect(plan.tasks).toMatchObject([{ id: trip.id, lasts_until: inDays(6) }]);
+    // Гості: справи йдуть як завжди.
+    await claude.call("update_task", { id: trip.id, event: { day: inDays(3), until: inDays(6), other_tasks_go_on: true } });
+    expect((await claude.call("move_tasks", { moves: [{ id: report.id, day: inDays(4) }] })).moves[0]).toMatchObject({ planned_on: inDays(4) });
+
+    for (const [bad, why] of [
+      [{ repeat: {} }, "give one of"], [{ repeat: { every_days: 2, times_a_week: 2 } }, "choose one"], [{ repeat: { every_days: 2, month: 2 } }, "needs day_of_month"], [{ repeat: { weekdays: ["Someday"] } }, "expected one of"],
+      [{ event: { day: inDays(4), until: inDays(2) } }, "until is before day"], [{ event: { day: inDays(4), other_tasks_go_on: true } }, "give until too"], [{ event: { day: inDays(4) }, little_by_little: {} }, "not for an event"],
+    ] as const) expect(await claude.call("add_tasks", { tasks: [{ title: "x", ...bad }] })).toContain(why);
   });
 
   test("закритий людиною день не відкрити", async () => {

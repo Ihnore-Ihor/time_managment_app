@@ -72,4 +72,6 @@ claude mcp add --transport http plavnyk http://localhost:8787/mcp
 
 `POST /mcp`, [Model Context Protocol](https://modelcontextprotocol.io) без сеансів: версія 2026-07-28 і три давніші. Дії описано англійською, бо їх читає модель; назви для людини мовою її програми.
 
+Справа на багато днів має поле `little_by_little` (у правилах `pace`), ритм лежить у `repeat`, подія на кілька днів у `event.until`, а «не до кінця» це стан `partly_done` з `left` або `left_min`. Обчислюють усе ті самі правила, що й у програмі.
+
 Нова дія це один запис у `TOOLS` (`src/tools.ts`): опис полів, прапорці `reads`, `adds` або `replaces` і функція, що повертає зміни правил. Не давай Claude того, чим людина виходить за межу або щось втрачає: `push`, `borrow`, `fire`, `letGo`. `test/tools.test.ts` тисячами випадкових дій перевіряє, що день не стає важчим за межу.
