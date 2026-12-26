@@ -454,6 +454,7 @@ ul.topics li::before { box-shadow: none; background: color-mix(in srgb, var(--in
   .two { grid-template-columns: 1fr 1fr; } .two button, [data-mode=desk] .two button { min-height: 96px; }
   .ring { grid-template-columns: 1fr auto; align-items: center; }
 }
+@media (max-height: 520px) and (min-width: 640px) { .tc-bar-in > .acts.col:has(> :nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tc-bar-in > .acts.col .act { padding-inline: 8px; } .tc-bar-in:has(> .spans) > .bar-s { display: none; } .sizes.spans button { min-height: 44px; } }
 @media (max-height: 480px) and (min-width: 640px) { .coach { width: 262px; } .coach p { font-size: 17px; line-height: 1.2; } .coach-in { gap: 6px; padding: 10px 10px 9px 13px; } .coach .links { display: none; } .low { padding: 0 10px; } [data-mode=desk] .head h1 { font-size: 21px; } .boat-head p { display: none; } [data-mode=desk] .boat-head { left: 14px; top: 14px; max-width: calc(100% - 24px); } [data-mode=desk] .boat-head h2 { font-size: 26px; } }
 
 /* ---- спокійний рух: місця не їздять, лише змінюються ---- */

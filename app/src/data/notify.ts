@@ -139,7 +139,8 @@ function mark(n: Notice): void {
 
 async function show(text: { title: string; body: string }, id: string): Promise<void> {
   const options = { body: text.body, tag: id, lang: lang(), icon: './icons/icon-192.png', data: { id } }
-  const reg = await worker()
+  // Одразу після першого відкриття програма ще вкладається на пристрій, і показати сповіщення поки нікому: чекаємо.
+  const found = await worker(), reg = !found || found.active ? found : await Promise.race([navigator.serviceWorker.ready, new Promise<null>(ok => setTimeout(ok, 20_000, null))])
   if (reg) await reg.showNotification(text.title, options)
   else new Notification(text.title, options)
 }

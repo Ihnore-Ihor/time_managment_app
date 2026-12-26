@@ -74,7 +74,7 @@ test('приблизний час спить до свого часу, а «ко
   assert.deepEqual((await titles(p, 'day')), [], 'на сьогодні нічого з цього не проситься')
   for (let i = 0; i < 4; i++) { await days(p, 3); if (await data(p, a => a.view.day < '2027-01-01')) await quiet(p) } // 2 січня, субота
   await days(p, 2) // понеділок, 4 січня
-  await says(p, 'Десь тепер час для «Зʼїздити в Кременець»')
+  await says(p, '«Зʼїздити в Кременець»: десь тепер саме час')
   assert.equal(await zone(p, 'Зʼїздити в Кременець'), 'Під поверхнею')
   await p.keyboard.press('Escape'); await quiet(p)
   await p.reload(); await ready(p); await quiet(p) // того самого дня вдруге не питає

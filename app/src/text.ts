@@ -131,7 +131,7 @@ export function askWords(world: World, ask: Ask, now: Day): [string, string] {
     case 'match': return [t(`Це воно? ${other}, ${day}`, `Is this it? ${other}, ${day}`), t(`${x} чекає: ${lower(w?.what ?? '')}.`, `${x} is waiting: ${w?.what ?? ''}.`)]
     case 'known': return [t(`${what}: уже відомо, ${day}`, `${what}: now known, ${day}`), t(`На це чекала ${x}. Коли вона, хоча б приблизно?`, `${x} was waiting for this. When will it be, even roughly?`)]
     case 'over': return [ask.otherId && (world.cards[ask.otherId] ?? world.goals[ask.otherId])?.state === 'done' ? t(`${what}: зроблено`, `${what}: done`) : t(`${what}: уже позаду`, `${what}: behind you now`), t(`На це чекала ${x}. Як тепер?`, `${x} was waiting for this. What now?`)]
-    case 'begins': return [t(`Десь тепер час для ${x}`, `About time for ${x}`), t(`Було приблизно: ${span}.`, `The rough time was ${span}.`)]
+    case 'begins': return [t(`${x}: десь тепер саме час`, `About time for ${x}`), t(`Було приблизно: ${span}.`, `The rough time was ${span}.`)]
     case 'ends': return [t(`${x}: чи ще на часі?`, `${x}: still on?`), t(`Було приблизно: ${span}. Зрушити теж добре.`, `The rough time was ${span}. Moving it is fine too.`)]
     case 'ahead': return [t(`${cap(span)}: ${x}`, `${cap(span)}: ${x}`), t('Ще є час. Можливо, щось варто домовити чи замовити наперед?', `There's still time. Anything to arrange or book ahead?`)]
     case 'still': return w?.id === null && w.what === '' ? [t(`${x}: чи є відповідь?`, `${x}: any reply?`), ''] : [t(`${what}: чи вже відомо коли?`, `${what}: do you know when yet?`), t(`На це чекає ${x}.`, `${x} is waiting for this.`)]

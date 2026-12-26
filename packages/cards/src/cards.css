@@ -71,6 +71,7 @@
 .tc-bar { position: fixed; z-index: 50; left: var(--tc-bar-left, 0); right: var(--tc-bar-right, 0); bottom: var(--tc-bar-bottom, 0); color: var(--ink); --lamp: #8a4b12; transform: translateY(calc(104% + var(--tc-bar-bottom, 0px))); visibility: hidden; transition: transform 230ms var(--ease-out), visibility 0s 230ms; }
 .tc-bar[data-open] { transform: none; visibility: visible; transition-delay: 0s; }
 .tc-bar-in { display: flex; flex-direction: column; gap: 10px; max-height: min(74vh, 74dvh); overflow: auto; overscroll-behavior: contain; padding: 18px 16px max(16px, env(safe-area-inset-bottom)); background: var(--paper) url("./looks/fibre.webp"); clip-path: polygon(0 6px, 22% 0, 55% 5px, 83% 1px, 100% 6px, 100% 100%, 0 100%); animation: tc-in 140ms ease; }
+.tc-bar-in > * { flex-shrink: 0; }
 @keyframes tc-in { from { opacity: 0.35; } }
 .tc-bar-t { font: 700 20px/1.15 var(--font-head); overflow-wrap: anywhere; }
 .tc-bar-s { max-width: 62ch; color: var(--ink-2); overflow-wrap: anywhere; }

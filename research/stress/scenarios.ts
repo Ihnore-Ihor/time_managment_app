@@ -460,7 +460,7 @@ const names = (s: Story, p: { cardId: string; portionMin: number | null }[]) => 
     if (!a) { if (!freeOn && isLive(s.world, s.world.cards[trip]!, d)) freeOn = d; continue }
     questions++
     if (a.cardId === trip && a.why === 'known') { told = d; s.ask('екзамен 24 червня. Уже можна вибрати час для поїздки?').tap('«десь у липні»', around(s.v, trip, nextMonth(d, 6))) }
-    else if (a.cardId === trip && a.why === 'over') { s.head(dateName(d)).ask('липень настав, екзамен позаду. Коли поїздка?').tap('вибирає 14 липня', setEvent(s.v, trip, { day: '2026-07-14', min: 720, roadMin: 0, noHour: true })) }
+    else if (a.cardId === trip && (a.why === 'begins' || a.why === 'over')) { s.head(dateName(d)).ask('липень настав, екзамен позаду. Коли поїздка?').tap('вибирає 14 липня', setEvent(s.v, trip, { day: '2026-07-14', min: 720, roadMin: 0, noHour: true })) }
     else if (a.cardId === dentist && questions >= 4) { s.head(dateName(d)).ask('Записатися до стоматолога: може, цього тижня?').tap('«сьогодні»', (r => (r.ok ? r.changes : []))(place(s.v, dentist))).tap('дзвонить і закриває', finish(s.v, dentist)!.changes) }
     else { s.touches++; s.do(notYet(s.v, a.cardId)) }
   }

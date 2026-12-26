@@ -18,7 +18,7 @@ const hide = (p, on) => p.evaluate(v => {
   document.dispatchEvent(new Event('visibilitychange'))
 }, on)
 const shown = p => p.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map(n => ({ title: n.title, body: n.body, tag: n.tag })))
-const seesOne = async (p, n = 1) => { for (let i = 0; i < 60; i++) { const l = await shown(p); if (l.length >= n) return l; await new Promise(r => setTimeout(r, 50)) } return shown(p) }
+const seesOne = async (p, n = 1) => { for (let i = 0; i < 200; i++) { const l = await shown(p); if (l.length >= n) return l; await new Promise(r => setTimeout(r, 50)) } return shown(p) }
 const settings = async p => { await data(p, a => a.over({ k: 'settings' })); await p.getByRole('heading', { name: 'Сповіщення' }).scrollIntoViewIfNeeded() }
 const allowed = { permissions: ['notifications'] }
 

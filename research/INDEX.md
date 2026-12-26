@@ -33,3 +33,4 @@
 3. [game/tech.md](game/tech.md): безкоштовний технічний шлях.
 4. [methods/SUMMARY.md](methods/SUMMARY.md): правила дня, тижня й меж, які взято в програму.
 5. [notifications.md](notifications.md): що сповіщати, коли й скільки, і що на це здатні iPhone, Mac та Windows.
+6. [undated.md](undated.md): справи без точної дати, коли про них питати і як вони дістають день.
