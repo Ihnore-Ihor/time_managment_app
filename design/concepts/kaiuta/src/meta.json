@@ -1,0 +1,2 @@
+{ "title": "Каюта: макет концепції", "color": "#1c1113", "fonts": [
+  { "file": "piazzolla", "family": "Piazzolla", "weight": "400 900" }, { "file": "arsenal-400", "family": "Arsenal", "weight": 400 }, { "file": "arsenal-700", "family": "Arsenal", "weight": 700 }, { "file": "handjet", "family": "Handjet", "weight": "100 900" } ] }

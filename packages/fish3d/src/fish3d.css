@@ -1,0 +1,35 @@
+/* Кольори й шрифти беруться з DESIGN.md через змінні програми; запасні значення ті самі, що там. */
+.sea { position: relative; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.sea-view, .sea-pad { position: absolute; inset: 0; }
+.sea-flat { display: block; }
+.sea-lines { position: absolute; inset: 0; pointer-events: none; }
+.sea-lines polyline { fill: none; stroke: var(--on-sheet-2, #a9bdb4); stroke-width: 1.2; opacity: .75; }
+.sea-lines rect { fill: var(--on-sheet, #e4dcc6); }
+/* Удень виноска темна, а борт під нею теж темний: світла облямівка тримає її видною. */
+[data-theme="day"] .sea:not([data-station="bone"]) .sea-lines { filter: drop-shadow(0 0 .8px #f3ecd8) drop-shadow(0 0 .8px #f3ecd8); }
+/* Під водою темно і вдень, тому виноски кістки завжди світлі. */
+.sea[data-station="bone"] .sea-lines polyline { stroke: #a9bdb4; }
+.sea[data-station="bone"] .sea-lines rect { fill: #e4dcc6; }
+.sea-lines [data-on] polyline, .sea-lines polyline[data-on] { stroke: var(--lamp, #f0b45c); stroke-width: 2; opacity: 1; }
+.sea-lines [data-on] rect { fill: var(--lamp, #f0b45c); }
+.sea-labels { list-style: none; margin: 0; padding: 0; position: absolute; inset: 0; pointer-events: none; }
+.sea-labels li { position: absolute; display: grid; align-items: center; transition: opacity 150ms; }
+.sea-labels[data-free] li { left: 0; top: 0; width: max-content; max-width: 210px; }
+.sea-labels button { pointer-events: auto; font: 600 17px/1.15 var(--font-body, "Fira Sans Condensed", system-ui, sans-serif); color: var(--on-sheet, #e4dcc6); background: color-mix(in srgb, var(--deep, #0c1a20) 82%, transparent); border: 0; border-radius: 0; padding: 6px 12px; min-width: 48px; min-height: 48px; text-align: left; cursor: pointer; clip-path: polygon(3px 0, 100% 2px, calc(100% - 3px) 100%, 0 calc(100% - 2px)); overflow-wrap: anywhere; }
+.sea-labels button { width: 100%; }
+.sea-labels[data-side] button { overflow: hidden; padding-block: 4px; }
+.sea-labels b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; }
+.sea-labels [data-lines="1"] { padding-block: 2px; }
+.sea-labels [data-lines="1"] b { -webkit-line-clamp: 1; overflow-wrap: normal; word-break: break-all; }
+.sea-labels span:not([hidden]) { display: block; }
+.sea-labels span { font-weight: 400; font-size: 15px; line-height: 1.15; color: var(--on-sheet-2, #a9bdb4); }
+.sea-labels button[aria-pressed="true"] { box-shadow: inset 4px 0 0 var(--lamp, #f0b45c); }
+.sea-labels button:focus-visible { outline: 3px solid var(--lamp, #f0b45c); outline-offset: -3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .sea-plank { animation: sea-land 260ms cubic-bezier(.23, 1, .32, 1); }
+  .sea-hull { transition: transform 900ms cubic-bezier(.77, 0, .175, 1); }
+  .sea-sail { animation: sea-open 500ms 500ms cubic-bezier(.23, 1, .32, 1) backwards; transform-box: fill-box; transform-origin: 50% 0; }
+  .sea-rib { transition: opacity 260ms; }
+}
+@keyframes sea-land { from { transform: translateY(-.18px); opacity: 0; } }
+@keyframes sea-open { from { transform: scaleY(.08); } }
