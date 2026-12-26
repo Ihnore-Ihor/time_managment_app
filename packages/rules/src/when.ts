@@ -32,11 +32,21 @@ export function anchorOf(world: World, w: When, today: Day): Anchor {
   const goal = w.id && !card ? world.goals[w.id] : undefined
   if (!w.id) return { title: w.what ?? '', day: w.day, over: w.day !== null && w.day < today, gone: false }
   if (card) {
-    const day = card.doneDay ?? (card.at ? eventDay(world, card.at) : card.due)
+    const day = card.doneDay ?? (card.at ? eventDay(world, card.at) : card.due) ?? plannedDay(world, card.id, today)
     return { title: card.title, day, over: card.doneDay !== null || day !== null && day < today, gone: card.state === 'released' }
   }
   if (goal) return { title: goal.title, day: goal.due, over: goal.state === 'done', gone: goal.state === 'released' }
   return { title: w.what ?? '', day: null, over: false, gone: true }
+}
+
+/** Останній день, на якому справа стоїть цілою. План теж є датою, доки його не зняли. */
+function plannedDay(world: World, id: Id, today: Day): Day | null {
+  let day: Day | null = null
+  for (const pid in world.placements) {
+    const p = world.placements[pid]!
+    if (p.cardId === id && p.offAt === null && p.portionMin === null && p.day >= today && (!day || p.day > day)) day = p.day
+  }
+  return day
 }
 
 /** Те, на що чекали, позаду (або його вже не буде), і приблизний час настав. */

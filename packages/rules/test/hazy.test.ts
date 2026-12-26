@@ -147,6 +147,22 @@ test('екзамен пересунули: поїздка, що вже має д
   assert.equal(now(k), null)
 })
 
+test('поклали на день наперед: екзамен пересунули пізніше, і про це сказано; план теж є датою', () => {
+  const k = new Kit('2026-05-04')
+  const exam = k.card('Останній екзамен', { estimateMin: 60 }), trip = k.card('Поїздка', { estimateMin: 60 })
+  const put = (id: string, day: Day) => { const r = place(k.v, id, { day }); assert.ok(r.ok); if (r.ok) k.do(r.changes) }
+  k.do(waitOn(k.v, trip, { id: exam }))
+  put(exam, '2026-06-10')
+  assert.deepEqual([now(k), hazeAsk(k.v)!.day], ['known Поїздка', '2026-06-10'])
+  put(trip, '2026-06-12')
+  assert.equal(now(k), null)
+  assert.equal(k.c(trip).state, 'waiting')
+  put(exam, '2026-06-16')
+  assert.equal(now(k), 'clash Поїздка')
+  k.do(answered(k.v, trip))
+  assert.equal(now(k), null)
+})
+
 test('умова словами: справа з датою, схожа на неї, знаходиться сама, але вирішує людина', () => {
   const k = new Kit('2026-05-04')
   const trip = k.card('Поїздка з друзями')

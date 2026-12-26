@@ -31,7 +31,7 @@ const active = (c: Card) => c.state === 'open' || c.state === 'waiting' || c.sta
 const mark = (a: Anchor) => `${a.day ?? ''}${a.over ? '!' : ''}`
 /** Людина про цю дату вже знає. Доки дати немає, домовленість спитати пізніше лишається. */
 const heard = (a: Anchor, w: When): Partial<When> => ({ told: mark(a) || null, ask: mark(a) ? null : w.ask })
-const planned = (view: View, id: Id) => (view.byCard.get(id) ?? []).some(p => p.offAt === null && p.day >= view.day)
+const planned = (view: View, id: Id): Day | null => (view.byCard.get(id) ?? []).filter(p => p.offAt === null && p.day >= view.day).map(p => p.day).sort().pop() ?? null
 
 /* ---------- що людина може сказати ---------- */
 
@@ -171,14 +171,13 @@ export function askAbout(view: View, c: Card): Ask | null {
   if (!w || !active(c) || !goalAwake(world, c)) return null
   const make = (why: AskWhy, otherId: Id | null = null, when: Day | null = null, key: string = when ?? w.ask ?? ''): Ask =>
     ({ cardId: c.id, why, otherId, day: when, times: w.times, key: `ask:${c.id}:${why}:${key}` })
-  const time = w.ask !== null && w.ask <= day, own = dated(c)
+  const time = w.ask !== null && w.ask <= day, own = dated(c), plan = planned(view, c.id)
   if (waits(w)) {
     const a = anchorOf(world, w, day)
-    if (own) {
-      const mine = c.at ? eventDay(world, c.at) : c.due!
+    if (own || plan) {
+      const mine = c.at ? eventDay(world, c.at) : c.due ?? plan!
       return a.day && !a.gone && !a.over && mine >= day && mine < a.day && w.told !== mark(a) ? make('clash', w.id, a.day) : null
     }
-    if (planned(view, c.id)) return null
     if (a.gone) return make('gone', w.id)
     if (a.day || a.over) {
       if (a.over && w.from && w.from > day || w.told === mark(a) && !time) return null
@@ -187,7 +186,7 @@ export function askAbout(view: View, c: Card): Ask | null {
     const found = w.id === null && w.what ? matchFor(view, c, w) : null
     return found ? make('match', found.c.id, found.day, `${found.c.id}:${found.day}`) : time ? make('still', w.id) : null
   }
-  if (own || !time || planned(view, c.id)) return null
+  if (own || plan || !time) return null
   if (!w.from) return make('soon')
   const left = daysBetween(day, w.to!)
   if (left < -14) return null

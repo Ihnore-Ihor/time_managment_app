@@ -54,6 +54,8 @@ function leaveOthers(view: View, card: Card, day: Day): Change[] {
 /** nth: котра в пачці. Порядок на аркуші тримає мить, тож у кожної вона своя. */
 function put(view: View, card: Card, day: Day, portionMin: Min | null, over: boolean, nth = 0): Change[] {
   const id = placementId(card.id, day)
+  // Наперед можна поставити й те, що ще чекає: зв'язок лишається, і якщо дата пересунеться, про це буде що сказати.
+  const held = card.state === 'waiting' && day > view.day && !isLive(view.world, card, view.day) && card.when !== null
   return [
     ...(portionMin === null ? leaveOthers(view, card, day) : []),
     {
@@ -62,7 +64,7 @@ function put(view: View, card: Card, day: Day, portionMin: Min | null, over: boo
         portionMin, over, offAt: null, offWhy: null,
       },
     },
-    touch(view, card.id, card.state === 'open' ? {} : { state: 'open', until: null, when: freed(card.when) }),
+    touch(view, card.id, card.state === 'open' || held ? {} : { state: 'open', until: null, when: freed(card.when) }),
   ]
 }
 
@@ -83,8 +85,7 @@ function putEvent(view: View, card: Card, at: Happening): Change[] {
 export function setEvent(view: View, cardId: Id, at: Happening | null): Change[] {
   const card = view.world.cards[cardId]
   if (!card || card.state === 'done' || card.state === 'released' || card.state === 'split') return []
-  // Зв'язок із тим, на що чекали, лишається: якщо воно пересунеться, про це треба сказати.
-  const set = touch(view, cardId, { at, ...(card.state !== 'open' && card.when && { when: card.when }) })
+  const set = touch(view, cardId, { at })
   return at && eventDay(view.world, at) >= view.day ? [...putEvent(view, card, at), set] : [set]
 }
 
