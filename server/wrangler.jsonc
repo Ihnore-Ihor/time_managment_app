@@ -2,7 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   // Назва входить в адресу: https://<name>.<твій-піддомен>.workers.dev.
   // Після першої публікації не змінюй: встановлені програми прив'язані до адреси.
-  "name": "planner",
+  "name": "plavnyk",
   "main": "src/worker.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
