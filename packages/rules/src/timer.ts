@@ -1,5 +1,5 @@
 import { capacityOf, countedOn, homeOn } from './capacity.ts'
-import { borrowDays, canFire, doneInWeek, laterDay, place, placementId, type Option } from './day.ts'
+import { borrowDays, canFire, doneInWeek, laterFor, place, placementId, type Option } from './day.ts'
 import { eventDay, moveEvent, nextTurn } from './event.ts'
 import { PIECE, sizeOn, tellLeft, type Rest } from './pace.ts'
 import { roundMin } from './forecast.ts'
@@ -66,8 +66,8 @@ export function start(view: View, cardId: Id, newId: NewId, ask: { fire?: boolea
 
 function shutOptions(view: View, card: Card): Option[] {
   const out: Option[] = []
-  const later = laterDay(view, card, view.day)
-  if (later) out.push({ kind: 'later', day: later })
+  const later = laterFor(view, card, view.day)
+  if (later) out.push({ kind: 'later', ...later })
   if (canFire(view)) out.push({ kind: 'fire' })
   const pay = borrowDays(view)
   if (pay.length) out.push({ kind: 'borrow', payDays: pay })

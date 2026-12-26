@@ -631,7 +631,7 @@ export class App {
         return
       }
       case 'push': this.putOn(id, { push: true, day, at, sure: true }); return
-      case 'later': this.putOn(id, { day: o.day, sure: true }); return
+      case 'later': this.putOn(id, { day: o.day, sure: true, ...(o.portionMin && { portionMin: o.portionMin }) }); return
       case 'borrow': this.bar({ k: 'borrow', id, day, at, payDays: o.payDays, start: bar.k === 'shut' }); return
       case 'fire': this.startCard(id, true)
     }

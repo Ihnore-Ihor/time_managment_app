@@ -319,6 +319,16 @@ test('сказаний залишок діє й на строк, і на час�
   assert.equal(portionOf(k.v, k.c(id)), 85)
 })
 
+test('пропозиція дає всю сьогоднішню частку, а не вісім десятих: інакше бракувало б щодня', () => {
+  const k = new Kit(MON), id = k.card('Підготовка до тесту', { estimateMin: 1200, timebox: true, due: addDays(MON, 8), pace: { min: null, days: null } })
+  const first = paceState(k.v, k.c(id))!.days[0]!.min, picks = proposeDay(k.v)
+  assert.equal(first, capacityOf(k.v).min, 'днів обмаль: щодня повна межа')
+  assert.deepEqual(picks.map(p => [p.cardId, p.costMin]), [[id, first]])
+  k.card('Дрібне', { estimateMin: 30 })
+  k.do(accept(k.v, proposeDay(k.v)))
+  assert.ok(dayState(k.v).loadMin <= capacityOf(k.v).min, 'але не понад неї')
+})
+
 test('поїздка минула: закрилась сама останнім своїм днем і серед справ більше не стоїть', () => {
   const k = new Kit(MON), id = k.card('Карпати'), g = k.card('Гості', { estimateMin: 60 })
   k.do(setEvent(k.v, id, trip(TUE, THU))); k.do(setEvent(k.v, g, trip(TUE, WED, { along: true })))

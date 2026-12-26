@@ -25,7 +25,8 @@ export type Option =
   /** Все одно взяти; завтра межа менша на стільки. */
   | { kind: 'push'; tomorrowLessMin: Min }
   /** Покласти на найближчий день, де є місце. */
-  | { kind: 'later'; day: Day }
+  /** portionMin: ціла справа не вміститься в жоден день, а такий шматок того дня вміститься. */
+  | { kind: 'later'; day: Day; portionMin?: Min }
   /** Позичити день у відпочинку й віддати його в один із цих днів. */
   | { kind: 'borrow'; payDays: Day[] }
   /** «Щось горить»: відкрити саме цю справу понад стелю. Завтра половина межі. */
@@ -193,8 +194,8 @@ export function optionsFor(view: View, card: Card, day: Day, portionMin: Min | n
   if (swap) out.push(swap)
   const room = roomFor(view, card, day)
   if (room >= 15 && leftOf(view, card) > room) out.push({ kind: 'bite', portionMin: Math.floor(room / 5) * 5 })
-  const later = laterDay(view, card, day)
-  if (later) out.push({ kind: 'later', day: later })
+  const later = laterFor(view, card, day)
+  if (later) out.push({ kind: 'later', ...later })
   if (cap.ceil > cap.min && load.loadMin <= cap.ceil + TOLERANCE) {
     out.push({ kind: 'push', tomorrowLessMin: Math.max(5, need) })
   }
@@ -259,15 +260,20 @@ export function swap(view: View, cardId: Id, offIds: Id[], day: Day = view.day):
 }
 
 /** Найближчий день, де картка (або година її) вміститься, не пізніше строку. */
-export function laterDay(view: View, card: Card, from: Day): Day | null {
+export const laterDay = (view: View, card: Card, from: Day): Day | null => laterFor(view, card, from)?.day ?? null
+/** Спершу день, куди справа ляже вся. Немає такого, то найближчий, де є місце хоч на годину, і скільки саме туди ввійде. */
+export function laterFor(view: View, card: Card, from: Day): { day: Day; portionMin?: Min } | null {
+  let part: { day: Day; portionMin: Min } | null = null
   for (let i = 1; i <= 14; i++) {
     const day = addDays(from, i)
-    if (card.due && card.due >= from && day > card.due) return null
+    if (card.due && card.due >= from && day > card.due) break
     if (kindOf(view, day) !== 'work' || card.pace && !isPaceDay(view, card.pace, day)) continue
-    const left = sizeOn(view, card, day) ?? leftOf(view, card)
-    if (roomFor(view, card, day) >= Math.min(left, 60)) return day
+    const portionMin = sizeOn(view, card, day)
+    if (loadOf(view, day, { card, portionMin }).loadMin <= capacityOf(view, day).min + TOLERANCE) return { day }
+    const room = roomFor(view, card, day)
+    if (!part && room >= Math.min(portionMin ?? leftOf(view, card), 60)) part = { day, portionMin: Math.floor(room / 5) * 5 }
   }
-  return null
+  return part
 }
 
 /** Дні, якими можна віддати позичений. Порожньо: зараз позичати не можна. */
@@ -399,6 +405,8 @@ export function proposeDay(view: View, max = view.limits.proposeCards, skip: rea
   const now = loadOf(view, day)
   let work = cap.min * L.proposeFill - now.loadMin
   let home = now.homeLeft
+  // Повітря, яке пропозиція лишає в дні. Частка до строку рахувалась від повної межі, тож лише їй воно й доступне: інакше бракувало б щодня.
+  const air = cap.min * (1 - L.proposeFill)
   const list = liveCards(view)
     .filter(c => !onDay.has(c.id) && !skip.includes(c.id) && !isAhead(view.world, c, day) && stageOf(view, c) !== 'stale' && !settled(view, c, day) && !resting(view, c, day))
     .map(card => ({ card, ...scoreOf(view, card, day) }))
@@ -410,8 +418,8 @@ export function proposeDay(view: View, max = view.limits.proposeCards, skip: rea
   const strong = list.some(x => x.score >= 20)
   for (const x of list) {
     const atHome = isHome(view.world, x.card)
-    const room = work + (atHome ? home : 0)
-    if (out.length >= max || work + home < 10) break
+    if (out.length >= max || work + home + air < 10) break
+    const room = work + (atHome ? home : 0) + (x.card.pace && x.card.due ? air : 0)
     if (room < 10) continue
     if (strong && x.score < 5 && out.length >= 3) break // порожнє місце є нормою
     const size = sizeOn(view, x.card, day), left = size ?? leftOf(view, x.card)

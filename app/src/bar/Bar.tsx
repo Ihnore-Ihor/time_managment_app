@@ -178,7 +178,7 @@ function PaceBar({ card }: { card: Card }) {
 function LeftBar({ card, today }: { card: Card; today: boolean }) {
   const { view } = useApp(), spent = view.spent.get(card.id) ?? 0, say = (x: Rest | number) => () => app.tellLeft(card.id, x, today)
   return <>
-    <T>{t(`Скільки ще піде на «${card.title}»?`, `How much more will “${card.title}” take?`)}</T>
+    <T>{t(`Скільки ще забере «${card.title}»?`, `How much more will “${card.title}” take?`)}</T>
     {spent >= 1 && <S>{t(`Уже зроблено ${dur(spent)}.`, `${dur(spent)} done so far.`)}</S>}
     <Acts><Act onClick={say('almost')}>{t('Майже готово', 'Almost done')}</Act><Act onClick={say('half')}>{t('Десь половина', 'About half')}</Act><Act onClick={say('begun')}>{t('Лише почато', 'Just begun')}</Act></Acts>
     <S>{t('Або ще стільки:', 'Or this much more:')}</S>
@@ -261,7 +261,7 @@ function OptionAct({ o, card, day, main }: { o: Option; card: Card; day: Day; ma
     case 'pace': return <Act main={main} onClick={go} note={t(`решта на ${count(Math.max(1, o.days - 1), ['день', 'дні', 'днів'], ['day', 'days'])}`, `the rest over ${count(Math.max(1, o.days - 1), ['день', 'дні', 'днів'], ['day', 'days'])}`)}>{t(`Потроху, ${dur(o.portionMin)}`, `Little by little, ${dur(o.portionMin)}`)}</Act>
     case 'cut': return <Act main={main} onClick={go} note={t(`${onDay(day, view.day)} лише перша частина`, `only the first part ${onDay(day, view.day)}`)}>{t('Розпиляти', 'Cut up')}</Act>
     case 'push': return <Act main={main} onClick={go} note={t(`завтра метр коротший на ${dur(o.tomorrowLessMin)}`, `tomorrow's ruler is ${dur(o.tomorrowLessMin)} shorter`)}>{t('Усе одно взяти', 'Take it anyway')}</Act>
-    case 'later': return <Act main={main} onClick={go} note={card.due && daysBetween(o.day, card.due) >= 0 && daysBetween(o.day, card.due) < 7 ? dueWord(card.due, view.day) : t('там є місце', `there's room`)}>{cap(toDay(o.day, view.day))}</Act>
+    case 'later': return <Act main={main} onClick={go} note={o.portionMin ? t(`шматок на ${dur(o.portionMin)}`, `a ${dur(o.portionMin)} piece`) : card.due && daysBetween(o.day, card.due) >= 0 && daysBetween(o.day, card.due) < 7 ? dueWord(card.due, view.day) : t('там є місце', `there's room`)}>{cap(toDay(o.day, view.day))}</Act>
     case 'borrow': return <Act main={main} onClick={go} note={t('інший день стане вихідним', 'another day becomes a day off')}>{t('Позичити день', 'Borrow a day')}</Act>
     case 'fire': return <Act main={main} onClick={go} note={t('завтра лише половина метра', 'only half a ruler tomorrow')}>{t('Горить, мушу зараз', `It's urgent, must do it now`)}</Act>
   }

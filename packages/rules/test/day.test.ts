@@ -60,8 +60,21 @@ test('кожна відмова має вихід, який справді пр�
       assert.ok(dayState(lookOf(w, k)).loadMin <= 245)
     }
     if (o.kind === 'bite') assert.ok(place(k.v, c, { portionMin: o.portionMin }).ok)
-    if (o.kind === 'later') assert.ok(place(k.v, c, { day: o.day, portionMin: 60 }).ok)
+    if (o.kind === 'later') { assert.equal(o.portionMin, undefined, 'завтра справа ляже вся'); assert.ok(place(k.v, c, { day: o.day }).ok) }
   }
+})
+
+test('«на завтра» не обіцяє місця, якого немає: спершу день, куди справа ляже вся, інакше чесний шматок', () => {
+  const k = new Kit(MON), late = (id: string) => { const r = place(k.v, id); assert.ok(!r.ok); return r.options.find(o => o.kind === 'later') }
+  put(k, k.card('А', { estimateMin: 150 })); put(k, k.card('Б', { estimateMin: 120 }), { day: '2026-03-03' })
+  const c = k.card('В', { estimateMin: 120 }), big = k.card('Г', { estimateMin: 900 })
+  assert.deepEqual(late(c), { kind: 'later', day: '2026-03-04' }, 'завтра є лише година, а післязавтра весь день')
+  const o = late(big)!
+  assert.ok(o.kind === 'later' && o.portionMin! >= 60)
+  assert.ok(place(k.v, big, { day: o.day, portionMin: o.portionMin }).ok)
+  k.do([{ table: 'cards', id: c, set: { due: '2026-03-03' } }])
+  const d = late(c)!
+  assert.ok(d.kind === 'later' && d.day === '2026-03-03' && place(k.v, c, { day: d.day, portionMin: d.portionMin }).ok, 'строк завтра: туди, скільки влізе')
 })
 const lookOf = (w: World, k: Kit) => look(w, k.now)
 

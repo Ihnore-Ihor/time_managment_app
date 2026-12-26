@@ -229,7 +229,7 @@ function ways(view: View, options: readonly Option[]): object[] {
   for (const option of options) {
     if (option.kind === "bite") out.push({ do: "plan only a portion that day", portion_min: option.portionMin });
     if (option.kind === "pace") out.push({ do: "do it little by little: set little_by_little with update_task, then plan it again", first_share_min: option.portionMin, days: option.days });
-    if (option.kind === "later") out.push({ do: "plan it on the nearest day with room", day: option.day });
+    if (option.kind === "later") out.push(tidy({ do: option.portionMin ? "plan a portion on the nearest day with room" : "plan it on the nearest day with room", day: option.day, portion_min: option.portionMin ?? null }));
     if (option.kind === "cut") out.push({ do: "split it with split_task" });
     if (option.kind === "swap") out.push({ do: "first take these off that day", tasks: option.cardIds.map((each) => ({ id: each, title: view.world.cards[each]!.title })) });
   }
