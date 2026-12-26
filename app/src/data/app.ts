@@ -82,8 +82,10 @@ export type Over =
 
 export interface Slip { n: number; text: string; undo: boolean; act?: { label: string; run: () => void } }
 
-/** Пробне плавання: розділ, крок і світ, яким він був на початку кроку. all: сім розділів поспіль. */
-export interface Lesson { ch: number; step: number; all: boolean; was: World }
+/** Пробне плавання: розділ, крок і світ, яким він був на початку кроку. all: сім розділів поспіль. visit: котра це зупинка, бо на той самий крок можна вернутись. back: є куди вертатись. */
+export interface Lesson { ch: number; step: number; all: boolean; was: World; visit: number; back: boolean }
+/** Крок, на якому людина вже стояла, разом із навчальною водою й екраном тієї миті. */
+interface Stop { ch: number; step: number; world: World; undos: Undo[]; ui: Partial<Ui> }
 
 export interface Ui {
   place: Place
@@ -134,6 +136,9 @@ export class App {
   private here = true
   /** Де людина була, коли почала вчитись: туди ж і повернеться. */
   private aside: { db: Db; undos: Undo[]; day: Day; ui: Partial<Ui> } | null = null
+  /** Пройдені кроки навчання, останній є теперішнім. */
+  private trail: Stop[] = []
+  private visits = 0
   ui: Ui = { place: 'day', day: null, sel: null, bar: null, over: null, slip: null, boat: null, sec: null, small: false, wip: null, lesson: null, mode: 'phone', w: 390, h: 844, sab: 0 }
 
   /* ---------- життя програми ---------- */
@@ -220,12 +225,14 @@ export class App {
     this.chapter(ch ?? 0, ch === null)
   }
 
-  private chapter(ch: number, all: boolean): void {
+  /** on: плавання йде далі, і пройдене лишається позаду. Інакше шлях починається звідси. */
+  private chapter(ch: number, all: boolean, on = false): void {
     const c = CHAPTERS[ch]
+    if (!on) this.trail = []
     const place = all && c?.id === 'today' ? this.ui.place : 'day' // щойно кинута думка плаває поруч
     Object.assign(this.ui, { place, day: null, sel: null, bar: null, over: null, slip: null, boat: null, sec: null, small: false, wip: null })
     const old = this.ui.lesson ? this.db.world() : null
-    this.ui.lesson = { ch, step: -1, all, was: this.db.world() }
+    this.ui.lesson = { ch, step: -1, all, was: this.db.world(), visit: this.visits, back: false }
     this.use(memoryDb(lessonWorld({ at: Date.now(), zone: zone() }, c ?? CHAPTERS[CHAPTERS.length - 1]!, old)))
     this.day = this.view.day
     this.tick()
@@ -240,10 +247,41 @@ export class App {
     let i = l.step + 1
     while (steps[i]?.skip?.(this.snap)) i++
     const step = steps[i]
-    if (step) { step.enter?.(this); this.set({ lesson: { ...l, step: i, was: this.db.world() } }); return }
+    if (step) {
+      step.enter?.(this)
+      const { place, day, sel, bar, over, boat, sec, small, wip } = this.ui
+      this.trail.push({ ch: l.ch, step: i, world: this.db.world(), undos: [...this.undos], ui: { place, day, sel, bar, over, boat, sec, small, wip } })
+      this.stand(l.all)
+      return
+    }
     if (CHAPTERS[l.ch]) learned(CHAPTERS[l.ch]!.id)
-    if (l.all && CHAPTERS[l.ch]) this.chapter(l.ch + 1, true)
+    if (l.all && CHAPTERS[l.ch]) this.chapter(l.ch + 1, true, true)
     else this.leaveLesson(!l.all)
+  }
+
+  /** Стати на останню зупинку шляху. */
+  private stand(all: boolean): void {
+    const { ch, step, world } = this.trail.at(-1)!
+    this.set({ lesson: { ch, step, all, was: world, visit: ++this.visits, back: this.trail.length > 1 } })
+  }
+
+  /** Назад: попередній крок таким, яким він почався, навіть якщо він у попередньому розділі. Зробленого відтоді в навчальній воді вже немає, тож крок можна пройти знову. */
+  stepBack(): void {
+    const l = this.ui.lesson
+    if (!l || this.trail.length < 2) return
+    this.ring({ t: 'undo' }) // що ще летить, те сідає на місце
+    // Крок, який тут уже не має чого чекати (екран повернули боком), сам пішов би вперед: минаємо і його.
+    for (let past = true; past && this.trail.length > 1;) {
+      this.trail.pop()
+      const { ch, step, world, undos, ui } = this.trail.at(-1)!, to = stepsOf(ch)[step]!
+      Object.assign(this.ui, ui, { slip: null })
+      this.use(memoryDb(world))
+      this.undos = [...undos]
+      this.stand(l.all)
+      past = !!to.skip?.(this.snap) || !!to.done?.(this.snap, world)
+    }
+    sound.play('turn')
+    this.tick()
   }
 
   /** Додому, до справжніх справ. guide: знову до підказок, коли людина дивилась один розділ. */
@@ -251,6 +289,7 @@ export class App {
     const back = this.aside
     if (!back) return
     this.aside = null
+    this.trail = []
     Object.assign(this.ui, { sel: null, bar: null, slip: null, lesson: null }, back.ui)
     this.use(back.db)
     this.undos = back.undos

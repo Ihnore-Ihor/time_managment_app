@@ -77,6 +77,25 @@ test('клавіатура: увесь розділ без миші', async () =
   await ctx.close()
 })
 
+test('«Назад» з клавіатури: фокус лишається на ньому, а не стрибає на дію, яка знов повела б уперед', async () => {
+  const { page: p, ctx } = await person(b, 'desk')
+  await visit(p, site.url); await own(p); await data(p, a => a.learn(1))
+  const focused = () => p.evaluate(() => document.activeElement.textContent)
+  let was = (await settled(p, '')).key
+  for (let i = 0; i < 3; i++) { await hit(p, '.coach .act'); was = (await settled(p, was)).key }
+  assert.equal(await lesson(p), '1:3')
+  await p.locator('.coach .back').focus()
+  await p.keyboard.press('Enter'); was = (await settled(p, was)).key
+  assert.equal(await lesson(p), '1:2'); assert.equal(await focused(), 'Назад')
+  await p.keyboard.press('Enter'); was = (await settled(p, was)).key
+  assert.equal(await lesson(p), '1:1'); assert.equal(await focused(), 'Назад')
+  // На першому кроці кнопки вже немає, тож клавіатуру знов підхоплює підсвічене місце.
+  await p.keyboard.press('Enter'); await settled(p, was); await p.waitForTimeout(100)
+  assert.equal(await lesson(p), '1:0'); assert.equal(await p.evaluate(() => document.activeElement.closest('li.tc-card')?.dataset.id), 'l:tent')
+  assert.deepEqual(p.errors, [])
+  await ctx.close()
+})
+
 test('мова: перемикається в налаштуваннях, тримається після перезапуску й без мережі, даних не міняє', async () => {
   const { page: p, ctx } = await person(b, 'phone', { lang: null })
   await visit(p, site.url); await own(p)

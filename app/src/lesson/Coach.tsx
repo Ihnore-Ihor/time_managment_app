@@ -1,5 +1,5 @@
 /** Записка пробного плавання: одне речення, світло на потрібному місці й розкладений метр замість смуги поступу. */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import { t } from '@app/lang'
 import { app, useApp } from '../data/app.ts'
 import { Act, cx, RuleMark } from '../ui/bits.tsx'
@@ -57,7 +57,7 @@ function settle(w: number, h: number, aim: Box | null): { x: number; y: number }
 }
 
 export function Coach() {
-  const s = useApp(), l = s.ui.lesson!, steps = stepsOf(l.ch), step = steps[l.step], chapter = CHAPTERS[l.ch], key = `${l.ch}:${l.step}`
+  const s = useApp(), l = s.ui.lesson!, steps = stepsOf(l.ch), step = steps[l.step], chapter = CHAPTERS[l.ch], key = `${l.ch}:${l.step}:${l.visit}`
   const [seen, setSeen] = useState<Seen & { key: string }>({ key: '', say: '', box: null, el: null }), [did, setDid] = useState('')
   const [at, setAt] = useState<{ x: number; y: number } | null>(null), note = useRef<HTMLElement>(null)
 
@@ -95,10 +95,19 @@ export function Coach() {
   // Хто ходить клавіатурою, того крок веде просто до місця; хто читає, тому «Далі» вже під рукою.
   useEffect(() => {
     if (!ready || done) return
-    const now = document.activeElement, lost = !now || now === document.body || note.current?.contains(now) || !!now.closest('[inert]')
+    const now = document.activeElement
+    if (now?.matches('.coach .back')) return // вертається далі, а не робить крок
+    const lost = !now || now === document.body || note.current?.contains(now) || !!now.closest('[inert]')
     if (!step?.done) { if (byKey || lost) note.current?.querySelector<HTMLElement>('.act')?.focus({ preventScroll: true }) }
     else if (byKey && lost && seen.el) (seen.el.matches('button, input') ? seen.el : seen.el.querySelector<HTMLElement>('.tc-face') ?? seen.el.querySelector<HTMLElement>('button, input'))?.focus({ preventScroll: true })
   }, [key, ready, done, seen.el]) // eslint-disable-line
+
+  /** Смужка дій, що вернулась разом із кроком, забирає фокус собі, і другий Enter пішов би вперед. Тож фокус лишається тут. */
+  const back = (e: MouseEvent<HTMLButtonElement>) => {
+    const btn = e.currentTarget, here = document.activeElement === btn
+    app.stepBack()
+    if (here) requestAnimationFrame(() => { if (btn.isConnected) btn.focus({ preventScroll: true }) })
+  }
 
   if (!step) return null
   const end = !chapter, lastStep = l.step === steps.length - 1
@@ -112,6 +121,7 @@ export function Coach() {
           <footer>
             {!end && <span className="links" aria-hidden="true">{steps.map((_, i) => <i key={i} data-on={i < l.step || (i === l.step && done) || undefined} data-now={i === l.step || undefined} />)}</span>}
             {!end && <button type="button" className="txt" onClick={() => app.leaveLesson(!l.all)}>{t('Вийти', 'Exit')}</button>}
+            {l.back && <button type="button" className="txt back" onClick={back}>{t('Назад', 'Back')}</button>}
             {step.done ? <Act disabled={done} onClick={() => step.auto?.(app)}>{t('Покажи', 'Show me')}</Act>
               : <Act main onClick={() => app.nextStep()}>{end ? t('До моїх справ', 'To my tasks') : lastStep && !l.all ? t('Готово', 'Got it') : t('Далі', 'Next')}</Act>}
           </footer>
