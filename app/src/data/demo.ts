@@ -1,6 +1,6 @@
 /** Приклад: вигаданий світ мовою програми, у якому вже щось відбувалося. Живе в пам'яті, справжніх даних не торкається. */
 import {
-  addDays, apply, emptyWorld, instantOf, newCard, newDirection, newGoal, today, weekday,
+  addDays, apply, emptyWorld, instantOf, monthSpan, newWhen, newCard, newDirection, newGoal, today, weekday,
   type Card, type Change, type Day, type Now, type World, type WorkType,
 } from '@app/rules'
 import { t } from '@app/lang'
@@ -12,6 +12,7 @@ export function demoWorld(now: Now): World {
   const day = today(world, now)
   // Приклад має показувати робочий день, навіть якщо сьогодні неділя.
   if (weekday(day) > 4) world = apply(world, [{ table: 'days', id: day, set: { free: 360 } }])
+  const later = monthSpan(day, 2)
   const at = (d: Day, min: number) => instantOf(d, min, now.zone, 240)
   const ago = (n: number) => addDays(day, -n)
   const out: Change[] = []
@@ -76,6 +77,12 @@ export function demoWorld(now: Now): World {
   const dentist = card('g4_0', t('Стоматолог', 'Dentist'), 60, 'talk', 4, { at: { day: addDays(day, 3), min: 14 * 60, roadMin: 30 } })
   card(null, t('Розібрати фото з моря', 'Sort the seaside photos'), 60, 'routine', 41)
   card(null, t('Навчитись пекти хліб', 'Learn to bake bread'), 120, 'scout', 55)
+  // Дня ще немає, і це нормально
+  const exam = card(null, t('Останній екзамен', 'The last exam'), 60, 'craft', 3)
+  card(null, t('Поїздка з друзями за кордон', 'A trip abroad with friends'), null, null, 3, { state: 'waiting', when: newWhen({ id: exam, ask: addDays(day, 4) }) })
+  card(null, t('Зʼїздити в Кременець', 'Visit Kremenets'), null, null, 9, { state: 'sleeping', until: later.from, when: newWhen({ ...later, ask: later.from }) })
+  card(null, t('Записатися до лікаря', 'Book a doctor'), null, 'talk', 4, { when: newWhen({ ask: addDays(day, 2) }) })
+  card(null, t('Навчитись грати на укулеле', 'Learn to play the ukulele'), null, null, 30, { state: 'sleeping' })
   card('g1_1', t('Відповідь від наукової керівниці', 'A reply from my supervisor'), 15, 'talk', 3, { state: 'waiting', until: addDays(day, 2) })
 
   for (let i = 60; i >= 1; i--) out.push({ table: 'days', id: ago(i), set: { seen: true, closedAt: at(ago(i), 1140) } })

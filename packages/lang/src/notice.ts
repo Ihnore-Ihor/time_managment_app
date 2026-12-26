@@ -2,7 +2,7 @@
 import type { Notice, NoticeItem } from '../../rules/src/notices.ts'
 import { eventDay, instantAt } from '../../rules/src/event.ts'
 import type { View } from '../../rules/src/view.ts'
-import { atTime, cap, dur, hhmm, onDay, plainDay } from './days.ts'
+import { atTime, cap, dur, hhmm, onDay, plainDay, spanWords } from './days.ts'
 import { t } from './index.ts'
 
 export interface NoticeText { title: string; body: string }
@@ -19,13 +19,34 @@ export function itemLine(view: View, i: NoticeItem): string {
   const name = short((i.goalId ? world.goals[i.goalId]?.title : card?.title) ?? '')
   switch (i.why) {
     case 'event': {
-      const { min } = card!.at!
+      const { min, noHour } = card!.at!
+      if (noHour) return i.day === day ? t(`Сьогодні: ${name}`, `Today: ${name}`) : `${cap(onDay(i.day, day))}: ${name}`
       return i.day === day ? `${hhmm(min)} ${name}` : `${cap(onDay(i.day, day))} ${atTime(min)}: ${name}`
     }
     case 'last': return t(`Строк сьогодні: ${name}`, `Due today: ${name}`)
     case 'eve': return t(`Строк ${onDay(i.day, day)}: ${name}`, `Due ${plainDay(i.day, day)}: ${name}`)
     case 'start': return t(`Час братися за ${q(name)}, строк ${onDay(i.day, day)}`, `Time to start ${q(name)}, due ${plainDay(i.day, day)}`)
+    case 'ask': return askLine(view, i, name)
     case 'back': return t(`Повернулось із чекання: ${name}`, `Back from waiting: ${name}`)
+  }
+}
+
+/** Справа без точного дня. Це запитання, а не борг, тож жодного «досі» й «ще не». */
+function askLine(view: View, i: NoticeItem, name: string): string {
+  const { world } = view, { why, otherId } = i.ask!, w = world.cards[i.cardId!]!.when
+  const other = short((otherId ? world.cards[otherId] ?? world.goals[otherId] : undefined)?.title ?? w?.what ?? '')
+  const when = w?.from ? spanWords(w.from, w.to!, view.day) : ''
+  switch (why) {
+    case 'clash': return t(`Дату пересунули, глянь на ${q(name)}`, `A date has moved, take a look at ${q(name)}`)
+    case 'gone': return t(`${q(other)} відпущено. На це чекала: ${name}`, `${q(other)} was let go. This was waiting for it: ${name}`)
+    case 'match': return t(`Схоже, вже є дата, на яку чекала: ${name}`, `Looks like there's a date for what this was waiting on: ${name}`)
+    case 'known': return t(`Уже відомо коли, ${onDay(i.day, view.day)}. Можна планувати: ${name}`, `The date is known, ${plainDay(i.day, view.day)}. You can plan: ${name}`)
+    case 'over': return t(`Чекати більше нічого, можна: ${name}`, `Nothing left to wait for: ${name}`)
+    case 'begins': return t(`Приблизно ${when}: ${name}`, `Roughly ${when}: ${name}`)
+    case 'ends': return t(`Чи ще на часі: ${name}`, `Still on: ${name}?`)
+    case 'ahead': return t(`Попереду, ${when}: ${name}`, `Coming up ${when}: ${name}`)
+    case 'still': return t(`Чи вже є новини: ${name}`, `Any news yet: ${name}?`)
+    case 'soon': case 'plain': return t(`Важливе, хоч і без дня: ${name}`, `Matters, even with no day: ${name}`)
   }
 }
 

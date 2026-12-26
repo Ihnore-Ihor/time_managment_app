@@ -273,7 +273,7 @@ function matchFor(view: View, card: Card, w: When): { c: Card; day: Day } | null
   for (const id in view.world.cards) {
     const c = view.world.cards[id]!
     if (id === card.id || !active(c) || c.repeat || w.not.includes(id)) continue
-    const day = c.at ? eventDay(view.world, c.at) : c.due
+    const day = c.at ? eventDay(view.world, c.at) : c.due ?? planned(view, id)
     if (!day || day < view.day || c.when?.id === card.id) continue
     const has = words(c.title), n = want.filter(x => has.some(y => same(x, y))).length
     if (n > 0 && (!best || n > best.n || n === best.n && day > best.day)) best = { c, day, n }

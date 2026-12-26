@@ -22,7 +22,10 @@ const alarm = (min: number, text: string) => ['BEGIN:VALARM', 'ACTION:DISPLAY', 
 export function calendarFile(view: View, card: Card): string | null {
   const zone = view.now.zone, at = (c: Clock) => instantAt(view.world, c, zone), min = forecastOf(view, card).min
   let when: string[], leads: number[]
-  if (card.at) {
+  if (card.at?.noHour) { // відомий лише день: подія на весь день
+    when = [`DTSTART;VALUE=DATE:${date(card.at.day)}`, `DTEND;VALUE=DATE:${date(addDays(card.at.day, 1))}`, ...(card.repeat ? [`RRULE:FREQ=DAILY;INTERVAL=${Math.max(1, Math.round(card.repeat.everyDays))}`] : [])]
+    leads = [15 * 60]
+  } else if (card.at) {
     const start = at(card.at)
     const long = Math.max(5, card.estimateMin ?? Math.max(60, min))
     // Щотижневе лишається о своїй годині й після переведення годинника, тому без поясу: «о сьомій там, де ти є».

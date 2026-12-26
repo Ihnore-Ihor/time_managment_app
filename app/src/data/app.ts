@@ -3,7 +3,8 @@ import {
   accept, another, apply, borrow, capacityOf, closeDay, dayBroke, dayRec, dayState, endOf, finish, fixSession, forecastOf, forgotten, goalOf, laterDay, leftOf, letGo,
   look, lowPower, newCard, newDirection, newGoal, openDay, opponent, place, placementId, powerBack, reopen, restore, running, said, sleep, start, stop, stuckBecause,
   calendarDay, clockOf, eventDay, isAhead, later, morningItems, setBell, setEvent, swap, timer, tomorrowBell, undo, waitFor, weekOf, weekState, welcome, cut, addDays, placeMany, noteDone, deadlines, liveCards, scoreOf, setToday,
-  type Card, type Change, type Clock, type Day, type Direction, type Finished, type Goal, type Happening, type Id, type Min, type Move, type Now, type Option, type Outcome, type Pick, type Said, type StuckWhy, type View, type World,
+  answered, around, askAbout, asks, hazeAsk, isNews, link, notYet, scout, soon, tell, waitOn,
+  type Ask, type Card, type Change, type Clock, type Day, type Direction, type Finished, type Goal, type Happening, type Id, type Min, type Move, type Now, type Option, type Outcome, type Pick, type Said, type Span, type StuckWhy, type View, type World,
 } from '@app/rules'
 import { newId } from '@app/sync'
 import { useSyncExternalStore } from 'react'
@@ -16,7 +17,7 @@ import { CHAPTERS, stepsOf } from '../lesson/chapters.ts'
 import { lessonWorld } from '../lesson/world.ts'
 import { chooseLang, openLang } from '../ui/lang.ts'
 import { sound } from '../ui/sound.ts'
-import { about, atTime, count, dur, onDay, toDay, untilDay } from '../text.ts'
+import { about, anchorWords, cap, count, dur, eventWhen, onDay, spanWords, toDay, untilDay } from '../text.ts'
 import { lang, t, type Lang } from '@app/lang'
 
 export type Place = 'day' | 'sea' | 'yard'
@@ -31,6 +32,16 @@ export type Bar =
   | { k: 'cut'; id: Id; place: boolean }
   | { k: 'first'; id: Id; place: boolean }
   | { k: 'when'; id: Id; ask: 'day' | 'wait' }
+  /** Точна дата: put кладе справу на цей день, tell каже, коли станеться те, на що вона чекає. */
+  | { k: 'date'; id: Id; for: 'put' | 'tell' }
+  /** «Не знаю точно»: що саме про час справи вже відомо. */
+  | { k: 'vague'; id: Id }
+  /** Приблизний час. from: від якого дня рахувати, коли відома дата того, на що чекали. */
+  | { k: 'span'; id: Id; from: Day | null }
+  | { k: 'after'; id: Id }
+  | { k: 'scout'; id: Id }
+  /** Одне запитання програми про справу без точного дня. */
+  | { k: 'haze'; id: Id; ask: Ask }
   | { k: 'measure'; id: Id; move: Move | null }
   | { k: 'done'; id: Id; result: Finished; before: World; at: number; asked: boolean }
   | { k: 'suggest' }
@@ -290,8 +301,15 @@ export class App {
     else if (running(view.world)) this.set({ small: false })
     else if (rec.closedAt !== null) this.set({ over: { k: 'evening' } })
     else if (back && !local.get(`welcome:${view.day}`)) this.set({ over: { k: 'welcome' } })
-    else this.speak(opponent(view, { at: 'open' }))
+    else this.greet()
     this.emit()
+  }
+
+  /** Одна річ за раз. Строк, що не сходиться, важливіший за запитання без дня, а воно важливіше за решту слів Майстра. */
+  private greet(): void {
+    const view = this.view, move = opponent(view, { at: 'open' }), ask = hazeAsk(view)
+    if (ask && !shown(ask.key, view.day) && (move ? move.kind !== 'deadline' && move.kind !== 'tight' && ask.why !== 'plain' : true)) this.askHaze(ask)
+    else this.speak(move)
   }
 
   /* ---------- підписка ---------- */
@@ -351,8 +369,12 @@ export class App {
     if (this.ui.mode === 'desk' && place === 'sea') { this.ring({ t: 'focus-input' }); place = 'day' }
     this.set({ place, sel: null, bar: null, sec: null })
   }
-  bar(bar: Bar | null): void { this.set({ bar, sel: bar && 'id' in bar ? bar.id : null }) }
-  over(over: Over | null): void { this.set({ over, bar: null, sel: null }) }
+  bar(bar: Bar | null): void {
+    const was = this.ui.bar
+    this.set({ bar, sel: bar && 'id' in bar ? bar.id : null })
+    if (!bar && was?.k !== 'haze') this.follow()
+  }
+  over(over: Over | null): void { this.set({ over, bar: null, sel: null }); if (!over) this.follow() }
   /** Закрити накладку. Хто ще не знайомився з програмою, той повертається до знайомства, а не на порожній аркуш. */
   shutOver(): void { this.over(!this.isDemo && isBare(this.view.world) ? { k: 'start' } : null) }
   select(id: Id): void { this.bar(this.ui.sel === id && this.ui.bar?.k === 'card' ? null : { k: 'card', id }) }
@@ -374,13 +396,22 @@ export class App {
   /* ---------- думки ---------- */
 
   capture(text: string, set: Partial<Card> = {}): Id[] {
-    const now = this.now(), list = parseThoughts(text, this.view.day, clockOf(now.at, now.zone)).slice(0, 60)
+    const now = this.now(), now0 = this.view.day, list = parseThoughts(text, now0, clockOf(now.at, now.zone)).slice(0, 60)
     if (!list.length) return []
     const world = this.db.world(), ids: Id[] = []
     const changes: Change[] = list.map((x, i) => {
       const id = newId()
       ids.push(id)
       return newCard(world, { ...now, at: now.at - i }, id, x.title, { estimateMin: x.estimateMin, due: x.due, ...set })
+    })
+    // Дня ще немає, але щось про нього сказано: «у лютому», «після екзамену», «колись».
+    let hazy = ''
+    list.forEach(({ vague: v }, i) => {
+      if (!v) return
+      const id = ids[i]!, view = () => look(apply(world, changes), now)
+      if (v.someday) { changes.push(...sleep(view(), id, null)); hazy = t('Колись. Питати про неї не буду', `Someday. I won't ask about it`) }
+      if (v.span) { changes.push(...around(view(), id, v.span)); hazy = cap(spanWords(v.span.from, v.span.to, now0)) }
+      if (v.after) { changes.push(...waitOn(view(), id, v.after)); hazy = t(`Чекатиме ${v.after.what}`, `It will wait ${v.after.what}`) }
     })
     // «У п'ятницю» означає день, коли робити: справа лягає туди, а як не влазить, спить до того дня.
     let laid = '', event: Clock | null = null
@@ -390,11 +421,12 @@ export class App {
       const view = look(apply(world, changes), now), r = place(view, ids[i]!, { day: x.on })
       if (r.ok) { changes.push(...r.changes); laid = x.on } else if (x.on > view.day) changes.push(...sleep(view, ids[i]!, x.on))
     })
-    this.act(changes, list.length > 1 ? t(`${count(list.length, ['думка', 'думки', 'думок'], ['thought', 'thoughts'])} у воді`, `${count(list.length, ['думка', 'думки', 'думок'], ['thought', 'thoughts'])} in the water`) : event ? this.eventWords(event) : laid ? t(`Покладено ${toDay(laid, this.view.day)}`, `Planned ${toDay(laid, this.view.day)}`) : t('Думка у воді', 'Thought tossed in'))
+    this.act(changes, list.length > 1 ? t(`${count(list.length, ['думка', 'думки', 'думок'], ['thought', 'thoughts'])} у воді`, `${count(list.length, ['думка', 'думки', 'думок'], ['thought', 'thoughts'])} in the water`) : event ? this.eventWords(event) : laid ? t(`Покладено ${toDay(laid, this.view.day)}`, `Planned ${toDay(laid, this.view.day)}`) : hazy || t('Думка у воді', 'Thought tossed in'))
     // Розбір на вимогу: спершу людина бачить аркуш, а не ще одне запитання.
     if (list.length > 1 && !set.directionId && rawThoughts(this.view).length) this.slip(this.ui.slip!.text, true, { label: t('Розібрати', 'Sort'), run: () => this.over({ k: 'sort' }) })
     sound.play('splash')
     this.ring({ t: 'caught' })
+    this.follow()
     return ids
   }
 
@@ -405,8 +437,8 @@ export class App {
 
   /* ---------- година й нагадування ---------- */
 
-  private eventWords({ day, min }: Clock): string {
-    const now = this.now(), when = `${onDay(day, clockOf(now.at, now.zone).day)} ${atTime(min)}`
+  private eventWords(at: Clock & Partial<Happening>): string {
+    const now = this.now(), when = eventWhen(at, clockOf(now.at, now.zone).day)
     return t(`Подія ${when}`, `Event ${when}`)
   }
   /** Подія з годиною. day тут день, як його бачить людина: о першій ночі ще вчорашній вечір. null: справа без години. */
@@ -415,7 +447,7 @@ export class App {
     this.emit()
   }
   bellAt(id: Id, bell: Clock | null): void {
-    const now = this.now(), when = bell && `${onDay(bell.day, clockOf(now.at, now.zone).day)} ${atTime(bell.min)}`
+    const now = this.now(), when = bell && eventWhen(bell, clockOf(now.at, now.zone).day)
     this.act(setBell(this.view, id, bell), when ? t(`Нагадаю ${when}`, `Reminder ${when}`) : t('Нагадування знято', 'Reminder removed'))
     this.emit()
   }
@@ -427,7 +459,7 @@ export class App {
       const set = how === 'tomorrow' ? tomorrowBell(view, id) : later(view, id, how)
       this.act(set)
       const bell = this.card(id)?.bell
-      if (bell) this.slip(t(`Нагадаю ${onDay(bell.day, clockOf(view.now.at, view.now.zone).day)} ${atTime(bell.min)}`, `Reminder ${onDay(bell.day, clockOf(view.now.at, view.now.zone).day)} ${atTime(bell.min)}`), false)
+      if (bell) this.slip(t(`Нагадаю ${eventWhen(bell, clockOf(view.now.at, view.now.zone).day)}`, `Reminder ${eventWhen(bell, clockOf(view.now.at, view.now.zone).day)}`), false)
       this.bar(null)
       return
     }
@@ -439,8 +471,57 @@ export class App {
     if (this.isDemo || this.ui.lesson || this.ui.over?.k === 'start') return
     const m = notice.match(/^(event|bell):(.+):\d{4}-\d\d-\d\dT\d{4}(?::\d+)?$/), card = m && this.card(m[2]!)
     if (m && card && ['open', 'waiting', 'sleeping'].includes(card.state)) { this.set({ over: null, place: 'day', day: null }); this.bar({ k: 'notice', id: card.id, kind: m[1] as 'event' | 'bell' }) }
-    else if (notice.startsWith('day:') && morningItems(this.view).length) { this.set({ over: null, place: 'day', day: null }); this.bar({ k: 'today' }) }
+    else if (notice.startsWith('day:') && morningItems(this.view).length) {
+      this.set({ over: null, place: 'day', day: null })
+      const [only, more] = morningItems(this.view)
+      if (only!.why === 'ask' && !more) this.askCard(only!.cardId!); else this.bar({ k: 'today' })
+    }
   }
+
+  /* ---------- дня ще немає ---------- */
+
+  /** Показати запитання. Без відповіді воно вернеться іншого дня, а після третього разу програма сама відступає. */
+  private askHaze(ask: Ask): void {
+    this.set({ bar: { k: 'haze', id: ask.cardId, ask }, sel: null })
+    if (seenAsk(ask.key, this.view.day) >= 3) { this.db.apply(notYet(this.view, ask.cardId)); this.seen = null; this.emit() }
+  }
+  /** Запитання саме про цю справу: людина натиснула на нього сама. */
+  askCard(id: Id): void {
+    const card = this.card(id), ask = card && askAbout(this.view, card)
+    if (ask) this.bar({ k: 'haze', id, ask }); else this.bar({ k: 'card', id })
+  }
+  /** Щойно стало відомо те, на що чекала інша справа. Питати про неї варто одразу, доки людина про це думає. */
+  private follow(): void {
+    if (this.ui.over || this.ui.bar || this.ui.lesson) return
+    const view = this.view, ask = asks(view)[0]
+    if (ask && isNews(ask) && !shown(ask.key, view.day)) this.askHaze(ask)
+  }
+  /** Відповідь, що міняє, скільки про справу відомо. */
+  private note(changes: Change[], label: string): void { this.act(changes, label); this.set({ bar: null, sel: null }); this.follow() }
+  soon(id: Id): void { this.note(soon(this.view, id), t('Не загублю. Питатиму зрідка', `I won't lose it. I'll check in now and then`)) }
+  around(id: Id, span: Span): void {
+    const c = around(this.view, id, span)
+    this.note(c, cap(spanWords(span.from, span.to, this.view.day)))
+  }
+  someday(id: Id): void { this.note(sleep(this.view, id, null), t('Колись. Питати про неї не буду', `Someday. I won't ask about it`)) }
+  /** on.what порожнє: чекає на когось, а коли, невідомо. */
+  waitOn(id: Id, on: { id: Id } | { what: string }): void {
+    const c = waitOn(this.view, id, on), w = c[0]?.set as Partial<Card> | undefined
+    if (w?.when) this.note(c, cap(anchorWords(this.view.world, w.when, this.view.day)))
+  }
+  /** Перший крок замість вигаданої дати: коротка справа, після якої програма спитає, що з'ясувалось. */
+  scout(id: Id, title: string): void {
+    const r = scout(this.view, id, title, newId)
+    if (!r) return
+    this.note(r.changes, t('Перший крок у воді', 'First step is in the water'))
+    if (!dayRec(this.view.world, this.view.day).closedAt) this.slip(this.ui.slip!.text, true, { label: t('На сьогодні', 'For today'), run: () => this.putOn(r.id, { day: this.view.day, sure: true }) })
+  }
+  /** Стало відомо, коли станеться те, на що чекає справа. */
+  tellDay(id: Id, day: Day): void { this.note(tell(this.view, id, day), t(`Записано: ${onDay(day, this.view.day)}`, `Saved: ${onDay(day, this.view.day)}`)) }
+  linkTo(id: Id, other: Id): void { this.note(link(this.view, id, other), t('Тепер ідуть разом', 'They go together now')) }
+  notYet(id: Id): void { this.act(notYet(this.view, id)); this.set({ bar: null, sel: null }) }
+  /** «Лишити, як є». */
+  leaveIt(id: Id): void { this.act(answered(this.view, id)); this.set({ bar: null, sel: null }) }
 
   /** Записати вже зроблене: «зробив щойно». */
   noteDone(title: string, min: Min | null, directionId: Id | null = null): void {
@@ -644,7 +725,7 @@ export class App {
   letGo(id: Id): void { this.ring({ t: 'gone', id }); this.act(letGo(this.view, id), t('Відпущено', 'Let go')); this.bar(null) }
   restore(id: Id): void { this.act(restore(this.view, id), t('Справа знов у воді', 'Back in the water')); this.bar(null) }
   wait(id: Id, until: Day): void { this.act(waitFor(this.view, id, until), t(`Чекає ${toDay(until, this.view.day)}`, `Waiting ${untilDay(until, this.view.day)}`)); this.bar(null) }
-  rest(id: Id, until: Day | null): void { this.act(sleep(this.view, id, until), t('Справа спить', 'Task is asleep')); this.bar(null) }
+  rest(id: Id, until: Day): void { this.act(sleep(this.view, id, until), t('Справа спить', 'Task is asleep')); this.bar(null) }
 
   stuck(id: Id, why: StuckWhy): void {
     const r = stuckBecause(this.view, id, why)
@@ -706,7 +787,7 @@ export class App {
   /* ---------- опонент ---------- */
 
   speak(move: Move | null): void {
-    if (!move || this.ui.over) return
+    if (!move || this.ui.over || this.ui.bar?.k === 'haze') return
     this.db.apply(said(this.view, move))
     this.seen = null
     this.bar({ k: 'say', move })
@@ -764,6 +845,17 @@ const isBare = (w: World): boolean => !Object.keys(w.cards).length && !Object.ke
 export const local = {
   get(k: string): string | null { try { return localStorage.getItem(`plavnyk:${k}`) } catch { return null } },
   set(k: string, v: string | null): void { try { if (v === null) localStorage.removeItem(`plavnyk:${k}`); else localStorage.setItem(`plavnyk:${k}`, v) } catch { /* приватне вікно */ } },
+}
+
+/** Які запитання вже показано тут і скільки разів: «ключ» → [останній день, скільки днів]. */
+const askLog = (): Record<string, [Day, number]> => { try { return JSON.parse(local.get('asks') ?? '{}') as Record<string, [Day, number]> } catch { return {} } }
+const shown = (key: string, day: Day): boolean => askLog()[key]?.[0] === day
+/** Записати показ. Повертає, скільки різних днів це запитання вже показували. */
+function seenAsk(key: string, day: Day): number {
+  const log = askLog(), old = log[key], n = old ? old[1] + Number(old[0] !== day) : 1
+  delete log[key]
+  local.set('asks', JSON.stringify(Object.fromEntries([...Object.entries(log).slice(-30), [key, [day, n]]])))
+  return n
 }
 
 /** Пройдені розділи навчання: належать пристрою, як тема. */

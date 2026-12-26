@@ -27,7 +27,7 @@ const Time = ({ label, value, onSet }: { label: string; value: number; onSet: (m
 
 export function Notices({ view, demo }: { view: View; demo: boolean }) {
   const p = noticePrefs(view.world), set = (s: Partial<NoticePrefs>) => app.act([{ table: 'me', id: 'me', set: { notices: { ...view.world.me.notices, ...s } } }])
-  const tick = (k: 'event' | 'morning' | 'due' | 'limit' | 'timer', label: string, hint?: string) => <label className="tick"><input type="checkbox" checked={p[k]} onChange={e => set({ [k]: e.target.checked })} /><span>{label}{hint && <small>{hint}</small>}</span></label>
+  const tick = (k: 'event' | 'morning' | 'due' | 'hazy' | 'limit' | 'timer', label: string, hint?: string) => <label className="tick"><input type="checkbox" checked={p[k]} onChange={e => set({ [k]: e.target.checked })} /><span>{label}{hint && <small>{hint}</small>}</span></label>
   return (
     <Part title={t('Сповіщення', 'Notifications')}>
       {!demo && <Here />}
@@ -36,7 +36,8 @@ export function Notices({ view, demo }: { view: View; demo: boolean }) {
         {p.event && <Choice<number> label={t('За скільки до події', 'How long before the event')} hideLabel value={p.leadMin} options={[5, 10, 15, 30, 60].map(m => [m, t(`За ${dur(m)}`, `${dur(m)} before`)] as const)} onPick={leadMin => set({ leadMin })} />}
         {tick('morning', t('Зранку, що станеться сьогодні', `In the morning, what's happening today`), t('події й справи, що повернулись із чекання', 'events and tasks back from waiting'))}
         {tick('due', t('Строки', 'Deadlines'), t('напередодні й тоді, коли за велику справу час братися', `the day before, and when it's time to start on a big task`))}
-        {(p.morning || p.due) && <><Time label={t('О котрій зранку', 'What time in the morning')} value={p.morningMin} onSet={morningMin => set({ morningMin })} />
+        {tick('hazy', t('Справи без дня', 'Tasks with no day'), t('коли стало відомо те, на що вони чекали, і ще одна на початку тижня. «Колись» мовчить завжди', `when what they were waiting for becomes known, plus one at the start of the week. “Someday” always stays silent`))}
+        {(p.morning || p.due || p.hazy) && <><Time label={t('О котрій зранку', 'What time in the morning')} value={p.morningMin} onSet={morningMin => set({ morningMin })} />
           <p className="hint">{t('Одне сповіщення на все й лише тоді, коли є що сказати. Якщо програму вже відкрито сьогодні, його не буде.', `One notification for everything, and only when there's something to say. If you've already opened the app today, it won't come.`)}</p></>}
         {tick('limit', t('Метр скінчився або таймер забуто', 'The ruler has run out or the timer was forgotten'))}
         {tick('timer', t('Міра справи вийшла, час на перерву', `A task's measure has run out, time for a break`))}

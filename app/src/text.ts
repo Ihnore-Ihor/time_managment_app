@@ -1,11 +1,11 @@
 /** Усі слова про час, дні й місця. Числа рахує packages/rules, тут вони лише стають реченнями. */
-import { addDays, daysBetween, weekday, type CapWhy, type Card, type Day, type Direction, type Goal, type Min, type Move, type Reason, type World } from '@app/rules'
+import { addDays, anchorOf, daysBetween, waits, weekday, type Ask, type CapWhy, type Card, type Day, type Direction, type Goal, type Min, type Move, type Reason, type When, type World } from '@app/rules'
 import { count, isEn, plural, t } from '@app/lang'
-import { cap, date, dayName, dur, month, MONTHS_EN, num, onDay, plainDay, type Week } from '@app/lang/days'
+import { cap, date, dayName, dur, month, MONTHS_EN, num, onDay, plainDay, spanWords, type Week } from '@app/lang/days'
 import { named } from './data/home.ts'
 
-export { cap, count, date, dayName, dur, onDay, plainDay, plural }
-export { atTime, hhmm } from '@app/lang/days'
+export { cap, count, date, dayName, dur, onDay, plainDay, plural, spanWords }
+export { atTime, eventWhen, hhmm } from '@app/lang/days'
 
 /** Для місць, де точність зайва: до п'яти хвилин. */
 export const about = (min: Min): string => dur(Math.max(5, Math.round(min / 5) * 5))
@@ -70,6 +70,9 @@ export function reason(why: Reason): string {
   switch (why) {
     case 'event': return t('має свою годину', 'has its own hour')
     case 'due': return t('має строк', 'has a deadline')
+    case 'freed': return t('дочекалась свого', 'its wait is over')
+    case 'span': return t('саме її час', 'its time is now')
+    case 'soon': return t('важлива, хоч і без дня', 'matters, even with no day')
     case 'leftover': return t('не дійшла черга минулого разу', `didn't get its turn last time`)
     case 'started': return t('вже почата', 'already started')
     case 'focus': return t('важливе цього тижня', 'matters this week')
@@ -82,6 +85,60 @@ export function reason(why: Reason): string {
 
 /** Причина словами. Опора не є ціллю, що росте, тож про неї так не кажемо. */
 export const whyOf = (world: World, card: Pick<Card, 'directionId'>, why: Reason): string => (why === 'goal' && whereOf(world, card)?.goal.kind === 'base' ? '' : reason(why))
+
+/* ---------- справи без точного дня ---------- */
+
+const q = (s: string) => t(`«${s}»`, `“${s}”`)
+/** Умова словами вже починається з «після» чи «коли»: тоді вона читається сама. */
+const LINKED = /^(після|коли|щойно|як |after|when|once|as soon)/i
+const cond = (what: string): string => (LINKED.test(what) ? lower(what) : t(`чекає: ${what}`, `waiting for: ${what}`))
+const spanOf = (w: When, now: Day): string => (w.from ? spanWords(w.from, w.to!, now) : '')
+
+/** На що чекає справа: «після «Екзамен», 10 червня», «коли будуть гроші», «чекає на відповідь». */
+export function anchorWords(world: World, w: When, now: Day): string {
+  if (w.id === null && w.what === '') return t('чекає на відповідь', 'waiting for a reply')
+  const a = anchorOf(world, w, now)
+  const on = w.id === null ? cond(a.title) : t(`після ${q(a.title)}`, `after ${q(a.title)}`)
+  return a.gone ? t(`${on}, але це відпущено`, `${on}, but that was let go`) : a.day ? `${on}, ${onDay(a.day, now)}` : a.over ? on : t(`${on}, дата ще не відома`, `${on}, date not known yet`)
+}
+/** Усе, що відомо про час справи, у якої дня немає. Порожньо, коли людина про це нічого не казала. */
+export function whenWords(world: World, card: Card, now: Day): string {
+  const w = card.when
+  if (!w) return card.state === 'sleeping' && !card.until ? t('колись', 'someday') : ''
+  if (!waits(w)) return w.from ? spanOf(w, now) : t('важлива, дня ще немає', 'matters, no day yet')
+  return [spanOf(w, now), anchorWords(world, w, now)].filter(Boolean).join(', ')
+}
+/** Те саме одним-двома словами, на картку. */
+export function whenTag(world: World, card: Card, now: Day): string {
+  const w = card.when
+  if (!w) return ''
+  if (w.from) return spanOf(w, now)
+  if (!waits(w)) return ''
+  if (w.id === null && w.what === '') return t('чекає на відповідь', 'waiting for a reply')
+  const a = anchorOf(world, w, now), name = a.title.length > 24 ? `${a.title.slice(0, 22).trimEnd()}…` : a.title
+  return a.day && !a.over ? t(`після ${date(a.day)}`, `after ${date(a.day)}`) : w.id === null ? cond(name) : t(`після ${q(name)}`, `after ${q(name)}`)
+}
+
+/** Одне запитання про справу без точного дня: головне речення й пояснення. Жодного «досі» й «знову». */
+export function askWords(world: World, ask: Ask, now: Day): [string, string] {
+  const card = world.cards[ask.cardId]!, w = card.when, x = q(card.title)
+  const other = q((ask.otherId ? world.cards[ask.otherId] ?? world.goals[ask.otherId] : undefined)?.title ?? '')
+  const what = ask.otherId ? other : cap(w?.what ?? ''), span = w ? spanOf(w, now) : '', day = ask.day ? onDay(ask.day, now) : ''
+  const for_ = t(`На це чекала ${x}.`, `${x} was waiting for this.`)
+  switch (ask.why) {
+    case 'clash': return [t(`${what}: тепер ${day}`, `${what} is now ${day}`), t(`А ${x} стоїть раніше. Зрушити?`, `And ${x} comes before it. Move it?`)]
+    case 'gone': return [t(`${what} відпущено`, `${what} was let go`), for_]
+    case 'match': return [t(`Це воно? ${other}, ${day}`, `Is this it? ${other}, ${day}`), t(`${x} чекає: ${lower(w?.what ?? '')}.`, `${x} is waiting: ${w?.what ?? ''}.`)]
+    case 'known': return [t(`${what}: уже відомо, ${day}`, `${what}: now known, ${day}`), t(`На це чекала ${x}. Коли вона, хоча б приблизно?`, `${x} was waiting for this. When will it be, even roughly?`)]
+    case 'over': return [ask.otherId && (world.cards[ask.otherId] ?? world.goals[ask.otherId])?.state === 'done' ? t(`${what}: зроблено`, `${what}: done`) : t(`${what}: уже позаду`, `${what}: behind you now`), t(`На це чекала ${x}. Як тепер?`, `${x} was waiting for this. What now?`)]
+    case 'begins': return [t(`Десь тепер час для ${x}`, `About time for ${x}`), t(`Було приблизно: ${span}.`, `The rough time was ${span}.`)]
+    case 'ends': return [t(`${x}: чи ще на часі?`, `${x}: still on?`), t(`Було приблизно: ${span}. Зрушити теж добре.`, `The rough time was ${span}. Moving it is fine too.`)]
+    case 'ahead': return [t(`${cap(span)}: ${x}`, `${cap(span)}: ${x}`), t('Ще є час. Можливо, щось варто домовити чи замовити наперед?', `There's still time. Anything to arrange or book ahead?`)]
+    case 'still': return w?.id === null && w.what === '' ? [t(`${x}: чи є відповідь?`, `${x}: any reply?`), ''] : [t(`${what}: чи вже відомо коли?`, `${what}: do you know when yet?`), t(`На це чекає ${x}.`, `${x} is waiting for this.`)]
+    case 'soon': return [t(`${x}: важлива, а дня ще немає`, `${x}: it matters and has no day yet`), ask.times > 1 ? t('Може, почати з малого кроку або відпустити?', 'Maybe start with a small step, or let it go?') : t('Вибрати день чи хай ще побуде?', 'Pick a day, or let it be for now?')]
+    case 'plain': return [t(`${x} плаває без дня. Так і треба?`, `${x} is floating with no day. Is that right?`), t('Будь-яка відповідь добра.', 'Any answer is fine.')]
+  }
+}
 
 /** Чому метр сьогодні саме такий. */
 export function capReason(why: CapWhy, min: Min): string {

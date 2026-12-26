@@ -53,11 +53,12 @@ export function Review() {
       {at === 'old' && <>
         <p className="lead">{left.length ? t('Кілька справ, які давно лежать. Будь-яка відповідь добра.', 'A few tasks that have been lying around. Any answer is fine.') : t('Тут чисто.', 'All clear here.')}</p>
         <ul className="old">{left.map(({ cardId, why }) => { const c = world.cards[cardId]!; return <li key={cardId}>
-          <p><b>{c.title}</b><small>{[where(world, c), why === 'passed' ? t('строк минув', 'overdue') : why === 'returned' ? t('поверталась тричі', 'came back three times') : t('давно лежить', 'lying here a while')].filter(Boolean).join(', ')}</small></p>
+          <p><b>{c.title}</b><small>{[where(world, c), why === 'passed' ? t('строк минув', 'overdue') : why === 'returned' ? t('поверталась тричі', 'came back three times') : why === 'dream' ? t('колись', 'someday') : t('давно лежить', 'lying here a while')].filter(Boolean).join(', ')}</small></p>
           <div className="acts">
+            {why === 'dream' ? <><Act onClick={() => { app.restore(cardId); app.over({ k: 'review' }); hide(cardId) }}>{t('Уже на часі', 'Its time has come')}</Act><Act onClick={() => { app.act(keep(view, cardId)); hide(cardId) }}>{t('Хай лежить', 'Let it lie')}</Act></> : <>
             {why === 'passed' ? <Act onClick={() => { app.act(dropDates(view, [cardId]), t('Дату знято', 'Date cleared')); hide(cardId) }}>{t('Без дати', 'No date')}</Act> : <Act onClick={() => { app.act(keep(view, cardId)); hide(cardId) }}>{t('Лишити', 'Keep')}</Act>}
             {why === 'returned' ? <Act onClick={() => app.over({ k: 'stuck', id: cardId })}>{t('Що тримає?', `What's holding it?`)}</Act> : <Act onClick={() => { app.act(smaller(view, cardId), t('Справу зменшено', 'Task made smaller')); hide(cardId) }}>{t('Зменшити', 'Make smaller')}</Act>}
-            <Act onClick={() => { app.rest(cardId, addDays(view.day, 30)); app.over({ k: 'review' }); hide(cardId) }}>{t('За місяць', 'In a month')}</Act>
+            <Act onClick={() => { app.rest(cardId, addDays(view.day, 30)); app.over({ k: 'review' }); hide(cardId) }}>{t('За місяць', 'In a month')}</Act></>}
             <Act onClick={() => { app.letGo(cardId); hide(cardId) }}>{t('Відпустити', 'Let go')}</Act>
           </div></li> })}</ul>
       </>}

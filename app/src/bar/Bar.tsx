@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  addDays, capacityOf, clockOf, dayBroke, dayRec, dayState, daysBetween, forecastOf, isLive, kindOf, leftOf, loadOf, morningItems, noticePrefs, placementId, pressing, proposeDay, returnsOf, rhythm, tomorrowBell, weekHours, weekday,
-  type Card, type Day, type Id, type Option,
+  addDays, anchorOf, capacityOf, canWaitOn, clockOf, dayBroke, dayRec, dayState, daysBetween, eventDay, forecastOf, isLive, kindOf, leftOf, loadOf, monthSpan, morningItems, noticePrefs, placementId, pressing, proposeDay, returnsOf, rhythm, seasonOf, seasonSpan, tomorrowBell, waiting, waits, weekHours, weekday,
+  type Ask, type Card, type Day, type Id, type Option, type Span,
 } from '@app/rules'
 import { app, isToday, placeOf, shownDay, useApp, type Bar as BarState } from '../data/app.ts'
-import { about, after, atTime, cap, capReason, count, date, dueWord, dur, lower, master, nextDays, onDay, plainDay, shortDay, tillDay, toDay, where, whichDay, whyOf } from '../text.ts'
+import { about, after, askWords, atTime, cap, capReason, count, date, dueWord, dur, eventWhen, lower, master, nextDays, onDay, plainDay, shortDay, spanWords, tillDay, toDay, whenWords, where, whichDay, whyOf } from '../text.ts'
 import { ActionBar } from '@app/cards'
 import { Act, cx, Master } from '../ui/bits.tsx'
 import { SPRING, anim, calm } from '../ui/motion.ts'
@@ -52,6 +52,12 @@ function Body({ bar }: { bar: BarState }) {
     case 'cut': return card ? <CutBar card={card} put={bar.place} /> : null
     case 'first': return card ? <First card={card} put={bar.place} /> : null
     case 'when': return card ? <When card={card} ask={bar.ask} /> : null
+    case 'date': return card ? <DateBar card={card} what={bar.for} /> : null
+    case 'vague': return card ? <Vague card={card} /> : null
+    case 'span': return card ? <SpanBar card={card} from={bar.from} /> : null
+    case 'after': return card ? <After card={card} /> : null
+    case 'scout': return card ? <Scout card={card} /> : null
+    case 'haze': return card ? <Haze card={card} ask={bar.ask} /> : null
     case 'done': return card ? <Done bar={bar} card={card} /> : null
     case 'suggest': return <Suggest />
     case 'why': return <Why />
@@ -91,7 +97,8 @@ function CardBar({ card }: { card: Card }) {
   const s = useApp(), { view, ui } = s, day = shownDay(s), today = isToday(s), [more, setMore] = useState(false)
   const at = placeOf(view, card), on = view.world.placements[placementId(card.id, day)]?.offAt === null
   const today0 = clockOf(view.now.at, view.now.zone).day
-  const facts = [card.at ? `${onDay(card.at.day, today0)} ${atTime(card.at.min)}` : '', where(view.world, card), card.due ? lower(tillDay(card.due, view.day)) : '', card.repeat ? repeatWord(card.repeat.everyDays) : '', card.bell ? t(`нагадаю ${onDay(card.bell.day, today0)} ${atTime(card.bell.min)}`, `reminder ${onDay(card.bell.day, today0)} ${atTime(card.bell.min)}`) : ''].filter(Boolean).join(', ')
+  const late = whenWords(view.world, card, view.day), held = waiting(view.world, card.id)[0], open = card.when && waits(card.when) ? anchorOf(view.world, card.when, view.day) : null
+  const facts = [card.at ? eventWhen(card.at, today0) : '', where(view.world, card), late, card.due ? lower(tillDay(card.due, view.day)) : '', card.repeat ? repeatWord(card.repeat.everyDays) : '', card.bell ? t(`нагадаю ${eventWhen(card.bell, today0)}`, `reminder ${eventWhen(card.bell, today0)}`) : ''].filter(Boolean).join(', ')
   if (at === 'done') return <>
     <T>{card.title}</T>
     <S>{[facts, card.estimateMin ? t(`думалось ${dur(card.estimateMin)}`, `guessed ${dur(card.estimateMin)}`) : '', card.actualMin ? t(`вийшло ${dur(card.actualMin)}`, `took ${dur(card.actualMin)}`) : ''].filter(Boolean).join(', ')}</S>
@@ -99,24 +106,26 @@ function CardBar({ card }: { card: Card }) {
   </>
   const f = forecastOf(view, card), back = returnsOf(view, card) >= view.limits.returnsToAsk, r = rhythm(view, card.id)
   const usual = card.at && card.estimateMin ? dur(f.min) : card.estimateMin ? t(`Зазвичай ${dur(f.min)}`, `Usually ${dur(f.min)}`) : t(`Ще не міряно, кладу ${dur(f.min)}`, `Not measured yet, assuming ${dur(f.min)}`)
-  const away = !isLive(card, view.day)
+  const away = !isLive(view.world, card, view.day), unknown = away && !!open && !open.day && !open.over && !open.gone && card.when!.what !== ''
   if (card.state === 'released') return <><T>{card.title}</T><S>{t('Відпущена. Повернути можна будь-коли.', 'Let go. You can bring it back any time.')}</S><Acts><Act main onClick={() => app.restore(card.id)}>{t('Повернути у воду', 'Return to the water')}</Act></Acts></>
   return <>
     <T>{card.title}</T>
     <S>{[facts, card.timebox ? t(`рівно ${dur(f.min)} і стоп`, `exactly ${dur(f.min)}, then stop`) : usual, r ? t(`за сім днів ${r.done} з ${r.enough}`, `${r.done} of ${r.enough} in seven days`) : ''].filter(Boolean).map((x, i) => (i ? lower(x) : cap(x))).join('. ').replace(/\. (?=[a-zа-яіїєґ])/g, ', ')}.</S>
     {card.firstStep && <S><b>{t('Перший крок:', 'First step:')}</b> {after(card.firstStep)}</S>}
+    {held && <S>{t(`На це чекає «${held.title}».`, `“${held.title}” is waiting for this.`)}</S>}
     {back && <button type="button" className="throat" onClick={() => app.over({ k: 'stuck', id: card.id })}>{t('Поверталась тричі. Чому?', 'Came back three times. Why?')}</button>}
     <Acts>
       {on && today ? <>
         <Act main onClick={() => app.startCard(card.id)}>{t('Почати', 'Start')}</Act><Act onClick={() => app.finishCard(card.id)}>{t('Зроблено', 'Done')}</Act><Act onClick={() => app.toWater(card.id)}>{t('У воду', 'To the water')}</Act>
       </> : on ? <><Act onClick={() => app.toWater(card.id)}>{t('У воду', 'To the water')}</Act><Act onClick={() => app.bar({ k: 'when', id: card.id, ask: 'day' })}>{t('Інший день', 'Another day')}</Act></>
-        : <><Act main onClick={() => app.putOn(card.id)}>{away ? t('Узяти зараз', 'Take it now') : cap(toDay(day, view.day))}</Act><Act onClick={() => app.bar({ k: 'cut', id: card.id, place: true })}>{t('Розпиляти', 'Cut up')}</Act><Act onClick={() => app.letGo(card.id)}>{t('Відпустити', 'Let go')}</Act></>}
+        : <><Act main onClick={() => app.putOn(card.id)}>{away ? t('Узяти зараз', 'Take it now') : cap(toDay(day, view.day))}</Act>{unknown ? <Act onClick={() => app.bar({ k: 'date', id: card.id, for: 'tell' })}>{t('Уже відомо коли', 'Date is known')}</Act> : <Act onClick={() => app.bar({ k: 'cut', id: card.id, place: true })}>{t('Розпиляти', 'Cut up')}</Act>}<Act onClick={() => app.letGo(card.id)}>{t('Відпустити', 'Let go')}</Act></>}
       {!more && <Act onClick={() => setMore(true)}>{t('Ще', 'More')}</Act>}
     </Acts>
     {more && <Acts>
       <Act onClick={() => app.over({ k: 'card', id: card.id })}>{t('Докладніше', 'Details')}</Act>
-      {on && <Act onClick={() => app.bar({ k: 'cut', id: card.id, place: false })}>{t('Розпиляти', 'Cut up')}</Act>}
+      {(on || unknown) && <Act onClick={() => app.bar({ k: 'cut', id: card.id, place: false })}>{t('Розпиляти', 'Cut up')}</Act>}
       {(!on || today) && <Act onClick={() => app.bar({ k: 'when', id: card.id, ask: 'day' })}>{t('На інший день', 'For another day')}</Act>}
+      {!card.at && !card.repeat && <Act onClick={() => app.bar({ k: 'vague', id: card.id })}>{t('Дня ще не знаю', `Don't know the day`)}</Act>}
       <Act onClick={() => app.bar({ k: 'bell', id: card.id })}>{t('Нагадати', 'Remind me')}</Act>
       <Act onClick={() => app.bar({ k: 'when', id: card.id, ask: 'wait' })}>{t('Чекаю на когось', 'Waiting on someone')}</Act>
       {!on && <Act onClick={() => app.startCard(card.id)}>{t('Почати зараз', 'Start now')}</Act>}
@@ -162,7 +171,7 @@ function Today() {
   const { view } = useApp(), items = morningItems(view)
   return <>
     <T>{t('На сьогодні', 'For today')}</T>
-    <div className="sug">{items.map(i => <button key={i.key} type="button" onClick={() => (i.cardId ? app.bar({ k: 'card', id: i.cardId }) : app.over({ k: 'goal', id: i.goalId }))}><span>{itemLine(view, i)}</span></button>)}</div>
+    <div className="sug">{items.map(i => <button key={i.key} type="button" onClick={() => (i.why === 'ask' ? app.askCard(i.cardId!) : i.cardId ? app.bar({ k: 'card', id: i.cardId }) : app.over({ k: 'goal', id: i.goalId }))}><span>{itemLine(view, i)}</span></button>)}</div>
     <Acts><Act onClick={shut}>{t('Зрозуміло', 'Got it')}</Act></Acts>
   </>
 }
@@ -256,8 +265,109 @@ function When({ card, ask }: { card: Card; ask: 'day' | 'wait' }) {
     <T>{ask === 'day' ? t(`На який день покласти «${card.title}»?`, `Which day should “${card.title}” go on?`) : t(`Коли спитати про «${card.title}»?`, `When should I ask about “${card.title}”?`)}</T>
     {ask === 'wait' && <S>{t('До того дня вона не старітиме й не проситиметься.', `Until then it won't age or ask for attention.`)}</S>}
     <div className="days-row">{days.map(d => <DayChip key={d} day={d} onClick={() => (ask === 'day' ? app.putOn(card.id, { day: d, sure: true }) : app.wait(card.id, d))} />)}</div>
-    <Acts>{ask === 'wait' && <Act onClick={() => app.wait(card.id, addDays(view.day, 14))}>{t('За два тижні', 'In two weeks')}</Act>}<Act onClick={() => app.rest(card.id, null)} note={t('доки не покличеш', 'until you call it')}>{t('Хай спить', 'Let it sleep')}</Act><Act onClick={shut}>{t('Не зараз', 'Not now')}</Act></Acts>
+    <Acts>{ask === 'wait' ? <><Act onClick={() => app.wait(card.id, addDays(view.day, 14))}>{t('За два тижні', 'In two weeks')}</Act><Act onClick={() => app.waitOn(card.id, { what: '' })}>{t('Не знаю, коли', 'No idea when')}</Act></>
+      : <><Act onClick={() => app.bar({ k: 'date', id: card.id, for: 'put' })}>{t('Інша дата', 'Another date')}</Act><Act onClick={() => app.bar({ k: 'vague', id: card.id })}>{t('Не знаю точно', 'Not sure')}</Act></>}<Act onClick={shut}>{t('Не зараз', 'Not now')}</Act></Acts>
   </>
+}
+
+/* ---------- дня ще немає ---------- */
+
+/** Точна дата, далі за тиждень. Дня досить: година тут не потрібна. */
+function DateBar({ card, what }: { card: Card; what: 'put' | 'tell' }) {
+  const { view } = useApp(), first = what === 'put' ? addDays(view.day, 1) : view.day, [day, setDay] = useState('')
+  const other = card.when ? anchorOf(view.world, card.when, view.day).title : ''
+  return <form className="bar-col" onSubmit={e => { e.preventDefault(); if (day < first) return; if (what === 'put') app.putOn(card.id, { day, sure: true }); else app.tellDay(card.id, day) }}>
+    <T>{what === 'put' ? t(`На яке число покласти «${card.title}»?`, `Which date should “${card.title}” go on?`) : t(`${cap(other)}: коли?`, `${cap(other)}: when?`)}</T>
+    {what === 'tell' && <S>{t('Вистачить дня. Годину можна додати потім.', 'The day is enough. You can add the time later.')}</S>}
+    <div className="cut-rows"><label><input type="date" min={first} value={day} onChange={e => setDay(e.target.value)} aria-label={t('День', 'Day')} /></label></div>
+    <Acts><Act main type="submit" disabled={day < first}>{t('Записати', 'Save')}</Act><Act onClick={() => (what === 'put' ? app.bar({ k: 'vague', id: card.id }) : shut())}>{what === 'put' ? t('Не знаю точно', 'Not sure') : t('Ще не знаю', `Don't know yet`)}</Act></Acts>
+  </form>
+}
+
+/** Що саме невідомо. Кожна відповідь законна, жодна не вимагає вигадати дату. */
+function Vague({ card }: { card: Card }) {
+  const go = (k: 'after' | 'scout') => () => app.bar({ k, id: card.id })
+  return <>
+    <T>{t(`Коли «${card.title}»? Що вже знаєш?`, `When is “${card.title}”? What do you know so far?`)}</T>
+    <Acts col>
+      <Act onClick={() => app.bar({ k: 'span', id: card.id, from: null })} note={t('місяць чи пора року', 'a month or a season')}>{t('Приблизно', 'Roughly')}</Act>
+      <Act onClick={go('after')} note={t('екзамен, відповідь, гроші', 'an exam, a reply, payday')}>{t('Після чогось', 'After something')}</Act>
+      <Act onClick={() => app.soon(card.id)} note={t('питатиму зрідка', `I'll ask now and then`)}>{t('Не дай загубити', `Don't let me lose it`)}</Act>
+      <Act onClick={() => app.someday(card.id)} note={t('питати не буду', `I won't ask`)}>{t('Колись', 'Someday')}</Act>
+      <Act onClick={go('scout')} note={t('малий крок на 15 хв', 'a small 15 min step')}>{t('Спершу зʼясувати', 'Find out first')}</Act>
+      <Act onClick={shut} note={t('хай буде, як є', 'leave it as it is')}>{t('Не зараз', 'Not now')}</Act>
+    </Acts>
+  </>
+}
+
+/** Девʼять найближчих проміжків, рівно три ряди. Те, що вже майже минуло, не пропонуємо. */
+export function spansFrom(today: Day, from: Day | null): Span[] {
+  const base = from && from > today ? from : today, month = (n: number) => monthSpan(base, n), left = (s: Span) => daysBetween(base, s.to)
+  const mon = addDays(base, -weekday(base)), week = (n: number): Span => ({ from: addDays(mon, n * 7), to: addDays(mon, n * 7 + 6) })
+  const near = [...(weekday(base) < 3 ? [week(0)] : []), week(1), ...(left(month(0)) > 9 ? [month(0)] : [])], months = Array.from({ length: 5 - near.length }, (_, i) => month(i + 1))
+  const seasons = [1, 2, 3].map(n => seasonSpan(base, (seasonOf(base) + n) % 4)), y = Number(base.slice(0, 4)) + 1
+  return [...near, ...months, ...seasons, { from: `${y}-01-01`, to: `${y}-12-31` }]
+}
+function SpanBar({ card, from }: { card: Card; from: Day | null }) {
+  const { view } = useApp()
+  return <>
+    <T>{t(`Коли приблизно «${card.title}»?`, `Roughly when is “${card.title}”?`)}</T>
+    <S>{t('Це не строк. До того часу вона спатиме, а я спитаю вчасно.', `It isn't a deadline. Until then it sleeps, and I'll ask in time.`)}</S>
+    <div className="sizes spans">{spansFrom(view.day, from).map(s => <button key={s.from + s.to} type="button" onClick={() => app.around(card.id, s)}>{cap(spanWords(s.from, s.to, view.day))}</button>)}</div>
+    <Acts><Act onClick={() => app.bar({ k: 'when', id: card.id, ask: 'day' })}>{t('Знаю день', 'I know the day')}</Act><Act onClick={shut}>{t('Не зараз', 'Not now')}</Act></Acts>
+  </>
+}
+
+/** На що чекає: справа чи ціль зі списку або власні слова. */
+function After({ card }: { card: Card }) {
+  const { view } = useApp(), [v, setV] = useState(''), ref = useRef<HTMLInputElement>(null), q = v.trim().toLowerCase()
+  useEffect(() => { ref.current?.focus({ preventScroll: true }) }, [])
+  const day = (c: Card) => (c.at ? eventDay(view.world, c.at) : c.due)
+  const all = [...Object.values(view.world.cards).filter(c => (q || day(c)) && !c.repeat && canWaitOn(view, card.id, c.id)).sort((a, b) => ((day(a) ?? '9') < (day(b) ?? '9') ? -1 : 1)).map(c => ({ id: c.id, title: c.title, day: day(c) })),
+    ...Object.values(view.world.goals).filter(g => g.kind === 'goal' && canWaitOn(view, card.id, g.id)).map(g => ({ id: g.id, title: g.title, day: g.due }))]
+  const list = all.filter(x => !q || x.title.toLowerCase().includes(q)).slice(0, 3), same = q && all.find(x => x.title.toLowerCase() === q)
+  return <form className="bar-col" onSubmit={e => { e.preventDefault(); if (v.trim()) app.waitOn(card.id, same ? { id: same.id } : { what: v.trim() }) }}>
+    <T>{t(`Після чого «${card.title}»?`, `What does “${card.title}” come after?`)}</T>
+    <div className="cut-rows"><label><input ref={ref} type="text" value={v} onChange={e => setV(e.target.value)} placeholder={t('Наприклад: останній екзамен', 'For example: the last exam')} enterKeyHint="done" aria-label={t('Після чого', 'After what')} /></label></div>
+    {list.length > 0 && <div className="sug">{list.map(x => <button key={x.id} type="button" onClick={() => app.waitOn(card.id, { id: x.id })}><span>{x.title}</span>{x.day && <small>{onDay(x.day, view.day)}</small>}</button>)}</div>}
+    <Acts><Act main type="submit" disabled={!q}>{t('Записати', 'Save')}</Act><Act onClick={() => app.waitOn(card.id, { what: '' })}>{t('Чекаю на відповідь', 'Waiting for a reply')}</Act><Act onClick={shut}>{t('Не зараз', 'Not now')}</Act></Acts>
+  </form>
+}
+
+/** Замість вигаданої дати: коротка справа, з якої стане видно, коли. */
+function Scout({ card }: { card: Card }) {
+  const [v, setV] = useState(card.firstStep), ref = useRef<HTMLInputElement>(null)
+  useEffect(() => { ref.current?.focus({ preventScroll: true }) }, [])
+  return <form className="bar-col" onSubmit={e => { e.preventDefault(); if (v.trim()) app.scout(card.id, v) }}>
+    <T>{t('Що зʼясувати спершу?', 'What to find out first?')}</T><S>{t(`Малий крок на 15 хвилин. Коли зробиш його, спитаю, як тепер із «${card.title}».`, `A small 15-minute step. Once it's done, I'll ask what to do with “${card.title}”.`)}</S>
+    <div className="cut-rows"><label><input ref={ref} type="text" value={v} onChange={e => setV(e.target.value)} placeholder={t('Наприклад: спитати друзів, коли їм зручно', 'For example: ask friends which dates work')} enterKeyHint="done" aria-label={t('Перший крок', 'First step')} /></label></div>
+    <Acts><Act main type="submit" disabled={!v.trim()}>{t('Записати крок', 'Save the step')}</Act><Act onClick={shut}>{t('Не зараз', 'Not now')}</Act></Acts>
+  </form>
+}
+
+/** Одне запитання програми. Не більше чотирьох відповідей, і «ще не знаю» серед них завжди. */
+function Haze({ card, ask }: { card: Card; ask: Ask }) {
+  const { view } = useApp(), [title, text] = askWords(view.world, ask, view.day), id = card.id
+  const pick = <Act main onClick={() => app.bar({ k: 'when', id, ask: 'day' })}>{t('Вибрати день', 'Pick a day')}</Act>, step = <Act onClick={() => app.bar({ k: 'scout', id })}>{t('Перший крок', 'First step')}</Act>
+  const vague = <Act onClick={() => app.bar({ k: 'vague', id })}>{t('Не знаю точно', 'Not sure')}</Act>, float = <Act onClick={() => app.restore(id)}>{t('Хай плаває', 'Let it float')}</Act>
+  const no = (word: string) => <Act onClick={() => app.notYet(id)}>{word}</Act>
+  const acts = (): ReactNode => {
+    switch (ask.why) {
+      case 'clash': return <>{card.at || card.due ? <Act main onClick={() => app.over({ k: 'card', id })}>{t('Змінити дату', 'Change the date')}</Act> : pick}<Act onClick={() => app.bar({ k: 'vague', id })}>{t('Інший час', 'Another time')}</Act><Act onClick={() => app.leaveIt(id)}>{t('Лишити, як є', 'Leave as is')}</Act></>
+      case 'gone': return <><Act main onClick={() => app.restore(id)}>{t('Більше не чекати', 'Stop waiting')}</Act><Act onClick={() => app.bar({ k: 'vague', id })}>{t('Інший час', 'Another time')}</Act><Act onClick={() => app.letGo(id)}>{t('Відпустити й цю', 'Let this go too')}</Act></>
+      case 'match': return <><Act main onClick={() => app.linkTo(id, ask.otherId!)}>{t('Так, це воно', `Yes, that's it`)}</Act>{no(t('Ні, інше', 'No, something else'))}</>
+      case 'known': return <><Act main onClick={() => app.bar({ k: 'span', id, from: ask.day })}>{t('Приблизно', 'Roughly')}</Act><Act onClick={() => app.bar({ k: 'date', id, for: 'put' })}>{t('Знаю день', 'I know the day')}</Act>{step}{no(t('Спитай потім', 'Ask me after'))}</>
+      case 'over': return <>{pick}{vague}{float}{no(t('За тиждень', 'In a week'))}</>
+      case 'begins': return <>{pick}{step}{no(t('Ще ні', 'Not yet'))}</>
+      case 'ends': return <>{pick}<Act onClick={() => app.bar({ k: 'span', id, from: null })}>{t('Зрушити', 'Move it')}</Act>{no(t('Хай плаває', 'Let it float'))}<Act onClick={() => app.letGo(id)}>{t('Відпустити', 'Let go')}</Act></>
+      case 'ahead': return <>{step}<Act onClick={() => app.bar({ k: 'date', id, for: 'put' })}>{t('Знаю день', 'I know the day')}</Act>{no(t('Спитай потім', 'Ask me later'))}</>
+      case 'still': return card.when?.what === '' && !card.when.id ? <><Act main onClick={() => app.bar({ k: 'when', id, ask: 'day' })}>{t('Є, вибрати день', 'Yes, pick a day')}</Act>{float}{no(t('Ще немає', 'Not yet'))}</>
+        : <><Act main onClick={() => app.bar({ k: 'date', id, for: 'tell' })}>{t('Так, є дата', `Yes, there's a date`)}</Act>{ask.times > 1 ? float : null}{no(t('Ще не відомо', 'Not yet'))}</>
+      case 'soon': return <>{pick}{step}{no(t('Ще побуде', 'Let it be'))}{ask.times > 1 ? <Act onClick={() => app.letGo(id)}>{t('Відпустити', 'Let go')}</Act> : null}</>
+      case 'plain': return <>{pick}{vague}{no(t('Хай плаває', 'Let it float'))}<Act onClick={() => app.someday(id)}>{t('Колись', 'Someday')}</Act></>
+    }
+  }
+  return <><T>{title}</T>{text && <S>{text}</S>}<Acts>{acts()}</Acts></>
 }
 
 function DayChip({ day, onClick, on }: { day: Day; onClick: () => void; on?: boolean }) {

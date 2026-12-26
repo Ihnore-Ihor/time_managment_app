@@ -99,7 +99,7 @@ export function Evening() {
       <h2 data-first tabIndex={-1}>{t('На сьогодні все', `That's all for today`)}</h2>
       {done.length ? <ul>{done.map(c => <li key={c.id}>{c.title}</li>)}</ul> : <p>{t('День без дощок теж день.', 'A day without planks is still a day.')}</p>}
       <p>{end.overMin > 10 ? rest ? t(`Понад метр вийшло ${dur(end.overMin)}. Завтра вихідний.`, `You went ${dur(end.overMin)} past the ruler. Tomorrow is a day off.`) : t(`Понад метр вийшло ${dur(end.overMin)}, тож завтра він коротший.`, `You went ${dur(end.overMin)} past the ruler, so tomorrow's is shorter.`) : rest ? t('Решта знов у воді. Завтра вихідний.', 'The rest is back in the water. Tomorrow is a day off.') : t('Решта знов у воді. Завтра буде чистий аркуш.', 'The rest is back in the water. Tomorrow starts with a clean sheet.')}</p>
-      {events.length > 0 && <p className="fw">{t('Завтра: ', 'Tomorrow: ')}{events.map(c => `${hhmm(c.at!.min)} ${c.title}`).join(', ')}.</p>}
+      {events.length > 0 && <p className="fw">{t('Завтра: ', 'Tomorrow: ')}{events.map(c => (c.at!.noHour ? c.title : `${hhmm(c.at!.min)} ${c.title}`)).join(', ')}.</p>}
       {first && !said && (
         <form className="morrow" onSubmit={e => { e.preventDefault(); app.tomorrowFirst(first.id, step.trim(), next); setSaid(true) }}>
           <p>{t(`${cap(onDay(next, view.day))} почну з:`, `${cap(onDay(next, view.day))} I'll start with:`)}</p>

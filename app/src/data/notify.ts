@@ -114,7 +114,7 @@ export async function tryOne(): Promise<void> {
 /** Приклад для налаштувань: справжня найближча подія, а як немає, вигадана. */
 export function sample(names = wish().names): { title: string; body: string } {
   const view = app.view
-  const next = Object.values(view.world.cards).filter(c => c.at && c.state === 'open' && c.at.day > view.day).sort((a, b) => (a.at!.day < b.at!.day ? -1 : 1))[0]
+  const next = Object.values(view.world.cards).filter(c => c.at && !c.at.noHour && c.state === 'open' && c.at.day > view.day).sort((a, b) => (a.at!.day < b.at!.day ? -1 : 1))[0]
   if (next) {
     // Так, як воно прозвучить тоді, а не зараз.
     const { zone } = view.now, at = instantAt(view.world, next.at!, zone) - (next.at!.roadMin + noticePrefs(view.world).leadMin) * 60_000

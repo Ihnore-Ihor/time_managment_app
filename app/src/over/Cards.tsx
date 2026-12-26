@@ -1,8 +1,8 @@
 /** Паперові діалоги про справи й цілі: картка докладно, розбір думок, ціль, забутий таймер. */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { canWake, forecastOf, goalState, joinBack, keep, similar, type Card, type Direction, type Energy, type Goal, type Id, type WorkType } from '@app/rules'
+import { canWake, forecastOf, goalState, joinBack, keep, monthSpan, similar, type Card, type Direction, type Energy, type Goal, type Id, type WorkType } from '@app/rules'
 import { app, dirsOf, goalsOf, HOME, HOUSE, looksHome, named, rawThoughts, useApp } from '../data/app.ts'
-import { count, dur, onDay } from '../text.ts'
+import { count, dur, onDay, whenWords } from '../text.ts'
 import { Hull } from '@app/cards'
 import { Act, Choice, Dialog } from '../ui/bits.tsx'
 import { Sizes } from '../bar/Bar.tsx'
@@ -66,7 +66,7 @@ export function CardSheet({ id }: { id: Id }) {
         <form className="add-line" onSubmit={e => { e.preventDefault(); if (check.trim()) { set({ checks: [...card.checks, { id: crypto.randomUUID().slice(0, 8), title: check.trim(), done: false }] }); setCheck('') } }}><input type="text" value={check} onChange={e => setCheck(e.target.value)} placeholder={t('Ще крок', 'One more step')} aria-label={t('Ще крок', 'One more step')} />{check.trim() && <button type="submit" className="x">{t('Додати', 'Add')}</button>}</form>
       </fieldset>
       <Times card={card} />
-      {(card.state === 'waiting' || card.state === 'sleeping') && <p className="hint">{card.state === 'waiting' ? t('Чекає', 'Waiting') : t('Спить', 'Asleep')}{card.until ? t(`, повернеться ${onDay(card.until, view.day)}`, `, back ${onDay(card.until, view.day)}`) : t(', доки не покличеш', ' until you call it')}. <button type="button" className="txt" onClick={() => app.restore(id)}>{t('Повернути зараз', 'Bring it back now')}</button></p>}
+      {(card.state === 'waiting' || card.state === 'sleeping') && <p className="hint">{card.state === 'waiting' ? t('Чекає', 'Waiting') : t('Спить', 'Asleep')}{card.when ? `: ${whenWords(view.world, card, view.day)}` : card.until ? t(`, повернеться ${onDay(card.until, view.day)}`, `, back ${onDay(card.until, view.day)}`) : t(', доки не покличеш', ' until you call it')}. <button type="button" className="txt" onClick={() => app.restore(id)}>{t('Повернути зараз', 'Bring it back now')}</button></p>}
       <Choice label={t('Повторюється', 'Repeats')} value={card.repeat?.everyDays ?? 0} options={[[0, t('Ні', 'No')], [1, t('Щодня', 'Every day')], [2, t('Через день', 'Every other day')], [3, t('Кожні три дні', 'Every three days')], [7, t('Щотижня', 'Every week')], [30, t('Щомісяця', 'Every month')]]} onPick={n => set({ repeat: n ? { everyDays: n, from: card.repeat?.from ?? 'done' } : null })} />
       {card.repeat && <Choice label={t('Наступна рахується', 'The next one counts')} value={card.repeat.from} options={[['done', t('Відколи зроблено', `From when it's done`)], ['calendar', t('За календарем', 'By the calendar')]]} onPick={from => set({ repeat: { everyDays: card.repeat!.everyDays, from } })} />}
       <Choice label={t('Що це за робота', 'What kind of work')} value={card.type} options={types()} onPick={k => set({ type: card.type === k ? null : k })} />
@@ -108,6 +108,8 @@ export function Sort() {
         <WherePicker value={card.directionId} onPick={d => app.edit(card.id, { directionId: d })} />
         <fieldset className="choice"><legend>{t('Скільки забере, на твоє око', 'How long, by your eye')}</legend><Sizes value={min === undefined ? card.estimateMin : min} onPick={m => { setMin(m); app.edit(card.id, { estimateMin: m }) }} />
           {card.estimateMin !== null && <p className="hint">{t(`Майстер покладе ${dur(forecastOf(view, card).min)}.`, `The Shipwright will lay down ${dur(forecastOf(view, card).min)}.`)}</p>}</fieldset>
+        <Choice<string> label={t('Коли, якщо дня ще не знаєш', `When, if you don't know the day`)} value={card.when && !card.when.from ? 'soon' : null} options={[['soon', t('Не дай загубити', `Don't let me lose it`)], ['next', t('Наступного місяця', 'Next month')], ['some', t('Колись', 'Someday')]]}
+          onPick={v => (v === 'soon' ? app.soon(card.id) : v === 'next' ? app.around(card.id, monthSpan(view.day, 1)) : app.someday(card.id))} />
         <p className="hint">{t('Усе це можна пропустити. Вистачить і назви.', 'You can skip all of this. A name is enough.')}</p>
       </div>
     </Dialog>

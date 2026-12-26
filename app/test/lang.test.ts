@@ -6,7 +6,7 @@ import { setLang } from '@app/lang'
 import { apply, emptyWorld, look } from '@app/rules'
 import { homeGoal, HOUSE, looksHome, named } from '../src/data/app.ts'
 import { demoWorld } from '../src/data/demo.ts'
-import { capReason, count, date, dayHead, dayTitle, dueWord, dur, onDay, plainDay, tillDay, toDay, untilDay, where } from '../src/text.ts'
+import { capReason, count, date, dayHead, dayTitle, dueWord, dur, onDay, plainDay, spanWords, tillDay, toDay, untilDay, where } from '../src/text.ts'
 
 afterEach(() => setLang('uk'))
 
@@ -18,7 +18,7 @@ const FREE = new Set(['packages/fish3d/src/volume/shade.ts', 'app/src/data/parse
 const PAIRED: Record<string, RegExp> = {
   // Помилки для того, хто пише код, а не для людини.
   'packages/cards/src/CardStage.tsx': /./, 'packages/fish3d/src/volume/geo.ts': /./,
-  'app/src/text.ts': /^(DAYS|ON|TO|TILL|SHORT|MONTHS|whichDay|toDay|onDay|tillDay)$/, 'packages/lang/src/days.ts': /^(DAYS|ON|MONTHS|plainDay|onDay)$/, 'app/src/data/app.ts': /^(CHORE|open)$/, 'app/src/ui/lang.ts': /^LANGS$/,
+  'app/src/text.ts': /^(DAYS|ON|TO|TILL|SHORT|MONTHS|LINKED|whichDay|toDay|onDay|tillDay)$/, 'packages/lang/src/days.ts': /^(DAYS|ON|MONTHS|IN|SEASONS|plainDay|onDay)$/, 'app/src/data/app.ts': /^(CHORE|open)$/, 'app/src/ui/lang.ts': /^LANGS$/,
   'app/src/lesson/chapters.ts': /^uk$/, 'app/src/bar/Bar.tsx': /^(CardBar|parseMin)$/, 'app/src/over/Settings.tsx': /^(LangChoice|Settings)$/, 'app/src/yard/Yard.tsx': /^looseFor$/, 'app/src/ui/fresh.ts': /^keepFresh$/, 'app/src/data/db.ts': /^keepTail$/, 'app/src/data/notify.ts': /^join$/,
 }
 test('увесь український текст має англійську пару', () => {
@@ -56,6 +56,16 @@ test('англійські дні, дати й час', () => {
   expect(days.map(d => dueWord(d, now))).toEqual(['overdue', 'due today', 'due tomorrow', 'due Friday', 'due January 3'])
   expect([toDay('2026-12-25', now), untilDay('2026-12-25', now), plainDay('2027-01-03', now)]).toEqual(['for Friday', 'until Friday', 'January 3'])
   expect(capReason('usual', 240)).toBe(`A usual day: 4 h, that's 70% of your free time`)
+})
+test('приблизний час обома мовами', () => {
+  const d = '2026-12-26', spans: [string, string, string, string][] = [
+    ['2026-12-21', '2026-12-27', 'цього тижня', 'this week'], ['2026-12-28', '2027-01-03', 'наступного тижня', 'next week'],
+    ['2026-12-01', '2026-12-31', 'цього місяця', 'this month'], ['2027-02-01', '2027-02-28', 'у лютому', 'in February'],
+    ['2027-03-01', '2027-03-10', 'на початку березня', 'in early March'], ['2027-03-11', '2027-03-20', 'у середині березня', 'in mid-March'], ['2027-02-21', '2027-02-28', 'наприкінці лютого', 'in late February'],
+    ['2027-06-01', '2027-08-31', 'влітку', 'in the summer'], ['2026-12-01', '2027-02-28', 'взимку', 'in the winter'], ['2027-01-01', '2027-12-31', 'наступного року', 'next year'],
+    ['2027-02-03', '2027-02-20', 'від 3 до 20 лютого', 'February 3 to 20'], ['2027-01-28', '2027-03-05', 'від 28 січня до 5 березня', 'January 28 to March 5'],
+  ]
+  for (const [i, l] of (['uk', 'en'] as const).entries()) { setLang(l); expect(spans.map(s => spanWords(s[0], s[1], d))).toEqual(spans.map(s => s[2 + i])) }
 })
 test('українські дні лишились, як були', () => {
   expect([dayTitle(now), dayHead(now, 13), onDay('2026-12-25', now), tillDay('2026-12-25', now), untilDay('2026-12-25', now), toDay('2026-12-22', now)])
