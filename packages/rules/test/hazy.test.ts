@@ -279,6 +279,8 @@ test('влітку, але після екзаменів: треба обидв�
   assert.equal(k.c(trip).when!.from, '2026-06-01')
   assert.ok(!isLive(k.world, k.c(trip), '2026-05-25'))
   k.open('2026-05-25')
+  assert.equal(why(k, trip), 'ahead', 'обидві дати відомі: є час домовитись')
+  k.do(notYet(k.v, trip))
   assert.equal(why(k, trip), null, 'літо ще не почалось')
   k.do(finish(k.v, exam)!.changes).open('2026-06-01')
   assert.ok(isLive(k.world, k.c(trip), '2026-06-01'))
