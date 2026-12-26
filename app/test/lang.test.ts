@@ -3,10 +3,10 @@ import { join } from 'node:path'
 import ts from 'typescript'
 import { afterEach, expect, test } from 'vitest'
 import { setLang } from '@app/lang'
-import { apply, emptyWorld, look } from '@app/rules'
+import { apply, emptyWorld, look, type Repeat } from '@app/rules'
 import { homeGoal, HOUSE, looksHome, named } from '../src/data/app.ts'
 import { demoWorld } from '../src/data/demo.ts'
-import { capReason, count, date, dayHead, dayTitle, dueWord, dur, onDay, plainDay, spanWords, tillDay, toDay, untilDay, where } from '../src/text.ts'
+import { capReason, count, date, dayHead, dayTitle, dueWord, dur, eventWhen, lower, onDay, paceWords, plainDay, repeatWords, spanWords, tillDay, toDay, untilDay, where } from '../src/text.ts'
 
 afterEach(() => setLang('uk'))
 
@@ -66,6 +66,27 @@ test('приблизний час обома мовами', () => {
     ['2027-02-03', '2027-02-20', 'від 3 до 20 лютого', 'February 3 to 20'], ['2027-01-28', '2027-03-05', 'від 28 січня до 5 березня', 'January 28 to March 5'],
   ]
   for (const [i, l] of (['uk', 'en'] as const).entries()) { setLang(l); expect(spans.map(s => spanWords(s[0], s[1], d))).toEqual(spans.map(s => s[2 + i])) }
+})
+const both = <T,>(list: [T, string, string][], say: (x: T) => string) => { for (const [i, l] of (['uk', 'en'] as const).entries()) { setLang(l); expect(list.map(x => say(x[0]))).toEqual(list.map(x => x[1 + i])) } }
+test('ритм обома мовами', () => both<Omit<Repeat, 'from'>>([
+  [{ everyDays: 1 }, 'щодня', 'every day'], [{ everyDays: 7 }, 'щотижня', 'every week'], [{ everyDays: 14 }, 'раз на два тижні', 'every two weeks'], [{ everyDays: 10 }, 'кожні 10 днів', 'every 10 days'],
+  [{ everyDays: 3, days: [1, 3] }, 'щовівторка й щочетверга', 'every Tuesday and Thursday'], [{ everyDays: 2, days: [0, 2, 4] }, 'щопонеділка, щосереди й щопʼятниці', 'every Monday, Wednesday and Friday'],
+  [{ everyDays: 1, days: [0, 1, 2, 3, 4] }, 'щобудня', 'on weekdays'], [{ everyDays: 4, days: [5, 6] }, 'щовихідних', 'on weekends'],
+  [{ everyDays: 2, times: 3 }, 'тричі на тиждень', 'three times a week'], [{ everyDays: 2, times: 4 }, '4 рази на тиждень', '4 times a week'],
+  [{ everyDays: 30, date: 1 }, 'щомісяця, 1 числа', 'every month on the 1st'], [{ everyDays: 30, date: 22 }, 'щомісяця, 22 числа', 'every month on the 22nd'], [{ everyDays: 30, date: 13 }, 'щомісяця, 13 числа', 'every month on the 13th'],
+  [{ everyDays: 365, date: 7, month: 4 }, 'щороку, 7 травня', 'every year on May 7'],
+], r => repeatWords({ from: 'calendar', ...r })))
+test('«потроху» і кілька днів поспіль обома мовами', () => {
+  both([
+    [{ min: 60, days: null }, 'по 1 год на день', '1 h a day'], [{ min: 30, days: [1, 3] }, 'по 30 хв, щовівторка й щочетверга', '30 min every Tuesday and Thursday'],
+    [{ min: null, days: null }, 'порівну на дні до строку', `split evenly until it's due`], [{ min: null, days: [0, 1, 2, 3, 4] }, 'порівну на дні до строку, щобудня', `split evenly until it's due, on weekdays`],
+  ], paceWords)
+  const trip = { day: '2027-01-03', to: '2027-01-07', min: 540, roadMin: 0, noHour: true }
+  both([['2026-12-26', 'від 3 до 7 січня', 'January 3 to 7'], ['2027-01-03', 'до 7 січня', 'until January 7'], ['2027-01-07', 'останній день', 'last day']], d => eventWhen(trip, d))
+  both([['2026-12-26', 'від 30 грудня до 2 січня, початок о 09:00', 'December 30 to January 2, starts at 09:00']], d => eventWhen({ day: '2026-12-30', to: '2027-01-02', min: 540, roadMin: 0 }, d))
+})
+test('мала літера: англійські дні, місяці й «I» лишаються великими', () => {
+  expect(['January 3 to 7', 'Tuesday', `I'll wait`, 'In March', 'Mayor', 'Їде'].map(lower)).toEqual(['January 3 to 7', 'Tuesday', `I'll wait`, 'in March', 'mayor', 'їде'])
 })
 test('українські дні лишились, як були', () => {
   expect([dayTitle(now), dayHead(now, 13), onDay('2026-12-25', now), tillDay('2026-12-25', now), untilDay('2026-12-25', now), toDay('2026-12-22', now)])

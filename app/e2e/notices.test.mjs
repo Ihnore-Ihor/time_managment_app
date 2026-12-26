@@ -99,6 +99,19 @@ test('налаштування: дозвіл лише з дотику, прик�
   await ctx.close()
 })
 
+test('пробне, поки програма ще не встигла вкластись на пристрій: дочекається, а не загубиться', async () => {
+  const { page: p, ctx } = await person(b, 'desk', { ctx: allowed })
+  // Повільний пристрій: перше відкриття, і service worker ще навіть не записано.
+  await p.addInitScript(() => { const real = navigator.serviceWorker.register.bind(navigator.serviceWorker); navigator.serviceWorker.register = async (...a) => { await new Promise(r => setTimeout(r, 3000)); return real(...a) } })
+  await visit(p, site.url); await own(p); await settings(p)
+  await press(p, 'Увімкнути на цьому пристрої')
+  await press(p, 'Надіслати пробне')
+  assert.equal(await p.evaluate(async () => (await navigator.serviceWorker.getRegistration()) ?? null), null, 'ще не записано')
+  assert.equal((await seesOne(p)).length, 1)
+  assert.deepEqual(p.errors, [])
+  await ctx.close()
+})
+
 test('вікно позаду: система показує подію один раз, без назви, якщо так вибрано; дотик відкриває відповіді', async () => {
   const { page: p, ctx } = await person(b, 'desk', { ctx: allowed })
   await visit(p, site.url); await own(p)

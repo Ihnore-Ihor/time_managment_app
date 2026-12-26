@@ -4,7 +4,7 @@
 
 ```bash
 cd packages/rules && npm install
-npm test            # 128 перевірок, серед них 200 випадкових «життів»; близько 10 секунд
+npm test            # 200 перевірок, серед них 200 випадкових «життів»; близько 10 секунд
 npm run typecheck
 ```
 
@@ -94,6 +94,23 @@ run(finish(view(), cards[0].cardId).changes)                  // готово, �
 | `noticePrefs(world)` | налаштування людини поверх типових (`NOTICES`) |
 
 Програма й сервер кличуть те саме, тож ідентифікатори сповіщень у них однакові. Звідки числа: [research/notifications.md](../../research/notifications.md).
+
+**Не на один день**
+
+| Функція | Навіщо |
+|:--|:--|
+| `setPace(view, id, { min, days })`, `firstPace(card)` | робити потроху: `min` на день (`null`: порівну до строку), `days` дні тижня. `null` замість усього: знову звичайна справа |
+| `portionOf(view, card, day)` | скільки припадає на день. Рахується щоразу наново, тож пропущений день розходиться по решті |
+| `paceState(view, card)` | як справа ляже на дні, скільки не вистачає (`shortMin`) і скільки треба на день (`needMin`). Лише показати |
+| `todayParts(view)` | сьогоднішні частки, яких ще немає на аркуші |
+| `enough(view, id, newId, min)` | «решту потім»: закрити шматок, а не справу |
+| `partly(view, id, say, newId)`, `tellLeft` | «не до кінця»: `almost`, `half`, `begun` або хвилини. `askLeft` каже, чи час питати самому |
+| `leftOf(view, card)` | скільки ще лишилось; саме це число йде в день, строк і ціль |
+| `repeatOf({ days / times / date, month / everyDays })` | ритм зі слів людини. `nextInWeek`, `turnFrom`, `rollRepeats` рахують наступний раз |
+| `setEvent(view, id, { …, to, along })` | подія на кілька днів. `along`: решта справ іде як завжди. `awayHits` назве, що вона зачепить; `endTrips` закриває минулу (кличе `openDay`) |
+| `comeBack(view, id, min)` | «далі йде саме»: спинити таймер і подзвонити згодом |
+
+Звідки числа: [research/spans.md](../../research/spans.md).
 
 **Картка**
 
