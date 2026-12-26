@@ -72,7 +72,7 @@ function timeWord(words: string[]): { min: Min; used: number } | null {
     const m = s.match(r)
     if (!m) continue
     const min = f(m)
-    return min < 1 || min > 24 * 60 ? null : { min, used: m[0].trim().split(/\s+/).length }
+    return min < 1 || min > 100 * 60 ? null : { min, used: m[0].trim().split(/\s+/).length }
   }
   return null
 }

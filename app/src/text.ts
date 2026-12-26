@@ -16,8 +16,9 @@ const TILL: Week = ['до понеділка', 'до вівторка', 'до с
 const SHORT: Week = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд']
 const SHORT_EN: Week = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
-/** Мала літера на початку. Англійське I («I'll») лишається великим. */
-export const lower = (s: string) => (s && !/^I\b/.test(s) ? s[0]!.toLowerCase() + s.slice(1) : s)
+/** Мала літера на початку. Англійське I («I'll»), місяці й дні тижня лишаються великими. */
+const PROPER = /^(I\b|(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day|January|February|March|April|May|June|July|August|September|October|November|December)/
+export const lower = (s: string) => (s && !PROPER.test(s) ? s[0]!.toLowerCase() + s.slice(1) : s)
 /** Чужий текст після двокрапки: українською з малої, англійською як записано. */
 export const after = (s: string) => (isEn() ? s : lower(s))
 
@@ -71,7 +72,7 @@ export function reason(why: Reason): string {
     case 'event': return t('має свою годину', 'has its own hour')
     case 'due': return t('має строк', 'has a deadline')
     case 'pace': return t('сьогоднішня частка', `today's share`)
-    case 'rhythm': return t('саме її день', 'its day has come')
+    case 'rhythm': return t('її черга', 'its turn')
     case 'freed': return t('дочекалась свого', 'its wait is over')
     case 'span': return t('саме її час', 'its time is now')
     case 'soon': return t('важлива, хоч і без дня', 'matters, even with no day')

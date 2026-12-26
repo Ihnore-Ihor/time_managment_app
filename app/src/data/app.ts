@@ -724,11 +724,11 @@ export class App {
     if (!this.isPart(id)) { this.finishCard(id); return }
     if (!metToday(this.view, this.card(id)!)) this.enough(id); else this.bar({ k: 'part', id })
   }
-  /** «На сьогодні досить»: справа триває, а сьогоднішнє зроблено. */
+  /** «Решту потім»: справа триває, а сьогоднішнє зроблено. */
   enough(id: Id, ask = true): void {
     const c = enough(this.view, id, newId)
     if (!c.length) { this.bar(null); return }
-    this.act(c, t('На сьогодні досить', 'Enough for today'))
+    this.act(c, t('Решта почекає', 'The rest can wait'))
     this.set({ over: null, small: false })
     sound.play('nail', { step: 1 })
     if (!ask || !this.askRest(id)) this.bar({ k: 'part', id })

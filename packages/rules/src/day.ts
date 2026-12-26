@@ -3,7 +3,7 @@ import {
   capacityOf, countedOn, dayState, kindOf, levelOf, loadOf, usualFree, type Level,
 } from './capacity.ts'
 import { calendarDay, eventDay, eventDays, eventEnd, isAhead, isEventOn, isLong, moveEvent, rollEvents } from './event.ts'
-import { firstPace, isPaceDay, metToday, paceState, portionOf, sizeOn } from './pace.ts'
+import { firstPace, isPaceDay, metToday, paceState, PIECE, portionOf, sizeOn } from './pace.ts'
 import { fixedTurns, onDays, perWeek, rollRepeats } from './turns.ts'
 import { addDays, daysBetween, instantOf, weekday, weekOf } from './time.ts'
 import { freed, waits } from './when.ts'
@@ -341,7 +341,8 @@ export function scoreOf(view: View, card: Card, day: Day = view.day): { score: n
     const d = daysBetween(day, card.due!)
     // Велика справа зі строком має проситись раніше за дрібну.
     const days = Math.ceil(leftOf(view, card) / Math.max(60, capacityOf(view, day).min * 0.6))
-    plus(d <= 0 ? 100 : d <= days ? 90 : d <= days + 2 ? 60 : d <= 7 ? 25 : 5, 'due')
+    // День ритму, а не строк: у вівторок виносять сміття, бо вівторок.
+    plus(d <= 0 ? 100 : d <= days ? 90 : d <= days + 2 ? 60 : d <= 7 ? 25 : 5, d <= 0 && r && fixedTurns(r) && (onDays(r) || r.everyDays <= 7) ? 'rhythm' : 'due')
   }
   const last = lastDay(view)
   if (last && !card.pace) {
@@ -416,7 +417,10 @@ export function proposeDay(view: View, max = view.limits.proposeCards, skip: rea
     // Третя важка лише заради строку, що вже пече, і займає вона в півтора раза більше.
     if (isHeavy && heavy >= L.heavyFree && x.score < 90) continue
     const weight = isHeavy && heavy >= L.heavyFree ? L.heavyFactor : 1
-    const portion = left * weight <= room + TOLERANCE ? size : biteOf(room / weight, left, x.score >= 60)
+    // Частка справи «потроху» вже порахована до строку: коли вся не влазить, беремо скільки є місця, а не звичайний шматок.
+    // Повторювану на шматки не ріжемо: пів тренування чи пів прибирання людина не планує.
+    const slice = Math.floor(room / weight / 5) * 5
+    const portion = left * weight <= room + TOLERANCE ? size : x.card.pace ? (slice >= PIECE ? slice : 0) : x.card.repeat ? 0 : biteOf(room / weight, left, x.score >= 60)
     if (portion === 0) continue
     out.push({ cardId: x.card.id, portionMin: portion, costMin: portion ?? left, why: x.why })
     const cost = (portion ?? left) * weight

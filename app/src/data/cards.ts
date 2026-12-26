@@ -41,7 +41,7 @@ export function sheetOf(s: Snap): SheetView {
       goal: goalRef(view.world, c), blind: !done && c.estimateMin === null && r.portionMin === null, guessMin: c.estimateMin, firstStep: c.firstStep || null,
       timer: live ? { startedAt: run.session.start, spentMs: Math.max(0, worked - Math.round((view.now.at - run.session.start) / 1000) * 1000) } : worked >= 60_000 ? { startedAt: null, spentMs: worked } : null,
       due: long ? eventWhen(c.at!, day) : c.at || part ? null : soon(view, c),
-      tag: part ? t('На сьогодні все', 'Done for today') : r.portionMin !== null && !done ? c.pace ? t('Потроху', 'Bit by bit') : t('Шматок', 'Piece') : c.at && isEventOn(view.world, c, day) ? c.at.noHour || eventDay(view.world, c.at) !== day ? t('Подія', 'Event') : hhmm(c.at.min) : null,
+      tag: part ? t('На сьогодні все', 'Done for today') : r.portionMin !== null && !done ? c.pace ? t('Потроху', 'Little by little') : t('Шматок', 'Piece') : c.at && isEventOn(view.world, c, day) ? c.at.noHour || eventDay(view.world, c.at) !== day ? t('Подія', 'Event') : hhmm(c.at.min) : null,
       ask: !done && !c.pace && returnsOf(view, c) >= view.limits.returnsToAsk ? t('Поверталась тричі. Чому?', 'Came back three times. Why?') : null,
     }
   })
@@ -75,13 +75,13 @@ export function afloat(view: View, onSheet: ReadonlySet<Id>): Afloat[] {
     const planned = (view.byCard.get(id) ?? []).filter(p => p.offAt === null && p.day > view.day).map(p => p.day).sort()[0]
     const fresh = live && card.touchedAt <= card.createdAt && view.now.at - card.createdAt < 12 * 3600_000
     const rank = !live ? (card.state === 'sleeping' && !card.until ? 5 : 4) : planned ? 3 : !awake ? 6 : stage === 'stale' ? 2 : stage === 'faded' ? 1 : 0
-    const open = isOpen(card), slow = card.pace ? open ? t('на день', 'a day') : t('потроху', 'bit by bit') : card.repeat?.times ? t(`${doneInWeek(view, card, weekOf(view.day))} з ${card.repeat.times} цього тижня`, `${doneInWeek(view, card, weekOf(view.day))} of ${card.repeat.times} this week`) : ''
+    const open = isOpen(card), slow = card.pace ? open ? t('на день', 'a day') : t('потроху', 'little by little') : card.repeat?.times ? t(`${doneInWeek(view, card, weekOf(view.day))} з ${card.repeat.times} цього тижня`, `${doneInWeek(view, card, weekOf(view.day))} of ${card.repeat.times} this week`) : ''
     const word = !live ? (tag && !(card.until && !card.when!.from) ? tag : card.until ? `${card.state === 'waiting' ? t('чекає', 'waiting') : t('спить', 'asleep')} ${untilDay(card.until, view.day)}` : card.state === 'waiting' ? t('чекає', 'waiting') : '') : planned ? (card.at ? '' : plainDay(planned, view.day)) : !awake ? t('ціль спить', 'goal is asleep') : tag && !(card.when && waits(card.when)) ? tag : slow || (fresh && card.directionId ? t('щойно', 'just now') : null)
     out.push({
       rank, card, zone: names[rank]!, free: rank < 4,
       view: {
         id, title: card.title, minutes: open ? card.pace!.min! : card.pace || card.left ? leftOf(view, card) : forecastOf(view, card).min, state: live ? 'open' : 'waiting', goal: goalRef(view.world, card), blind: card.estimateMin === null && !open && !card.left, guessMin: card.estimateMin,
-        firstStep: card.firstStep || null, age: rank === 1 || rank === 2 ? { days: ageOf(view, card), stage } : null, due: soon(view, card), word,
+        firstStep: card.firstStep || null, age: rank === 1 || rank === 2 ? { days: ageOf(view, card), stage } : null, due: !live && card.until && card.until === card.due ? null : soon(view, card), word, // «спить до вівторка» вже каже й строк
       },
     })
   }

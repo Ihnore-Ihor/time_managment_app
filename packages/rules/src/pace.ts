@@ -10,8 +10,8 @@ import type { Card, Change, Day, Id, Left, Min, Pace } from './types.ts'
 
 /** Дрібніше за це в день братися не варто: більше піде на те, щоб згадати, де зупинились. */
 export const PIECE = 15
-/** Кожен п'ятий день при діленні не рахуємо. Тому перші частки трохи більші за останні, і один пропуск нічого не міняє. */
-const SPARE = 5
+/** Такої частки днів при діленні не рахуємо: перші дні трохи більші за останні, і пропуск не робить завтрашній важким. */
+const SPARE = 0.15
 /** Далі цього розкладати марно. */
 const FAR = 120
 
@@ -42,11 +42,11 @@ export function openLeft(view: View, card: Card): Min {
   return paceDays(view, card).reduce((t, d) => t + (d === view.day ? today : min), 0)
 }
 
-const up = (min: Min): Min => (min <= 60 ? Math.ceil(min / 5 - 1e-9) * 5 : Math.ceil(min / 15 - 1e-9) * 15)
+const up = (min: Min): Min => (min <= 120 ? Math.ceil(min / 5 - 1e-9) * 5 : Math.ceil(min / 15 - 1e-9) * 15)
 
 /** Порівну на стільки днів, із запасом. Останній залишок, дрібніший за чверть години, не лишаємо на окремий день. */
 function share(left: Min, days: number, min: Min | null): Min {
-  const each = min ?? up(left / Math.max(1, days - Math.floor(days / SPARE)))
+  const each = min ?? up(left / Math.max(1, days * (1 - SPARE)))
   const piece = Math.max(Math.min(PIECE, left), each)
   return left - piece < PIECE ? left : piece
 }

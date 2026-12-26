@@ -44,12 +44,14 @@ export function PaceEdit({ card, wide }: { card: Card; wide?: boolean }) {
   if (!p || !s) return null
   const can = !!card.due && !isOpenIf(card), set = (min: number | null, days: number[] | null) => { sound.play('pick'); app.setPace(card.id, { min, days }) }
   const toggle = (d: number) => { const on = p.days ?? [], next = on.includes(d) ? on.filter(x => x !== d) : [...on, d]; set(p.min, next.length ? next : null) }
+  // «По 45 хв на день» пишуть словами: такого числа серед кнопок немає, а видно його має бути.
+  const amounts = p.min && !AMOUNTS.includes(p.min) ? [...AMOUNTS, p.min].sort((a, b) => a - b) : AMOUNTS
   return <div className="pace">
     <Strip state={s} />
     <p className={cx('bar-s', s.shortMin > 0 && 'warn')} role="status">{paceSay(view, card, s)}</p>
     <div className="sizes six" role="group" aria-label={t('Скільки на день', 'How much a day')}>
       {can && <button type="button" aria-pressed={!p.min} onClick={() => set(null, p.days)}>{t('Порівну', 'Evenly')}</button>}
-      {AMOUNTS.map(m => <button key={m} type="button" aria-pressed={p.min === m} onClick={() => set(m, p.days)}>{dur(m)}</button>)}
+      {amounts.map(m => <button key={m} type="button" aria-pressed={p.min === m} onClick={() => set(m, p.days)}>{dur(m)}</button>)}
     </div>
     {some || wide ? <div className="week-row" role="group" aria-label={t('У які дні', 'On which days')}>{[0, 1, 2, 3, 4, 5, 6].map(d => <button key={d} type="button" aria-pressed={!!p.days?.includes(d)} onClick={() => toggle(d)}>{shortDay(d)}</button>)}</div>
       : <button type="button" className="txt" onClick={() => setSome(true)}>{t('Лише в певні дні тижня', 'Only on certain days of the week')}</button>}

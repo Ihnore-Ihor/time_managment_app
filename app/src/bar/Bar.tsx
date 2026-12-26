@@ -130,7 +130,7 @@ function CardBar({ card }: { card: Card }) {
       {on && today ? <>
         <Act main onClick={() => app.startCard(card.id)}>{met ? t('Ще трохи', 'A bit more') : t('Почати', 'Start')}</Act>
         {met ? <><Act onClick={() => app.bar({ k: 'left', id: card.id, today: false })}>{t('Скільки ще?', 'How much left?')}</Act>{whole}</>
-          : part ? <><Act onClick={() => app.enough(card.id)}>{t('На сьогодні досить', 'Enough for today')}</Act>{water}</>
+          : part ? <><Act onClick={() => app.enough(card.id)}>{t('Решту потім', 'The rest later')}</Act>{water}</>
             : <><Act onClick={() => app.finishCard(card.id)}>{t('Зроблено', 'Done')}</Act>{begun ? partly : water}</>}
       </> : on ? <><Act onClick={() => app.toWater(card.id)}>{t('У воду', 'To the water')}</Act><Act onClick={() => app.bar({ k: 'when', id: card.id, ask: 'day' })}>{t('Інший день', 'Another day')}</Act></>
         : <><Act main note={size !== null && dur(size)} onClick={() => app.putOn(card.id)}>{away ? t('Узяти зараз', 'Take it now') : cap(toDay(day, view.day))}</Act>{unknown ? <Act onClick={() => app.bar({ k: 'date', id: card.id, for: 'tell' })}>{t('Уже відомо коли', 'Date is known')}</Act> : slow ? little : card.pace ? <Act onClick={() => app.pace(card.id)}>{t('Скільки на день', 'How much a day')}</Act> : <Act onClick={() => app.bar({ k: 'cut', id: card.id, place: true })}>{t('Розпиляти', 'Cut up')}</Act>}<Act onClick={() => app.letGo(card.id)}>{t('Відпустити', 'Let go')}</Act></>}

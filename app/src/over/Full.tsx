@@ -53,7 +53,7 @@ export function Focus() {
       {signal && <p className="signal" role="status">{signal}</p>}
       {wip && !signal && !notice && <p className="signal">{t(`Уже почато ще «${wip.title}». Може, спершу закрити її?`, `“${wip.title}” is under way too. Maybe finish that one first?`)}</p>}
       <div className="acts">
-        {bite !== null ? <Act main onClick={() => app.enough(card.id)}><span data-first>{t('На сьогодні досить', 'Enough for today')}</span></Act> : <Act main onClick={() => app.finishCard(card.id)}><span data-first>{t('Зроблено', 'Done')}</span></Act>}
+        {bite !== null ? <Act main onClick={() => app.enough(card.id)}><span data-first>{t('Решту потім', 'The rest later')}</span></Act> : <Act main onClick={() => app.finishCard(card.id)}><span data-first>{t('Зроблено', 'Done')}</span></Act>}
         <Act onClick={() => app.stopTimer()}>{t('Пауза', 'Pause')}</Act>
         {bite !== null ? <Act onClick={() => app.finishCard(card.id)}>{t('Уже все', `It's all done`)}</Act> : !card.at && <Act onClick={() => app.notWhole(card.id)}>{t('Не до кінця', 'Partly done')}</Act>}
         <Act onClick={() => app.set({ small: true })}>{t('До аркуша', 'To the sheet')}</Act>

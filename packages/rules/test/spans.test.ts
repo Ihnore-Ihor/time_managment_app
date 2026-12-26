@@ -43,7 +43,7 @@ test('пропущений день не робить наступний под�
   const got: Record<Day, number> = {}
   for (const [day, work] of [[MON, true], [TUE, false], [WED, true], [THU, true], [FRI, true], [NEXT, true]] as const) got[day] = live(k, day, work).find(x => x.id === id)?.min ?? 0
   assert.equal(got[MON], 120)
-  assert.ok(got[WED]! <= 135 && got[WED]! >= 120, `після пропуску майже стільки ж: ${JSON.stringify(got)}`)
+  assert.ok(got[WED]! >= got[TUE]! && got[WED]! <= got[TUE]! * 1.35, `після пропуску лише трохи більше: ${JSON.stringify(got)}`)
   assert.ok(got[NEXT]! <= got[WED]!, 'під кінець легше, а не важче')
   assert.ok(k.v.spent.get(id)! >= 599, `усе встигли: ${k.v.spent.get(id)}`)
   for (const d of Object.keys(got)) assert.ok((k.v.worked.get(d) ?? 0) <= capacityOf(k.v, d).min + 10, 'межу дня не обійдено')
@@ -67,7 +67,7 @@ test('стільки-то на день: число тримається, пок
   assert.equal(portionOf(k.v, k.c(id)), 60)
   const s = paceState(k.v, k.c(id))!
   assert.equal(s.shortMin, 240, 'шість днів по годині, а треба десять')
-  assert.equal(s.needMin, 105)
+  assert.equal(s.needMin, 100)
   k.do(setPace(k.v, id, { min: null, days: null }))
   assert.equal(paceState(k.v, k.c(id))!.shortMin, 0)
 })
@@ -152,7 +152,7 @@ test('ціла справа, яку перевели на «потроху», б
   assert.deepEqual(setPace(k.v, 'немає', null), [])
 })
 
-test('«На сьогодні досить» закриває шматок, а не справу; далі можна й ще', () => {
+test('«Решту потім» закриває шматок, а не справу; далі можна й ще', () => {
   const k = new Kit(MON), id = exam(k)
   k.do(accept(k.v, proposeDay(k.v)))
   k.run(id).wait(50)
@@ -316,7 +316,7 @@ test('сказаний залишок діє й на строк, і на час�
   k.do([{ table: 'cards', id, set: { timebox: false } }])
   assert.equal(leftOf(k.v, k.c(id)), 360)
   k.open(TUE)
-  assert.equal(portionOf(k.v, k.c(id)), 90)
+  assert.equal(portionOf(k.v, k.c(id)), 85)
 })
 
 /* ---------- ритми ---------- */
