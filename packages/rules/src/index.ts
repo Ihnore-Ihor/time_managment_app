@@ -18,7 +18,7 @@ export {
   powerBack, pressing, proposeDay, scoreOf, setEvent, setToday, swap, takeOff, todayParts, type DayEnd, type Option, type Outcome, type Pick, type PlaceAsk, type Reason,
 } from './day.ts'
 export {
-  cut, enough, finish, fixSession, forgotten, joinBack, keep, letGo, noteDone, reopen, restore, restUntil, SAID, sleep, smaller, start, started,
+  cut, enough, finish, fixSession, forgotten, joinBack, keep, letGo, noteDone, partly, reopen, restore, restUntil, SAID, sleep, smaller, start, started,
   STUCK_NEXT, stop, stuckBecause, timer, waitFor,
   type Cut, type CutAs, type Finished, type Part, type Said, type Started, type StuckNext, type TimerState,
 } from './timer.ts'
@@ -36,9 +36,9 @@ export {
 } from './week.ts'
 export { calendarDay, clockOf, eventDay, eventDays, eventEnd, instantAt, isAhead, isEventOn, isLong, moveEvent, nextTurn, rollEvents } from './event.ts'
 export {
-  askLeft, isEndless, isOpen, isPaceDay, metToday, paceDays, paceState, PIECE, portionOf, setPace, sizeOn, tellLeft, type PaceState, type Rest,
+  askLeft, firstPace, isEndless, isOpen, isPaceDay, metToday, paceDays, paceState, PIECE, portionOf, setPace, sizeOn, tellLeft, type PaceState, type Rest,
 } from './pace.ts'
-export { byDate, fixedTurns, nextInWeek, onDays, perWeek, rollRepeats, turnFrom } from './turns.ts'
+export { byDate, every, firstTurn, fixedTurns, nextInWeek, onDays, perWeek, repeatOf, rollRepeats, turnFrom } from './turns.ts'
 export {
   comeBack, fromApp, keysOf, later, morningItems, nextRing, noticePrefs, NOTICES, ringing, saidToday, setBell, tomorrowBell,
   type Heard, type ItemWhy, type Notice, type NoticeItem, type NoticeKind,

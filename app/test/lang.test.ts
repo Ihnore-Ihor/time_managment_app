@@ -18,7 +18,7 @@ const FREE = new Set(['packages/fish3d/src/volume/shade.ts', 'app/src/data/parse
 const PAIRED: Record<string, RegExp> = {
   // Помилки для того, хто пише код, а не для людини.
   'packages/cards/src/CardStage.tsx': /./, 'packages/fish3d/src/volume/geo.ts': /./,
-  'app/src/text.ts': /^(DAYS|ON|TO|TILL|SHORT|MONTHS|LINKED|whichDay|toDay|onDay|tillDay)$/, 'packages/lang/src/days.ts': /^(DAYS|ON|MONTHS|IN|SEASONS|plainDay|onDay)$/, 'app/src/data/app.ts': /^(CHORE|open)$/, 'app/src/ui/lang.ts': /^LANGS$/,
+  'app/src/text.ts': /^(DAYS|ON|TO|TILL|SHORT|MONTHS|LINKED|whichDay|toDay|onDay|tillDay)$/, 'packages/lang/src/days.ts': /^(DAYS|ON|EACH|MONTHS|IN|SEASONS|plainDay|onDay|daysWords)$/, 'app/src/data/app.ts': /^(CHORE|open)$/, 'app/src/ui/lang.ts': /^LANGS$/,
   'app/src/lesson/chapters.ts': /^uk$/, 'app/src/bar/Bar.tsx': /^(CardBar|parseMin)$/, 'app/src/over/Settings.tsx': /^(LangChoice|Settings)$/, 'app/src/yard/Yard.tsx': /^looseFor$/, 'app/src/ui/fresh.ts': /^keepFresh$/, 'app/src/data/db.ts': /^keepTail$/, 'app/src/data/notify.ts': /^join$/,
 }
 test('увесь український текст має англійську пару', () => {

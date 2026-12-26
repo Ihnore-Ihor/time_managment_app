@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  accept, addDays, awayHits, askLeft, capacityOf, closeDay, comeBack, dayState, deadlines, endOffDays, enough, eventDays, finish, forecastOf, isEventOn, keysOf, kindOf, leftOf, look, metToday,
-  morningItems, openDay, paceState, place, portionOf, proposeDay, rhythm, ringing, setEvent, setPace, setToday, smaller, spentOn, stop, swap, takeOffDays, tellLeft, timer, todayParts, turnFrom, undo, apply, weekday,
+  accept, addDays, awayHits, askLeft, capacityOf, closeDay, comeBack, dayState, deadlines, endOffDays, enough, eventDays, finish, firstPace, firstTurn, forecastOf, isEventOn, keysOf, kindOf, leftOf, look, metToday,
+  morningItems, openDay, paceState, partly, place, portionOf, proposeDay, repeatOf, rhythm, ringing, setEvent, setPace, setToday, smaller, spentOn, stop, swap, takeOffDays, tellLeft, timer, todayParts, turnFrom, undo, apply, weekday,
   type Card, type Day, type Happening, type Repeat,
 } from '../src/index.ts'
 import { Kit } from './kit.ts'
@@ -72,6 +72,10 @@ test('стільки-то на день: число тримається, пок
   assert.equal(paceState(k.v, k.c(id))!.shortMin, 0)
 })
 
+test('одне слово «потроху»: порівну, коли є що ділити, інакше година або пів години на день', () => {
+  const k = new Kit(MON), c = (set: Partial<Card>) => firstPace(k.c(k.card('Справа', set))).min
+  assert.deepEqual([c({ due: FRI, estimateMin: 300 }), c({ due: FRI }), c({ estimateMin: 300 }), c({})], [null, 60, 60, 30])
+})
 test('скільки всього, не відомо: по годині щодня до тесту', () => {
   const k = new Kit(MON), id = exam(k, { estimateMin: null, timebox: false, pace: { min: 60, days: null } })
   assert.equal(leftOf(k.v, k.c(id)), 360, 'шість робочих днів по годині')
@@ -273,6 +277,30 @@ test('«Скільки ще?»: частка рахується зі справ�
   assert.equal(k.c(id).estimateMin, 60, 'учиться програма на першій оцінці')
 })
 
+test('«Не до кінця» без таймера: зроблене рахується в день, решта лишається справі', () => {
+  const k = new Kit(MON), id = k.card('Звіт', { estimateMin: 120, timebox: true })
+  k.do(accept(k.v, proposeDay(k.v)))
+  k.do(partly(k.v, id, 'half', k.id))
+  assert.deepEqual([k.c(id).state, spentOn(k.v, id, MON), leftOf(k.v, k.c(id))], ['open', 60, 60])
+  assert.deepEqual([metToday(k.v, k.c(id)), dayState(k.v).loadMin, dayState(k.v).cards[0]!.done], [true, 60, true], 'день пам’ятає лише зроблене')
+  k.do(closeDay(k.v).changes); k.open(TUE); k.do(openDay(k.v))
+  const p = proposeDay(k.v)[0]!
+  assert.deepEqual([p.cardId, p.portionMin, p.costMin], [id, null, 60], 'завтра лягає сама решта')
+  k.run(id).wait(60); k.do(stop(k.v)); k.do(finish(k.v, id)!.changes)
+  assert.equal(k.c(id).actualMin, 120)
+})
+test('«Не до кінця» після таймера й для шматка: рахується справжній темп', () => {
+  const k = new Kit(MON), id = k.card('Звіт', { estimateMin: 60 })
+  k.run(id).wait(80); k.do(partly(k.v, id, 'half', k.id))
+  assert.equal(timer(k.v), null, 'таймер спинився')
+  assert.ok(Math.abs(leftOf(k.v, k.c(id)) - 80) <= 5, `половина за 80 хвилин означає ще стільки ж: ${leftOf(k.v, k.c(id))}`)
+  const e = exam(k), r = place(k.v, e)
+  assert.ok(r.ok); k.do(r.changes)
+  const part = portionOf(k.v, k.c(e))
+  k.do(partly(k.v, e, 300, k.id))
+  assert.equal(spentOn(k.v, e, MON), part, 'без таймера вважаємо зробленим сьогоднішній шматок, а не всю різницю')
+  assert.ok(leftOf(k.v, k.c(e)) >= 300)
+})
 test('межа часу й подія лишаються межею: про них не питають', () => {
   const k = new Kit(MON), box = k.card('Пошта', { estimateMin: 30, timebox: true })
   k.run(box).wait(40)
@@ -311,6 +339,15 @@ test('щовівторка й щочетверга', () => {
   assert.equal(Object.values(k.world.cards).filter(c => c.state !== 'done').length, 1, 'у ланцюжку завжди одна')
 })
 
+test('ритм зі слів людини: зайве прибрано, для давнішої програми є приблизний проміжок', () => {
+  assert.deepEqual(repeatOf({ days: [3, 1, 3, 9] }), { everyDays: 4, from: 'calendar', days: [1, 3] })
+  assert.deepEqual(repeatOf({ days: [0, 1, 2, 3, 4, 5, 6] }), { everyDays: 1, from: 'done' })
+  assert.deepEqual(repeatOf({ times: 3 }), { everyDays: 2, from: 'done', times: 3 })
+  assert.deepEqual(repeatOf({ date: 40 }), { everyDays: 30, from: 'calendar', date: 31 })
+  assert.deepEqual(repeatOf({ date: 7, month: 0 }), { everyDays: 365, from: 'calendar', date: 7, month: 0 })
+  assert.deepEqual(repeatOf({ everyDays: 10, from: 'calendar' }), { everyDays: 10, from: 'calendar' })
+  assert.deepEqual([firstTurn(repeatOf({ days: [1, 3] }), MON), firstTurn(repeatOf({ times: 3 }), MON), firstTurn(repeatOf({ date: 1 }), MON)], [TUE, null, '2026-04-01'])
+})
 test('пропущений раз не кричить, як справжній строк', () => {
   const k = new Kit(FRI), run = k.card('Пробіжка', { repeat: wd([1, 3]), due: THU }), real = k.card('Подати заяву', { due: FRI })
   assert.equal(proposeDay(k.v)[0]!.cardId, real)

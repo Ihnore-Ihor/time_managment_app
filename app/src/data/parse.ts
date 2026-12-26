@@ -3,13 +3,13 @@
  * Розуміє лише час, день і годину наприкінці, решту лишає як є. Обидві мови працюють завжди:
  * людина може записати думку українською і в англійській програмі.
  */
-import { addDays, monthSpan, nextMonth, seasonSpan, weekday, type Clock, type Day, type Min, type Span } from '@app/rules'
+import { addDays, daysBetween, monthSpan, nextMonth, repeatOf, seasonSpan, weekday, type Clock, type Day, type Happening, type Min, type Pace, type Repeat, type Span } from '@app/rules'
 
 /**
  * due: «до п'ятниці», тобто строк. on: «у п'ятницю», «завтра», тобто день, коли робити.
  * «На п'ятницю» й "for Friday" лишаються в назві: «квитки на п'ятницю» і «звіт на п'ятницю» означають різне.
  */
-export interface Thought { title: string; estimateMin: Min | null; due: Day | null; on: Day | null; /** «О 14:00»: подія, що станеться сама. День тут за календарем. */ at: Clock | null; /** «Колись», «у лютому», «після екзамену». */ vague: Vague | null }
+export interface Thought { title: string; estimateMin: Min | null; due: Day | null; on: Day | null; /** «О 14:00»: подія, що станеться сама. День тут за календарем. */ at: Clock & Pick<Happening, 'noHour' | 'to' | 'along'> | null; /** «Щовівторка», «тричі на тиждень». */ repeat: Repeat | null; /** «По годині на день», «потроху». */ pace: Pace | null; /** «Колись», «у лютому», «після екзамену». */ vague: Vague | null }
 type When = { day: Day; due: boolean; used: number }
 /**
  * Дня ще немає, але щось уже відомо. span: «у лютому», «влітку», «наступного тижня». after: «після останнього екзамену», «коли будуть гроші»,
@@ -57,7 +57,11 @@ const TIMES: [RegExp, (m: RegExpMatchArray) => number][] = [
   [new RegExp(`${FROM}(\\d+(?:[.,]\\d)?)\\s*${H}$`), m => Math.round(+m[1]!.replace(',', '.') * 60)],
   [new RegExp(`${FROM}(\\d+)\\s*${M}$`), m => +m[1]!],
   [/(?:^|\s)(?:на\s+)?пів\s*години$/, () => 30],
-  [/(?:^|\s)(?:на\s+)?годин[ау]$/, () => 60],
+  [/(?:^|\s)(?:на\s+)?годин[ауі]$/, () => 60],
+  [/(?:^|\s)(?:на\s+)?(?:півтори\s*години|півтора\s*години|півтори\s*год)$/, () => 90],
+  [/(?:^|\s)(?:на\s+)?дві\s*години$/, () => 120],
+  [/(?:^|\s)(?:на\s+)?три\s*години$/, () => 180],
+  [/(?:^|\s)(?:for\s+)?two hours$/, () => 120],
   [/(?:^|\s)(?:for\s+)?half an? hour$/, () => 30],
   [/(?:^|\s)(?:for\s+)?an hour and a half$/, () => 90],
   [/(?:^|\s)(?:for\s+)?(?:an|one) hour$/, () => 60],
@@ -101,6 +105,124 @@ function clockWord(words: string[]): { min: Min; long: Min | null; used: number 
     return { min, long: null, used }
   }
   return null
+}
+
+/* ---------- не один раз і не за один день ---------- */
+
+const clean = (w: string | undefined) => w?.toLowerCase().replace(/[.,;]+$/, '') ?? ''
+/** Те, що стоїть перед ритмом і робить його частиною назви: «меню на щодня», "plan for every day". */
+const NAMED = /^(на|для|про|за|не|for|about|of|not)$/
+const NUM: Record<string, number> = { один: 1, одного: 1, два: 2, дві: 2, три: 3, чотири: 4, пʼять: 5, "п'ять": 5, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 }
+const numOf = (w: string): number => NUM[w] ?? (/^\d{1,3}$/.test(w) ? Number(w) : 0)
+const wdOf = (w: string): number => WD.find(([r]) => r.test(w))?.[1] ?? -1
+const PLURAL_UK = [/^понеділках$/, /^вівторках$/, /^середах$/, /^четвергах$/, /^п['ʼ’]?ятницях$/, /^суботах$/, /^неділях$/]
+
+/** month: число місяця візьмемо з названого дня, а як його немає, то сьогоднішнє. */
+type Often = { r: Partial<Repeat> | 'month' | 'year'; used: number }
+
+/** «щовівторка й щочетверга», «по середах», «кожної суботи», "every Tue and Thu", "on Sundays". */
+function weekdays(words: string[]): Often | null {
+  const days: number[] = []
+  let kind = '', used = 0
+  for (let i = words.length - 1; i >= 0; i--) {
+    const w = clean(words[i])
+    if (days.length && /^(і|й|та|and|&|плюс)$/.test(w)) continue
+    const each = w.startsWith('що') ? wdOf(w.slice(2)) : -1, many = PLURAL_UK.findIndex(r => r.test(w)), en = /^[a-z]+s$/.test(w) && w !== 'tues' && w !== 'thurs' ? wdOf(w.slice(0, -1)) : -1, one = wdOf(w)
+    const d = each >= 0 ? each : many >= 0 ? many : en >= 0 ? en : one
+    if (d < 0) break
+    days.push(d); used = words.length - i
+    kind = each >= 0 ? 'each' : many >= 0 ? 'many' : en >= 0 ? 'en' : 'one'
+    if (each >= 0 && i > 0 && !/^(і|й|та|плюс)$/.test(clean(words[i - 1])) && !/,$/.test(words[i - 1]!) && !clean(words[i - 1]).startsWith('що')) break
+  }
+  if (!days.length) return null
+  const pre = clean(words.at(-used - 1))
+  if (kind === 'each') return { r: { days }, used }
+  if (kind === 'many') return pre === 'по' ? { r: { days }, used: used + 1 } : null
+  if (/^(кожен|кожного|кожної|кожну|every|each)$/.test(pre)) return { r: { days }, used: used + 1 }
+  return kind === 'en' ? { r: { days }, used: used + (pre === 'on' ? 1 : 0) } : null
+}
+
+const OFTEN: [RegExp, (m: RegExpMatchArray) => Often['r'] | null][] = [
+  [/(?:^|\s)(?:щодня|кожного дня|кожен день|щоденно|every day|daily|each day)$/, () => ({ everyDays: 1 })],
+  [/(?:^|\s)(?:щобудня|по буднях|у будні|в будні|every weekday|on weekdays)$/, () => ({ days: [0, 1, 2, 3, 4] })],
+  [/(?:^|\s)(?:щовихідних|по вихідних|every weekend|on weekends)$/, () => ({ days: [5, 6] })],
+  [/(?:^|\s)(?:через день|every other day)$/, () => ({ everyDays: 2 })],
+  [/(?:^|\s)(?:щотижня|кожного тижня|кожен тиждень|every week|weekly)$/, () => ({ everyDays: 7 })],
+  [/(?:^|\s)(?:через тиждень|every other week|biweekly)$/, () => ({ everyDays: 14 })],
+  [/(?:^|\s)(?:щомісяця,?|кожного місяця,?) (?:до )?(\d{1,2})(?:-го)?(?: числа)?$/, m => ({ date: +m[1]! })],
+  [/(?:^|\s)(?:кожного )?(\d{1,2})(?:-го)? числа(?: щомісяця| кожного місяця)?$/, m => (/кожного|щомісяця/.test(m[0]) ? { date: +m[1]! } : null)],
+  [/(?:^|\s)(?:every month|monthly) on the (\d{1,2})(?:st|nd|rd|th)?$/, m => ({ date: +m[1]! })],
+  [/(?:^|\s)on the (\d{1,2})(?:st|nd|rd|th)? (?:of every month|every month|of each month|monthly)$/, m => ({ date: +m[1]! })],
+  [/(?:^|\s)(?:щомісяця|кожного місяця|every month|monthly)$/, () => 'month'],
+  [/(?:^|\s)(?:щороку|кожного року|раз на рік|every year|yearly|annually|once a year)$/, () => 'year'],
+  [/(?:^|\s)(?:раз на місяць|once a month)$/, () => ({ everyDays: 30 })],
+  [/(?:^|\s)(?:раз|once) (?:на|a|per) (?:тиждень|week)$/, () => ({ times: 1 })],
+  [/(?:^|\s)(?:двічі|twice) (?:на|a|per) (?:тиждень|week)$/, () => ({ times: 2 })],
+  [/(?:^|\s)тричі на тиждень$/, () => ({ times: 3 })],
+  [/(?:^|\s)(\S+) (?:раз(?:и|ів)?|times) (?:на|a|per) (?:тиждень|week)$/, m => { const n = numOf(m[1]!); return n > 0 && n <= 7 ? { times: n } : null }],
+  [/(?:^|\s)(\d)x (?:a |per )?week$/, m => ({ times: +m[1]! })],
+  [/(?:^|\s)(?:раз на|кожні|every) (\S+) (?:день|дні|днів|days)$/, m => { const n = numOf(m[1]!); return n > 0 ? { everyDays: n } : null }],
+  [/(?:^|\s)(?:раз на|кожні|every) (\S+) (?:тижні|тижнів|weeks)$/, m => { const n = numOf(m[1]!); return n > 0 && n < 30 ? { everyDays: n * 7 } : null }],
+]
+function oftenWord(words: string[]): Often | null {
+  const s = words.slice(-6).map(clean).join(' ')
+  let out = weekdays(words)
+  for (const [r, f] of OFTEN) {
+    if (out) break
+    const m = s.match(r), what = m && f(m)
+    if (what) out = { r: what, used: m[0].trim().split(/\s+/).length }
+  }
+  return out && !NAMED.test(clean(words.at(-out.used - 1))) ? out : null
+}
+
+/** «По годині на день», "30 min a day", «потроху», "little by little". */
+function paceWord(words: string[]): { min: Min | null; used: number } | null {
+  const s = words.slice(-3).map(clean).join(' '), soft = s.match(/(?:^|\s)(потроху|потрошку|помалу|частинами|little by little|bit by bit|gradually)$/), day = s.match(/(?:^|\s)(на день|в день|a day|per day|each day)$/)
+  if (soft) return { min: null, used: soft[1]!.split(' ').length }
+  const time = day && timeWord(words.slice(0, -2))
+  return time ? { min: time.min, used: time.used + 2 + (clean(words.at(-time.used - 3)) === 'по' ? 1 : 0) } : null
+}
+
+/* ---------- кілька днів поспіль ---------- */
+
+/** Те, що займає всі свої дні саме: поїздка, конференція. Решта з проміжком дат є справою «десь тоді». */
+const AWAY = /(відпустк|поїзд|поїхат|з['ʼ’]?їзд|подорож|відрядж|конференц|фестивал|табір|табор|канікул|похід|гост[іе]|збори|карпат|виставк|хакатон|форум|сплав|курорт|\bморе\b|\btrips?\b|travel|vacation|holidays?|conference|\bcamp|festival|retreat|hackathon|\bvisit|guests|\bfair\b|\bexpo|cruise|\bhik(e|ing)\b)/i
+/** Гості й виставка решті справ не заважають. */
+const BESIDE = /(гост[іе]|виставк|guests|visitors|\bfair\b|\bexpo|exhibition)/i
+const DO = /(ти|тися|тись)$/
+
+/** «з 3 до 7 січня», «28 грудня – 3 січня», «з понеділка до пʼятниці», "January 3-7", "from Dec 28 to Jan 3". */
+function tripWord(words: string[], today: Day): { from: Day; to: Day; used: number } | null {
+  const s = words.slice(-8).map(clean).join(' ')
+  const of = (m: number, d: number, after: Day): Day | null => {
+    for (const y of [Number(after.slice(0, 4)), Number(after.slice(0, 4)) + 1]) {
+      const day = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+      if (day >= after && new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10) === day) return day
+    }
+    return null
+  }
+  const valid = (d: number) => d >= 1 && d <= 31, len = (m: RegExpMatchArray) => m[0].trim().split(/\s+/).length
+  const make = (m: RegExpMatchArray, a: [string, number], b: [string, number]) => {
+    const ma = monthOf(a[0]), mb = monthOf(b[0])
+    if (ma < 0 || mb < 0 || !valid(a[1]) || !valid(b[1])) return null
+    try {
+      const to = of(mb, b[1], today), from = to && (of(ma, a[1], addDays(to, -120)) ?? null)
+      return from && to && from < to ? { from, to, used: len(m) } : null
+    } catch { return null }
+  }
+  let m = s.match(/(?:^|\s)(?:(?:від|з|із)\s+)?(\d{1,2})\s*(?:[-–—]|до|по)\s*(\d{1,2})\s+([а-яіїєґ]+)$/)
+  if (m) return make(m, [m[3]!, +m[1]!], [m[3]!, +m[2]!])
+  m = s.match(/(?:^|\s)(?:(?:від|з|із)\s+)?(\d{1,2})\s+([а-яіїєґ]+)\s*(?:[-–—]|до|по)\s*(\d{1,2})\s+([а-яіїєґ]+)$/)
+  if (m) return make(m, [m[2]!, +m[1]!], [m[4]!, +m[3]!])
+  m = s.match(/(?:^|\s)(?:from\s+)?([a-z]+)\.?\s+(\d{1,2})\s*(?:[-–—]|to)\s*(\d{1,2})$/)
+  if (m) return make(m, [m[1]!, +m[2]!], [m[1]!, +m[3]!])
+  m = s.match(/(?:^|\s)(?:from\s+)?([a-z]+)\.?\s+(\d{1,2})\s*(?:[-–—]|to)\s*([a-z]+)\.?\s+(\d{1,2})$/)
+  if (m) return make(m, [m[1]!, +m[2]!], [m[3]!, +m[4]!])
+  m = s.match(/(?:^|\s)(?:від|з|із|from)\s+(\S+)\s+(?:до|по|to|till|until)\s+(\S+)$/)
+  const a = m ? wdOf(m[1]!) : -1, b = m ? wdOf(m[2]!) : -1
+  if (!m || a < 0 || b < 0 || a === b) return null
+  const from = addDays(today, (a - weekday(today) + 7) % 7)
+  return { from, to: addDays(from, (b - a + 7) % 7), used: len(m) }
 }
 
 /* ---------- дня ще немає ---------- */
@@ -213,21 +335,34 @@ export function parseThought(line: string, today: Day, now: Clock = { day: today
   let clock: ReturnType<typeof clockWord> = null
   let hour: string[] = []
   let vague: Vague | null = null
-  for (let i = 0; i < 4; i++) {
+  let often: Often['r'] | null = null
+  let pace: { min: Min | null } | null = null
+  let trip: { from: Day; to: Day } | null = null
+  let each = false // «по 30 хв»: стільки щоразу, а не разом
+  for (let i = 0; i < 6; i++) {
+    const p: ReturnType<typeof paceWord> = pace === null && words.length > 1 ? paceWord(words) : null
+    if (p && p.used < words.length) { pace = { min: p.min }; words = words.slice(0, -p.used); continue }
+    const o: Often | null = often === null && vague === null && words.length > 1 ? oftenWord(words) : null
+    if (o && o.used < words.length) { often = o.r; words = words.slice(0, -o.used); continue }
+    const z: ReturnType<typeof tripWord> = trip === null && when === null && vague === null && often === null && words.length > 1 ? tripWord(words, today) : null
+    if (z && z.used < words.length) {
+      const name = words.slice(0, -z.used).join(' '), away = AWAY.test(name), short = daysBetween(z.from, z.to) < 14
+      if (!ROUGH.test(clean(words.at(-z.used - 1))) && z.to >= today && (away || short && /[а-яіїєґ]/i.test(name) && !DO.test(clean(words[0])))) { trip = { from: z.from, to: z.to }; words = words.slice(0, -z.used); continue }
+    }
     const c: ReturnType<typeof clockWord> = clock === null && words.length > 1 ? clockWord(words) : null
     // «До 14:00» і «після 14:00» не подія о цій годині: вона лишається в назві.
     if (c && c.used < words.length && !AROUND.test(words.at(-c.used - 1)!.toLowerCase())) { clock = c; hour = words.slice(-c.used); words = words.slice(0, -c.used); continue }
     const t: ReturnType<typeof timeWord> = estimateMin === null && words.length > 1 ? timeWord(words) : null
-    if (t && t.used < words.length) { estimateMin = t.min; words = words.slice(0, -t.used); continue }
+    if (t && t.used < words.length) { estimateMin = t.min; words = words.slice(0, -t.used); if (words.length > 1 && clean(words.at(-1)) === 'по') { each = true; words = words.slice(0, -1) } continue }
     // Точний день або година вже є: приблизне тут нічого не додає.
-    const cur = vague as Vague | null, free: boolean = clock === null && words.length > 1 && !cur?.someday
+    const cur = vague as Vague | null, free: boolean = clock === null && trip === null && words.length > 1 && !cur?.someday
     const g: ReturnType<typeof spanWord> = free && !cur?.span && (when === null || when.due) ? spanWord(words, today) : null
     if (g && g.used < words.length) { vague = { ...(cur ?? NONE), span: g.span }; words = words.slice(0, -g.used); continue }
     if (free && !vague && when === null) {
       const n = /^(колись|коли-небудь|коли-нибудь|someday|sometime|eventually)[.,!]?$/i.test(words.at(-1)!) ? 1 : /^some day[.,!]?$/i.test(words.slice(-2).join(' ')) ? 2 : 0
       if (n && n < words.length) { vague = { ...NONE, someday: true }; words = words.slice(0, -n); continue }
     }
-    const d: When | null = when === null && vague === null && words.length > 1 ? dayWord(words, today) : null
+    const d: When | null = when === null && trip === null && vague === null && words.length > 1 ? dayWord(words, today) : null
     if (d && d.used < words.length) { when = d; words = words.slice(0, -d.used); continue }
     // «Після сесії 20 червня»: далека дата належить умові. Близька («після зустрічі завтра») є днем самої справи.
     const far: Day | null = when && !when.due && when.day > addDays(today, 7) ? when.day : null
@@ -238,10 +373,21 @@ export function parseThought(line: string, today: Day, now: Clock = { day: today
   if (clock && when?.due) { words.push(...hour); clock = null } // «здати до п'ятниці о 18:00»: годину строку людина бачить у назві
   const title = words.join(' ').replace(/[,;\s]+$/, '').slice(0, 300)
   if (!title) return null
+  // «Підготовка до тесту 15 січня потроху»: названий день тут є строком, а не днем, коли все зробити.
+  if (when && !when.due && !clock && (pace || each)) when = { ...when, due: true }
   const on = when && !when.due ? when.day : null
   // Названий день беремо як є. Без нього це найближча така година.
-  const at = clock && { day: on && (on !== now.day || clock.min > now.min) && on >= now.day ? on : clock.min > now.min ? now.day : addDays(now.day, 1), min: clock.min }
-  return { title: title[0]!.toUpperCase() + title.slice(1), estimateMin: estimateMin ?? clock?.long ?? null, due: when?.due ? when.day : null, on: at ? null : on, at, vague }
+  const hourAt = clock && { day: on && (on !== now.day || clock.min > now.min) && on >= now.day ? on : clock.min > now.min ? now.day : addDays(now.day, 1), min: clock.min }
+  const at: Thought['at'] = trip ? { day: trip.from, ...(clock ? { min: clock.min } : { min: 720, noHour: true }), to: trip.to, ...(BESIDE.test(title) && { along: true }) } : hourAt
+  const named = on ?? when?.day ?? at?.day ?? today
+  let repeat = often === null ? null : often === 'month' ? repeatOf({ date: Number(named.slice(8)) }) : often === 'year' ? repeatOf({ date: Number(named.slice(8)), month: Number(named.slice(5, 7)) - 1 }) : repeatOf({ ...often, ...(on && !often.days && !often.times && { from: 'calendar' as const }) })
+  let slow: Pace | null = pace && { min: pace.min, days: null }, min = estimateMin ?? clock?.long ?? null
+  // «По годині щовівторка» є часткою на день, а не справою на годину, що повторюється.
+  if (repeat && !at && (pace || each) && (repeat.days || repeat.everyDays === 1 && !repeat.times)) { slow = { min: pace?.min ?? (each ? min : null), days: repeat.days ?? null }; repeat = null; if (each) min = null }
+  else if (repeat && slow) { min ??= slow.min; slow = null } else if (each && !repeat && !slow && !at) { slow = { min, days: null }; min = null }
+  // День, названий для повторюваної справи, є її першим разом.
+  const due = when?.due ? when.day : repeat && on ? on : null
+  return { title: title[0]!.toUpperCase() + title.slice(1), estimateMin: min, due, on: at || repeat ? null : on, at, repeat, pace: slow, vague }
 }
 
 /** Кілька думок одразу: по одній на рядок або через крапку з комою. */

@@ -23,6 +23,20 @@ export const byDate = (r: Repeat): boolean => !onDays(r) && !perWeek(r) && !!r.d
 /** Ритм прив'язаний до календаря, а не до того, коли зробили востаннє. */
 export const fixedTurns = (r: Repeat): boolean => onDays(r) !== null || byDate(r) || !perWeek(r) && r.from === 'calendar'
 
+/**
+ * Ритм із того, що сказала людина. everyDays у ритмах, прив'язаних до тижня чи числа, лишається приблизним: давніша програма
+ * на іншому пристрої решти полів не знає, а чекати наступного разу має.
+ */
+export function repeatOf(r: Partial<Repeat>): Repeat {
+  const days = [...new Set(r.days ?? [])].filter(d => d >= 0 && d < 7).sort((a, b) => a - b)
+  if (days.length && days.length < 7) return { everyDays: Math.max(1, Math.round(7 / days.length)), from: 'calendar', days }
+  if (!days.length && r.times) { const times = Math.min(7, Math.max(1, Math.round(r.times))); return { everyDays: Math.max(1, Math.round(7 / times)), from: 'done', times } }
+  if (!days.length && r.date) return { everyDays: r.month === undefined ? 30 : 365, from: 'calendar', date: Math.min(31, Math.max(1, Math.round(r.date))), ...(r.month !== undefined && { month: r.month }) }
+  return { everyDays: days.length ? 1 : Math.max(1, Math.round(r.everyDays ?? 1)), from: r.from ?? 'done' }
+}
+/** Найближчий день, якого цей ритм чекає сам. null: чекати нема чого, справу беруть, коли зручно. */
+export const firstTurn = (r: Repeat, day: Day): Day | null => (onDays(r) || byDate(r) ? turnFrom(r, day, day) : null)
+
 /** Перший раз не раніше за день from. base: день, на який чекали досі. */
 export function turnFrom(r: Repeat, base: Day, from: Day): Day {
   const days = onDays(r)

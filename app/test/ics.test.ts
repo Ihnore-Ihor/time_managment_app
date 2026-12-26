@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { emptyWorld, look, newCard, type Card } from '@app/rules'
+import { emptyWorld, look, newCard, repeatOf, type Card, type Repeat } from '@app/rules'
 import { calendarFile } from '../src/data/ics.ts'
 
 const now = { at: Date.parse('2026-03-23T09:00:00+02:00'), zone: 'Europe/Kyiv' }
@@ -27,4 +27,14 @@ test('рядки не довші за 75 байтів, навіть кирили
   const world = emptyWorld({ free: null }), card = { ...newCard(world, now, 'a1', 'Дуже довга назва справи '.repeat(12)).set, id: 'a1', at: { day: '2026-03-30', min: 600, roadMin: 0 } } as Card
   const file = calendarFile(look({ ...world, cards: { a1: card } }, now), card)!
   for (const line of file.split('\r\n')) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75)
+})
+
+test('поїздка на кілька днів займає їх усі, а ритм говорить мовою календаря', () => {
+  expect(make({ at: { day: '2026-03-30', min: 720, roadMin: 0, noHour: true, to: '2026-04-03' } })).toEqual(expect.arrayContaining(['DTSTART;VALUE=DATE:20260330', 'DTEND;VALUE=DATE:20260404']))
+  const rule = (set: Partial<Repeat>) => make({ at: { day: '2026-03-24', min: 18 * 60, roadMin: 0 }, estimateMin: 60, repeat: repeatOf(set) })!.find(l => l.startsWith('RRULE'))
+  expect(rule({ days: [1, 3] })).toBe('RRULE:FREQ=WEEKLY;BYDAY=TU,TH')
+  expect(rule({ date: 24 })).toBe('RRULE:FREQ=MONTHLY;BYMONTHDAY=24')
+  expect(rule({ date: 31 })).toBe('RRULE:FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1')
+  expect(rule({ date: 7, month: 0 })).toBe('RRULE:FREQ=YEARLY;BYMONTH=1;BYMONTHDAY=7')
+  expect(rule({ everyDays: 14 })).toBe('RRULE:FREQ=DAILY;INTERVAL=14')
 })

@@ -112,6 +112,9 @@ export function paceState(view: View, card: Card, max = 21): PaceState | null {
 
 const touch = (view: View, id: Id, set: Partial<Card>): Change => ({ table: 'cards', id, set: { touchedAt: view.now.at, touchedDay: view.day, ...set } })
 
+/** З чого почати, коли людина каже лише «потроху»: ділити порівну можна те, що вже оцінено й має строк. */
+export const firstPace = (card: Card): Pace => ({ min: card.due && (card.estimateMin || card.left) ? null : card.due || card.estimateMin ? 60 : 30, days: null })
+
 /**
  * Робити потроху або, з null, знову як звичайну. Уже покладене цілою на дні попереду стає шматком: справа на тиждень
  * не має займати цілий сьогоднішній день.

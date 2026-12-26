@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { DaySheet, fitLine, useDrag, useDropStrip, useStage, useTarget } from '@app/cards'
-import { borrowDays, leftOf, liveCards, pressing, proposeDay, type Card, type Day, type Id, type World } from '@app/rules'
-import { app, isToday, pileOf, reviewWeek, useApp, type Snap } from '../data/screen.ts'
+import { borrowDays, leftOf, liveCards, pressing, proposeDay, todayParts, type Card, type Day, type Id, type Pick, type World } from '@app/rules'
+import { app, isToday, local, pileOf, reviewWeek, useApp, type Snap } from '../data/screen.ts'
 import { sheetOf, useSteady } from '../data/cards.ts'
 import { dayHead, dayTitle, dueWord, dur, onDay, plainDay, where, whyOf } from '../text.ts'
 import { cx } from '../ui/bits.tsx'
 import { calm } from '../ui/motion.ts'
+import { pieceOf } from '../bar/Bar.tsx'
 import { onAction } from '../ui/Wire.tsx'
 import { sides } from '../yard/Yard.tsx'
 import { isEn, t } from '@app/lang'
@@ -61,11 +62,14 @@ export function Sheet({ inert }: { inert: boolean }) {
   const picks = today && !rows.length && cap.kind === 'work' ? proposeDay(view) : []
   // Вихідний лишається вихідним, але завтрашній строк він не ховає.
   const hot = !rows.length && cap.kind !== 'work' ? pressing(view, day) : []
+  // Аркуш уже складено, а сьогоднішня частка довгої справи лишилась у воді: сказати один раз, без наполягань.
+  const parts = today && rows.length > 0 && !ui.lesson && local.get('parts') !== day ? todayParts(view) : []
   const full = Math.max(cap.min, cap.parts[0]!.min)
-  const { ppm, evening } = scale(ui, full, (s.demo && !ui.lesson) || review ? 66 : 0, picks.length ? 116 + picks.length * 72 : hot.length ? 110 + Math.min(3, hot.length) * 72 : 0)
+  const { ppm, evening } = scale(ui, full, ((s.demo && !ui.lesson) || review ? 66 : 0) + (parts.length ? 66 : 0), picks.length ? 116 + picks.length * 72 : hot.length ? 110 + Math.min(3, hot.length) * 72 : 0)
   const over = load.loadMin - cap.min, free = cap.min - load.loadMin
   const words = pend ? t(`Не влазить ${dur(Math.max(5, over))}`, `${dur(Math.max(5, over))} too much`)
     : over > 5 ? t(`Понад метр на ${dur(over)}`, `${dur(over)} past the ruler`)
+      : cap.kind === 'off' && view.away.has(day) && load.workedMin <= 0 ? t('День поза справами', 'A day away from tasks')
       : cap.kind !== 'work' && !rows.length ? t('Вихідний', 'Day off')
         : !rows.length ? `${ui.w < 360 ? t('Чисто', 'Clean') : t('Чистий аркуш', 'Clean sheet')}, ${dur(cap.min)}`
           : free < 10 ? t('Аркуш повний', 'The sheet is full') : t(`Вільно ${dur(free)}`, `${dur(free)} free`)
@@ -90,10 +94,11 @@ export function Sheet({ inert }: { inert: boolean }) {
         <div className="scroll">
           {s.demo && !ui.lesson && <div className="nudge"><p>{t('Це приклад. Твої справи лежать окремо.', 'This is an example. Your own tasks are kept apart.')}</p><button type="button" onClick={() => app.demo(false)}>{t('Вийти з прикладу', 'Leave the example')}</button></div>}
           {review && <div className="nudge"><p>{t('Минулий тиждень готовий до огляду. Хвилин пʼять.', 'Last week is ready to review. About five minutes.')}</p><button type="button" onClick={() => app.over({ k: 'review' })}>{t('Оглянути', 'Review')}</button></div>}
+          {parts.length > 0 && <Parts picks={parts} day={day} />}
           <DaySheet
             label={dayTitle(day)} cards={cards} limitMin={cap.min} debtMin={full - cap.min} homeMin={home} ppm={ppm} openId={ui.sel ?? pend?.id} quick={c => (c.id === pend?.id || day > view.day ? null : 'done')}
             onToggle={id => { if (id === pend?.id) return; if (id === running && today) app.set({ small: false, bar: null, sel: null }); else app.select(id) }} onAction={onAction}
-            onFree={() => { if (!bare) app.bar({ k: 'suggest' }); else { if (ui.mode !== 'desk') app.go('sea'); app.ring({ t: 'focus-input' }) } }} freeText={bare ? t('Кинь у воду першу думку', 'Toss in your first thought') : cap.kind !== 'work' ? t('Вихідний. Можна й порожньо', 'Day off. Empty is fine') : rows.length ? t('Покласти ще щось', 'Add something else') : t('Узяти щось із води', 'Take something from the water')} free={picks.length > 0 ? <Proposal /> : hot.length > 0 && <RestDue cards={hot} day={day} capMin={cap.min} />}
+            onFree={() => { if (!bare) app.bar({ k: 'suggest' }); else { if (ui.mode !== 'desk') app.go('sea'); app.ring({ t: 'focus-input' }) } }} freeText={bare ? t('Кинь у воду першу думку', 'Toss in your first thought') : cap.kind === 'off' && view.away.has(day) ? t('Поклади щось, лише як хочеться', 'Add something only if you feel like it') : cap.kind !== 'work' ? t('Вихідний. Можна й порожньо', 'Day off. Empty is fine') : rows.length ? t('Покласти ще щось', 'Add something else') : t('Узяти щось із води', 'Take something from the water')} free={picks.length > 0 ? <Proposal /> : hot.length > 0 && <RestDue cards={hot} day={day} capMin={cap.min} />}
           >
             <div className="evening" style={{ minHeight: evening }}>
               <span className="pile-aim" ref={useTarget<HTMLSpanElement>('pile')} aria-hidden="true" />
@@ -127,6 +132,14 @@ function RestDue({ cards, day, capMin }: { cards: Card[]; day: Day; capMin: numb
   )
 }
 
+/** Сьогоднішні частки, що ще не лягли на вже складений аркуш. */
+function Parts({ picks, day }: { picks: Pick[]; day: Day }) {
+  const { view } = useApp(), names = picks.map(p => `${view.world.cards[p.cardId]!.title}, ${dur(p.costMin)}`)
+  return <div className="nudge parts-now"><p>{t('На сьогодні є ще: ', 'Also for today: ')}{names.join('; ')}</p><div>
+    <button type="button" onClick={() => (picks.length > 1 ? app.acceptPicks(picks) : app.putOn(picks[0]!.cardId, { day, sure: true }))}>{t('Покласти', 'Add it')}</button>
+    <button type="button" onClick={() => { local.set('parts', day); app.set({}) }}>{t('Не сьогодні', 'Not today')}</button></div></div>
+}
+
 /** Готовий день на вибір: зайве прибрати, решту взяти одним дотиком. */
 function Proposal() {
   const { view } = useApp()
@@ -138,7 +151,7 @@ function Proposal() {
       <p>{t('Ось що сюди ляже. Зайве прибери.', `Here's what fits. Drop what you don't want.`)}</p>
       <ul>{picks.map(p => {
         const c = view.world.cards[p.cardId]!
-        return <li key={p.cardId}><button type="button" className="pick" onClick={() => app.acceptPicks([p])} aria-label={t(`Покласти лише «${c.title}»`, `Add only “${c.title}”`)}><b>{c.title}</b><small>{[p.portionMin !== null ? t(`шматок на ${dur(p.portionMin)}`, `a ${dur(p.portionMin)} piece`) : dur(p.costMin), whyOf(view.world, c, p.why) || where(view.world, c)].filter(Boolean).join(', ')}</small></button>
+        return <li key={p.cardId}><button type="button" className="pick" onClick={() => app.acceptPicks([p])} aria-label={t(`Покласти лише «${c.title}»`, `Add only “${c.title}”`)}><b>{c.title}</b><small>{[pieceOf(c, p), whyOf(view.world, c, p.why) || where(view.world, c)].filter(Boolean).join(', ')}</small></button>
           <button type="button" className="x" aria-label={t(`Не «${c.title}»`, `Not “${c.title}”`)} onClick={() => setOff(new Set([...off, p.cardId]))}>{t('Не цю', 'Not this')}</button></li>
       })}</ul>
       <button type="button" className="enough take" onClick={() => app.acceptPicks(picks)}>{picks.length > 1 ? t('Покласти все це', 'Add all of these') : t('Покласти', 'Add it')}</button>

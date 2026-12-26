@@ -1,8 +1,8 @@
 /** Слова сповіщень. Одні для програми й для сервера. Жодного докору, оклику й лічби невиконаного. */
 import type { Notice, NoticeItem } from '../../rules/src/notices.ts'
-import { eventDay, instantAt } from '../../rules/src/event.ts'
+import { eventDay, eventEnd, instantAt, isLong } from '../../rules/src/event.ts'
 import type { View } from '../../rules/src/view.ts'
-import { atTime, cap, dur, hhmm, onDay, plainDay, spanWords } from './days.ts'
+import { atTime, cap, date, dur, hhmm, onDay, plainDay, spanWords } from './days.ts'
 import { t } from './index.ts'
 
 export interface NoticeText { title: string; body: string }
@@ -19,13 +19,14 @@ export function itemLine(view: View, i: NoticeItem): string {
   const name = short((i.goalId ? world.goals[i.goalId]?.title : card?.title) ?? '')
   switch (i.why) {
     case 'event': {
-      const { min, noHour } = card!.at!
-      if (noHour) return i.day === day ? t(`Сьогодні: ${name}`, `Today: ${name}`) : `${cap(onDay(i.day, day))}: ${name}`
-      return i.day === day ? `${hhmm(min)} ${name}` : `${cap(onDay(i.day, day))} ${atTime(min)}: ${name}`
+      const { min, noHour } = card!.at!, end = isLong(world, card!.at) ? `, ${t('до', 'until')} ${date(eventEnd(world, card!.at))}` : ''
+      if (noHour) return i.day === day ? t(`Сьогодні: ${name}${end}`, `Today: ${name}${end}`) : `${cap(onDay(i.day, day))}: ${name}${end}`
+      return i.day === day ? `${hhmm(min)} ${name}${end}` : `${cap(onDay(i.day, day))} ${atTime(min)}: ${name}${end}`
     }
     case 'last': return t(`Строк сьогодні: ${name}`, `Due today: ${name}`)
     case 'eve': return t(`Строк ${onDay(i.day, day)}: ${name}`, `Due ${plainDay(i.day, day)}: ${name}`)
     case 'start': return t(`Час братися за ${q(name)}, строк ${onDay(i.day, day)}`, `Time to start ${q(name)}, due ${plainDay(i.day, day)}`)
+    case 'part': return t(`Сьогодні ${dur(i.min!)}: ${name}`, `Today ${dur(i.min!)}: ${name}`)
     case 'ask': return askLine(view, i, name)
     case 'back': return t(`Повернулось із чекання: ${name}`, `Back from waiting: ${name}`)
   }

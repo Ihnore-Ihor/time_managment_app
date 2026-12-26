@@ -1,8 +1,8 @@
 /** Екрани на весь зріст: одна справа, мало сил, вечір, кістка в горлі, спуск, повернення. Тло дає верф. */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  addDays, dayRec, dropDates, endOf, forecastOf, goalState, isAhead, isEventOn, kindOf, liveCards, scoreOf, spentOn, timer, welcome, cleanStart,
-  type Card, type Id,
+  addDays, dayRec, dropDates, endOf, eventDay, forecastOf, goalState, isAhead, isEventOn, kindOf, liveCards, scoreOf, spentOn, timer, welcome, cleanStart,
+  placementId, type Card, type Id,
 } from '@app/rules'
 import { app, local, useApp, type Over } from '../data/app.ts'
 import { after, cap, dur, hhmm, nextDays, onDay, plainDay, plural, where } from '../text.ts'
@@ -30,9 +30,11 @@ export function Focus() {
   const { view, ui } = useApp(), run = timer(view), notice = ui.bar?.k === 'notice' ? ui.bar : null
   const card = run && view.world.cards[run.session.cardId]
   if (!run || !card) return null
-  const total = run.totalMin + Math.max(0, run.leftMin), part = clamp(run.totalMin / Math.max(5, total)), f = forecastOf(view, card).min
+  // Коли на день узято лише шматок, міряємо його, а не всю справу: інакше тиждень роботи дивився б на людину щохвилини.
+  const bite = app.isPart(card.id) ? view.world.placements[placementId(card.id, run.session.day)]!.portionMin! : null, did = bite === null ? run.totalMin : Math.floor(spentOn(view, card.id, run.session.day))
+  const total = did + Math.max(0, run.leftMin), part = clamp(did / Math.max(5, total)), f = bite ?? forecastOf(view, card).min
   const signal = run.signal === 'soft' ? t('Пʼятдесят хвилин поспіль. Добра мить встати.', 'Fifty minutes straight. A good moment to stand up.') : run.signal === 'hard' ? t('Півтори години без перерви. Очі й спина просять паузи.', 'An hour and a half without a break. Your eyes and back want a pause.')
-    : run.signal === 'box' ? (card.timebox ? t('Відведений час вийшов.', 'The set time is up.') : t('Міра вийшла. Закрити, відкласти чи ще трохи?', 'The measure has run out. Finish, pause or a little longer?')) : run.signal === 'shut' ? t('Метр на сьогодні скінчився. Далі вже вечір.', `Today's ruler has run out. From here on it's evening.`) : ''
+    : run.signal === 'box' ? (bite !== null ? t('Сьогоднішній шматок готовий. Досить чи ще трохи?', `Today's piece is done. Enough, or a bit more?`) : card.timebox ? t('Відведений час вийшов.', 'The set time is up.') : t('Міра вийшла. Закрити, відкласти чи ще трохи?', 'The measure has run out. Finish, pause or a little longer?')) : run.signal === 'shut' ? t('Метр на сьогодні скінчився. Далі вже вечір.', `Today's ruler has run out. From here on it's evening.`) : ''
   const wip = ui.wip ? view.world.cards[ui.wip] : null
   return (
     <Screen name={t(`Зараз: ${card.title}`, `Now: ${card.title}`)} cls="focus">
@@ -44,13 +46,19 @@ export function Focus() {
           {card.firstStep && <p className="step">{card.firstStep}</p>}
           {card.checks.length > 0 && <ul className="checks">{card.checks.map(c => <li key={c.id}><label><input type="checkbox" checked={c.done} onChange={e => app.edit(card.id, { checks: card.checks.map(x => (x.id === c.id ? { ...x, done: e.target.checked } : x)) })} /><span>{c.title}</span></label></li>)}</ul>}
           <p className="clock" role="timer">{run.min < 1 ? t('Щойно почато', 'Just started') : t(`Іде ${dur(run.min)}`, `${dur(run.min)} in`)}</p>
-          <p className="usual">{card.timebox ? t(`Рівно ${dur(f)}`, `Exactly ${dur(f)}`) : t(`Міра ${dur(f)}`, `Measured ${dur(f)}`)}{run.totalMin > run.min + 1 ? t(`, разом уже ${dur(run.totalMin)}`, `, ${dur(run.totalMin)} in total`) : ''}</p>
+          <p className="usual">{bite !== null ? t(`На сьогодні ${dur(f)}`, `${dur(f)} for today`) : card.timebox ? t(`Рівно ${dur(f)}`, `Exactly ${dur(f)}`) : t(`Міра ${dur(f)}`, `Measured ${dur(f)}`)}{run.totalMin > run.min + 1 ? t(`, разом уже ${dur(run.totalMin)}`, `, ${dur(run.totalMin)} in total`) : ''}</p>
         </div>
       </div>
       {notice && <Ring id={notice.id} kind={notice.kind} />}
       {signal && <p className="signal" role="status">{signal}</p>}
       {wip && !signal && !notice && <p className="signal">{t(`Уже почато ще «${wip.title}». Може, спершу закрити її?`, `“${wip.title}” is under way too. Maybe finish that one first?`)}</p>}
-      <div className="acts"><Act main onClick={() => app.finishCard(card.id)}><span data-first>{t('Зроблено', 'Done')}</span></Act><Act onClick={() => app.stopTimer()}>{t('Пауза', 'Pause')}</Act><Act onClick={() => app.set({ small: true })}>{t('До аркуша', 'To the sheet')}</Act></div>
+      <div className="acts">
+        {bite !== null ? <Act main onClick={() => app.enough(card.id)}><span data-first>{t('На сьогодні досить', 'Enough for today')}</span></Act> : <Act main onClick={() => app.finishCard(card.id)}><span data-first>{t('Зроблено', 'Done')}</span></Act>}
+        <Act onClick={() => app.stopTimer()}>{t('Пауза', 'Pause')}</Act>
+        {bite !== null ? <Act onClick={() => app.finishCard(card.id)}>{t('Уже все', `It's all done`)}</Act> : !card.at && <Act onClick={() => app.notWhole(card.id)}>{t('Не до кінця', 'Partly done')}</Act>}
+        <Act onClick={() => app.set({ small: true })}>{t('До аркуша', 'To the sheet')}</Act>
+      </div>
+      {!card.at && bite === null && <button type="button" className="txt alone" onClick={() => { app.set({ small: true }); app.bar({ k: 'when', id: card.id, ask: 'wait' }) }}>{t('Далі йде саме, поклич мене', 'It runs by itself now, call me')}</button>}
     </Screen>
   )
 }
@@ -97,9 +105,9 @@ export function Evening() {
   return (
     <Screen name={t('Вечір', 'Evening')} cls="eve" delay={calm() || rec.closedAt === null || view.now.at - rec.closedAt > 5000 ? 0 : 700}>
       <h2 data-first tabIndex={-1}>{t('На сьогодні все', `That's all for today`)}</h2>
-      {done.length ? <ul>{done.map(c => <li key={c.id}>{c.title}</li>)}</ul> : <p>{t('День без дощок теж день.', 'A day without planks is still a day.')}</p>}
+      {done.length ? <ul>{done.map(c => <li key={c.id}>{c.title}{c.state !== 'done' && <small>, {dur(spentOn(view, c.id, view.day))}</small>}</li>)}</ul> : <p>{t('День без дощок теж день.', 'A day without planks is still a day.')}</p>}
       <p>{end.overMin > 10 ? rest ? t(`Понад метр вийшло ${dur(end.overMin)}. Завтра вихідний.`, `You went ${dur(end.overMin)} past the ruler. Tomorrow is a day off.`) : t(`Понад метр вийшло ${dur(end.overMin)}, тож завтра він коротший.`, `You went ${dur(end.overMin)} past the ruler, so tomorrow's is shorter.`) : rest ? t('Решта знов у воді. Завтра вихідний.', 'The rest is back in the water. Tomorrow is a day off.') : t('Решта знов у воді. Завтра буде чистий аркуш.', 'The rest is back in the water. Tomorrow starts with a clean sheet.')}</p>
-      {events.length > 0 && <p className="fw">{t('Завтра: ', 'Tomorrow: ')}{events.map(c => (c.at!.noHour ? c.title : `${hhmm(c.at!.min)} ${c.title}`)).join(', ')}.</p>}
+      {events.length > 0 && <p className="fw">{t('Завтра: ', 'Tomorrow: ')}{events.map(c => (c.at!.noHour || eventDay(view.world, c.at!) !== tomorrow ? c.title : `${hhmm(c.at!.min)} ${c.title}`)).join(', ')}.</p>}
       {first && !said && (
         <form className="morrow" onSubmit={e => { e.preventDefault(); app.tomorrowFirst(first.id, step.trim(), next); setSaid(true) }}>
           <p>{t(`${cap(onDay(next, view.day))} почну з:`, `${cap(onDay(next, view.day))} I'll start with:`)}</p>

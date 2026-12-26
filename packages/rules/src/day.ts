@@ -3,7 +3,7 @@ import {
   capacityOf, countedOn, dayState, kindOf, levelOf, loadOf, usualFree, type Level,
 } from './capacity.ts'
 import { calendarDay, eventDay, eventDays, eventEnd, isAhead, isEventOn, isLong, moveEvent, rollEvents } from './event.ts'
-import { isPaceDay, metToday, portionOf, sizeOn } from './pace.ts'
+import { firstPace, isPaceDay, metToday, paceState, portionOf, sizeOn } from './pace.ts'
 import { fixedTurns, onDays, perWeek, rollRepeats } from './turns.ts'
 import { addDays, daysBetween, instantOf, weekday, weekOf } from './time.ts'
 import { freed, waits } from './when.ts'
@@ -211,10 +211,10 @@ export function optionsFor(view: View, card: Card, day: Day, portionMin: Min | n
 /** «Потроху» як вихід: велика справа, до строку якої є ще хоч два робочі дні, а сьогоднішня частка влазить. */
 function paceFor(view: View, card: Card, day: Day): Option | null {
   if (card.pace || card.at || card.repeat || leftOf(view, card) < 60 || card.due && card.due <= addDays(day, 1)) return null
-  const as: Card = { ...card, pace: { min: card.due ? null : 60, days: null } }
+  const as: Card = { ...card, pace: firstPace(card) }
   const portionMin = sizeOn(view, as, day)
   if (portionMin === null || portionMin > roomFor(view, card, day) + TOLERANCE) return null
-  return { kind: 'pace', portionMin, days: Math.ceil(leftOf(view, card) / portionMin) }
+  return { kind: 'pace', portionMin, days: paceState(view, as)!.days.filter(d => d.min > 0).length }
 }
 
 /** Скільки місця є саме для цієї справи: побут має ще й своє окреме. */
@@ -437,12 +437,15 @@ const resting = (view: View, card: Card, day: Day): boolean => !!card.pace && !c
 export function todayParts(view: View, max = 3): Pick[] {
   const rec = dayRec(view.world, view.day), kind = kindOf(view, view.day)
   if (kind === 'off' || rec.low || rec.closedAt !== null) return []
-  const on = new Set(activeOn(view, view.day).map(p => p.cardId))
+  const on = new Set(activeOn(view, view.day).map(p => p.cardId)), now = loadOf(view, view.day)
+  let room = capacityOf(view).min - now.loadMin + now.homeLeft
   return liveCards(view)
     .filter(c => !on.has(c.id) && !c.at && spentOn(view, c.id, view.day) <= 0 && returnsOf(view, c) < view.limits.returnsToAsk + (c.pace && c.due ? 99 : 0) && !settled(view, c, view.day)
       && (c.pace ? !resting(view, c, view.day) : kind === 'work' && !!c.repeat && c.due === view.day))
-    .map(c => ({ c, ...scoreOf(view, c) })).sort((a, b) => b.score - a.score || (a.c.id < b.c.id ? -1 : 1)).slice(0, max)
+    .map(c => ({ c, ...scoreOf(view, c) })).sort((a, b) => b.score - a.score || (a.c.id < b.c.id ? -1 : 1))
     .map(({ c, why }) => { const portionMin = sizeOn(view, c); return { cardId: c.id, portionMin, costMin: portionMin ?? leftOf(view, c), why } })
+    // Кликати покласти те, що вже не влізе, означало б кликати перебрати.
+    .filter(p => { if (p.costMin > room + TOLERANCE) return false; room -= p.costMin; return true }).slice(0, max)
 }
 
 /** Ціла справа вже має свій день, і строк йому не суперечить. Удруге її не пропонуємо. */

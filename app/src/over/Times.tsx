@@ -1,9 +1,9 @@
 /** Година події, дорога й нагадування у справі. */
 import { useEffect, useState } from 'react'
-import { clockOf, noticePrefs, type Card, type Clock, type Happening } from '@app/rules'
+import { addDays, awayHits, clockOf, eventEnd, isLong, moveEvent, noticePrefs, repeatOf, type Card, type Clock, type Happening } from '@app/rules'
 import { app, useApp } from '../data/app.ts'
 import { calendarFile } from '../data/ics.ts'
-import { count, dur, hhmm, whenWords } from '../text.ts'
+import { and, count, dur, hhmm, whenWords } from '../text.ts'
 import { Act, Choice } from '../ui/bits.tsx'
 import { save } from './Settings.tsx'
 import { t } from '@app/lang'
@@ -32,16 +32,22 @@ const leadName = (m: number): string => (m === 0 ? t('Того дня', 'On the 
 
 export function Times({ card }: { card: Card }) {
   const { view } = useApp(), prefs = noticePrefs(view.world), set = (s: Partial<Card>) => app.edit(card.id, s)
+  const long = isLong(view.world, card.at), hits = long ? awayHits(view, card.id, card.at!).due.map(id => view.world.cards[id]!.title) : []
   const leads = card.at && !card.at.noHour ? [5, 15, 30, 60, 120, DAY, 3 * DAY] : [0, DAY, 3 * DAY, 7 * DAY], own = card.remind
+  // Щомісячна справа тримається числа: новий строк означає й нове число.
+  const dueOn = (due: string | null) => { const r = card.repeat; set({ due, ...(due && r?.date && !card.at && { repeat: repeatOf({ date: Number(due.slice(8)), ...(r.month !== undefined && { month: Number(due.slice(5, 7)) - 1 }) }) }) }) }
   const toggle = (m: number) => { const next = own?.includes(m) ? own.filter(x => x !== m) : [...(own ?? []), m].sort((a, b) => a - b); set({ remind: next.length ? next : null }) }
   const byRule = card.at?.noHour ? t('Як завжди, зранку того дня', 'As usual, that morning') : card.at ? (prefs.event ? t(`Як завжди, за ${dur(prefs.leadMin)}`, `As usual, ${dur(prefs.leadMin)} before`) : t('Як завжди, мовчки', 'As usual, silent')) : t('Як завжди', 'As usual')
   return <>
     <fieldset className="choice"><legend>{t('Станеться саме', 'Happens on its own')}</legend>
-      <When dayOnly label={t('Подія', 'Event')} value={card.at} onSet={c => app.setEvent(card.id, c && { ...c, roadMin: c.noHour ? 0 : card.at?.roadMin ?? 0 })} />
+      <When dayOnly label={t('Подія', 'Event')} value={card.at} onSet={c => app.setEvent(card.id, c && { ...(card.at ? { ...moveEvent(card.at, c.day), noHour: undefined } : {}), ...c, roadMin: c.noHour ? 0 : card.at?.roadMin ?? 0 })} />
+      {card.at && <label className="line-field last-day"><span>{t('Останній день, якщо їх кілька', 'Last day, if it runs for several')}</span><input type="date" min={card.at.day} max={addDays(card.at.day, 91)} value={long ? eventEnd(view.world, card.at) : ''} onChange={e => { const to = e.target.value; if (!to || to >= card.at!.day) app.setEvent(card.id, { ...card.at!, to: to > card.at!.day ? to : undefined, along: to > card.at!.day ? card.at!.along : undefined }) }} /></label>}
+      {long && <label className="tick"><input type="checkbox" checked={!!card.at!.along} onChange={e => app.setEvent(card.id, { ...card.at!, along: e.target.checked || undefined })} /><span>{t('Решта справ у ці дні йде як завжди', 'Other tasks go on as usual on those days')}<small>{t('Гості чи виставка. Без цього дні події вільні від справ.', `Guests or an exhibition. Without this, the days of the event stay free of tasks.`)}</small></span></label>}
+      {hits.length > 0 && <p className="hint">{t(`На ці дні припадає строк: ${and(hits.map(c => `«${c}»`))}. Краще встигнути раніше або зрушити.`, `A deadline falls on those days: ${and(hits.map(c => `“${c}”`))}. Better to finish earlier or move it.`)}</p>}
       <p className="hint">{card.at ? t('Подія стоїть у своєму дні, навіть коли він повний: місце звільняє решта справ.', 'An event stays on its day even when the day is full: other tasks make room for it.') : t('Лікар, потяг, екзамен: те, що не чекатиме. Години ще не знаєш? Вистачить дня.', `A doctor, a train, an exam: things that won't wait. Don't know the time yet? The day is enough.`)}</p>
     </fieldset>
     {card.at && !card.at.noHour && <Choice label={t('Дорога туди', 'Getting there')} value={card.at.roadMin} options={[0, 15, 30, 45, 60, 90].map(m => [m, m ? dur(m) : t('Без дороги', 'No trip')] as const)} onPick={roadMin => app.setEvent(card.id, { ...card.at!, roadMin })} />}
-    <label className="line-field"><span>{t('Зробити до (строк)', 'Due by')}</span><input type="date" value={card.due ?? ''} onChange={e => set({ due: e.target.value || null })} /></label>
+    <label className="line-field"><span>{t('Зробити до (строк)', 'Due by')}</span><input type="date" value={card.due ?? ''} onChange={e => dueOn(e.target.value || null)} /></label>
     {!card.due && <p className="hint">{t('Знаєш строк лише приблизно? Постав найраніший можливий.', 'Only know the deadline roughly? Set the earliest one it could be.')}</p>}
     {!card.at && !card.repeat && card.state !== 'done' && card.state !== 'released' && <div className="acts"><Act note={whenWords(view.world, card, view.day) || undefined} onClick={() => { app.over(null); app.bar({ k: 'vague', id: card.id }) }}>{t('Дня ще не знаю', `Don't know the day yet`)}</Act></div>}
     {(card.at || card.due) && <fieldset className="choice"><legend>{card.at ? t('Коли нагадати про подію', 'When to remind about the event') : t('Коли нагадати про строк', 'When to remind about the deadline')}</legend>

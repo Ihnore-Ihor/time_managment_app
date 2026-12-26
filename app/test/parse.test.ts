@@ -132,3 +132,63 @@ test('те, що лише схоже на приблизний час, лиша�
   expect(parseThought('Здати звіт після консультації до 20 січня', day)).toMatchObject({ title: 'Здати звіт', due: '2027-01-20', vague: { after: { what: 'після консультації', day: null } } })
   expect(parseThought('Поїздка 3 год після екзамену', day)).toMatchObject({ title: 'Поїздка', estimateMin: 180, vague: { after: { what: 'після екзамену' } } })
 })
+
+test('ритм: дні тижня, рази на тиждень, число місяця, проміжок', () => {
+  const r = (s: string) => { const t = parseThought(s, day)!; return [t.title, t.repeat && { ...t.repeat, everyDays: undefined, from: undefined }, t.repeat?.everyDays ?? null, t.estimateMin, t.due] }
+  const plain = { everyDays: undefined, from: undefined }, cases: [string, string, object | null, number | null, number | null, string | null][] = [
+    ['Винести сміття щовівторка й щочетверга', 'Винести сміття', { days: [1, 3] }, 4, null, null],
+    ['Танці щовівторка, щочетверга і щосуботи 1 год', 'Танці', { days: [1, 3, 5] }, 2, 60, null],
+    ['Басейн по середах', 'Басейн', { days: [2] }, 7, null, null],
+    ['Басейн по понеділках і пʼятницях 45 хв', 'Басейн', { days: [0, 4] }, 4, 45, null],
+    ['Прибирання кожної суботи', 'Прибирання', { days: [5] }, 7, null, null],
+    ['Trash every Tuesday and Thursday', 'Trash', { days: [1, 3] }, 4, null, null],
+    ['Dance on Tuesdays and Saturdays 1 h', 'Dance', { days: [1, 5] }, 4, 60, null],
+    ['Vitamins on weekdays', 'Vitamins', { days: [0, 1, 2, 3, 4] }, 1, null, null],
+    ['Вітаміни щобудня', 'Вітаміни', { days: [0, 1, 2, 3, 4] }, 1, null, null],
+    ['Біг тричі на тиждень 30 хв', 'Біг', { times: 3 }, 2, 30, null],
+    ['Біг 30 хв 4 рази на тиждень', 'Біг', { times: 4 }, 2, 30, null],
+    ['Run three times a week', 'Run', { times: 3 }, 2, null, null],
+    ['Run 2x a week', 'Run', { times: 2 }, 4, null, null],
+    ['Call grandma once a week', 'Call grandma', { times: 1 }, 7, null, null],
+    ['Зарядка 15 хв щодня', 'Зарядка', {}, 1, 15, null],
+    ['Полити вазони раз на 3 дні', 'Полити вазони', {}, 3, null, null],
+    ['Водити фільтр кожні два тижні', 'Водити фільтр', {}, 14, null, null],
+    ['Change filter every 6 weeks', 'Change filter', {}, 42, null, null],
+    ['Оренда щомісяця 1 числа', 'Оренда', { date: 1 }, 30, null, null],
+    ['Оренда кожного 5 числа', 'Оренда', { date: 5 }, 30, null, null],
+    ['Rent every month on the 1st', 'Rent', { date: 1 }, 30, null, null],
+    ['Оренда 1 січня щомісяця', 'Оренда', { date: 1 }, 30, null, '2027-01-01'],
+    ['День народження мами 7 січня щороку', 'День народження мами', { date: 7, month: 0 }, 365, null, '2027-01-07'],
+  ]
+  for (const [s, title, rep, every, min, due] of cases) expect([s, r(s)]).toEqual([s, [title, { ...plain, ...rep }, every, min, due]])
+  for (const s of ['Меню на щодня', 'Plan for every day', 'Кіно субота', 'Книга про вівторок', 'Розклад на щотижня']) expect(parseThought(s, day)).toMatchObject({ title: s, repeat: null })
+  expect(parseThought('Англійська щовівторка й щочетверга о 18:00 1 год', day)).toMatchObject({ title: 'Англійська', estimateMin: 60, repeat: { days: [1, 3] }, at: { min: 18 * 60 } })
+})
+test('потроху: скільки на день і до якого дня', () => {
+  const s = (x: string) => { const t = parseThought(x, day)!; return [t.title, t.pace, t.estimateMin, t.due, t.on, t.repeat] }
+  expect(s('Підготовка до тесту по годині на день до 5 січня')).toEqual(['Підготовка до тесту', { min: 60, days: null }, null, '2027-01-05', null, null])
+  expect(s('Підготовка до тесту 10 год до 5 січня потроху')).toEqual(['Підготовка до тесту', { min: null, days: null }, 600, '2027-01-05', null, null])
+  expect(s('Підготовка до тесту 5 січня потроху')).toEqual(['Підготовка до тесту', { min: null, days: null }, null, '2027-01-05', null, null])
+  expect(s('Читати по 30 хв щодня')).toEqual(['Читати', { min: 30, days: null }, null, null, null, null])
+  expect(s('Читати щодня по 30 хв')).toEqual(['Читати', { min: 30, days: null }, null, null, null, null])
+  expect(s('Скрипка по 40 хв щовівторка й щочетверга')).toEqual(['Скрипка', { min: 40, days: [1, 3] }, null, null, null, null])
+  expect(s('Курсова потроху по середах і пʼятницях')).toEqual(['Курсова', { min: null, days: [2, 4] }, null, null, null, null])
+  expect(s('Біг по 30 хв тричі на тиждень')).toMatchObject(['Біг', null, 30, null, null, { times: 3 }])
+  expect(s('Study for the test an hour a day by January 5')).toEqual(['Study for the test', { min: 60, days: null }, null, '2027-01-05', null, null])
+  expect(s('Read 30 min a day')).toEqual(['Read', { min: 30, days: null }, null, null, null, null])
+  expect(s('Thesis little by little')).toEqual(['Thesis', { min: null, days: null }, null, null, null, null])
+  expect(parseThought('Купити ліки на день', day)).toMatchObject({ title: 'Купити ліки на день', pace: null })
+})
+test('кілька днів поспіль: поїздка є подією, а «десь тоді» ні', () => {
+  const s = (x: string) => { const t = parseThought(x, day)!; return [t.title, t.at && [t.at.day, t.at.to, t.at.noHour ? null : t.at.min, !!t.at.along], t.vague?.span ? [t.vague.span.from, t.vague.span.to] : null] }
+  expect(s('Карпати з 3 до 7 січня')).toEqual(['Карпати', ['2027-01-03', '2027-01-07', null, false], null])
+  expect(s('Конференція 3–5 лютого о 10:00')).toEqual(['Конференція', ['2027-02-03', '2027-02-05', 600, false], null])
+  expect(s('Поїздка 28 грудня – 3 січня')).toEqual(['Поїздка', ['2026-12-28', '2027-01-03', null, false], null])
+  expect(s('Відпустка з 28 грудня до 3 січня')).toEqual(['Відпустка', ['2026-12-28', '2027-01-03', null, false], null])
+  expect(s('Гості з 3 до 5 січня')).toEqual(['Гості', ['2027-01-03', '2027-01-05', null, true], null])
+  expect(s('Відрядження з понеділка до середи')).toEqual(['Відрядження', ['2026-12-28', '2026-12-30', null, false], null])
+  expect(s('Trip to Lviv January 3-7')).toEqual(['Trip to Lviv', ['2027-01-03', '2027-01-07', null, false], null])
+  expect(s('Vacation from Dec 28 to Jan 3')).toEqual(['Vacation', ['2026-12-28', '2027-01-03', null, false], null])
+  expect(s('Здати книжки з 3 до 7 січня')).toEqual(['Здати книжки', null, ['2027-01-03', '2027-01-07']])
+  expect(s('Карпати десь з 3 до 7 січня')).toEqual(['Карпати', null, ['2027-01-03', '2027-01-07']])
+})

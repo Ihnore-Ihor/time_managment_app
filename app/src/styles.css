@@ -74,6 +74,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 /* Скільки знизу займає смужка дій: каже сцена карток. */
 #app, .sheet, .sheet-in, .scroll, .slip { --tc-bar: inherit; }
 .nudge { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 2px 0 10px 8px; padding: 6px 6px 6px 12px; background: var(--sheet-2); font-size: 16px; line-height: 1.2; }
+.nudge.parts-now { flex-wrap: wrap; } .nudge.parts-now > div { display: flex; gap: 4px; margin-left: auto; }
 .nudge button { flex: none; min-height: 44px; padding: 0 10px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 .throat { display: inline-block; min-height: 44px; padding: 0 12px; background: var(--ink); color: var(--bone-hi); font-weight: 600; font-size: 16px; clip-path: polygon(0 0, 100% 3px, calc(100% - 7px) 100%, 4px calc(100% - 2px)); }
 .hull { flex: none; display: block; width: 24px; height: 40px; } .hull.mid { width: 30px; height: 50px; } .hull.big { width: 58px; height: 98px; }
@@ -150,6 +151,16 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 .day-chip i { width: 80%; height: 6px; margin-top: 3px; background: linear-gradient(90deg, var(--brass-lo) calc(var(--p) * 100%), color-mix(in srgb, var(--ink) 18%, transparent) 0); }
 .day-chip.over i { background: var(--rust); } .day-chip.rest { background: none; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink) 18%, transparent); }
 .day-chip[aria-current] { box-shadow: inset 0 0 0 3px var(--ink); }
+.spread { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px; align-items: end; max-width: 460px; }
+.spread li { display: grid; justify-items: center; gap: 2px; font-size: 14px; line-height: 1.1; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.spread i { width: 100%; background: color-mix(in srgb, var(--brass), var(--paper) 25%); } .spread .now i { background: var(--ink); } .spread .now { color: var(--ink); }
+.spread b { font-weight: 600; }
+.pace { display: flex; flex-direction: column; gap: 10px; } .pace .txt { align-self: start; }
+.bar-s.warn { color: var(--rust-ink, var(--rust)); font-weight: 600; }
+.sizes.six button { flex-basis: 28%; } .sizes.four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.week-row { display: grid !important; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; max-width: 460px; }
+.week-row button { min-height: 44px; padding: 0; text-align: center; font-weight: 600; background: color-mix(in srgb, var(--paper), var(--ink) 10%); }
+.week-row button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
 .cut-rows { display: grid; gap: 6px; }
 .cut-rows label { display: grid; grid-template-columns: 74px 1fr; align-items: center; gap: 8px; }
 .cut-rows label:only-child { grid-template-columns: 1fr; }
@@ -368,6 +379,7 @@ input[type=checkbox]:checked { background: linear-gradient(currentColor, current
 .paper-box :is(input[type=text], input[type=date], input[type=time], textarea, select) { width: 100%; min-width: 0; min-height: 48px; padding: 8px 12px; border: 0; border-bottom: 2px solid var(--ink); background: color-mix(in srgb, var(--paper), #fff 42%); font-weight: 400; color: var(--ink); }
 .paper-box textarea { resize: vertical; }
 .hint { font-size: 16px; color: var(--ink-2); }
+.last-day { margin: 14px 0 0; } .tick + .hint { margin-top: 6px; } .hint + .hint { margin-top: 6px; }
 .tick { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .tick small { display: block; font-weight: 400; font-size: 15px; line-height: 1.25; color: var(--ink-2); }
 .ticks { display: grid; gap: 6px; } .ticks > :is(.choice, .line-field, .hint) { margin: 0 0 6px 32px; }

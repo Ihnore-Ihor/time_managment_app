@@ -5,7 +5,7 @@ import { cap, date, dayName, dur, month, MONTHS_EN, num, onDay, plainDay, spanWo
 import { named } from './data/home.ts'
 
 export { cap, count, date, dayName, dur, onDay, plainDay, plural, spanWords }
-export { atTime, eventWhen, hhmm } from '@app/lang/days'
+export { and, atTime, daysWords, eventWhen, fromTo, hhmm, paceWords, repeatWords, timesWords } from '@app/lang/days'
 
 /** Для місць, де точність зайва: до п'яти хвилин. */
 export const about = (min: Min): string => dur(Math.max(5, Math.round(min / 5) * 5))
@@ -70,6 +70,8 @@ export function reason(why: Reason): string {
   switch (why) {
     case 'event': return t('має свою годину', 'has its own hour')
     case 'due': return t('має строк', 'has a deadline')
+    case 'pace': return t('сьогоднішня частка', `today's share`)
+    case 'rhythm': return t('саме її день', 'its day has come')
     case 'freed': return t('дочекалась свого', 'its wait is over')
     case 'span': return t('саме її час', 'its time is now')
     case 'soon': return t('важлива, хоч і без дня', 'matters, even with no day')

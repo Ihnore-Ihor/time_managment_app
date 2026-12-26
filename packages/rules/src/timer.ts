@@ -1,14 +1,14 @@
 import { capacityOf, countedOn, homeOn } from './capacity.ts'
 import { borrowDays, canFire, doneInWeek, laterDay, place, placementId, type Option } from './day.ts'
 import { eventDay, moveEvent, nextTurn } from './event.ts'
-import { PIECE, sizeOn } from './pace.ts'
+import { PIECE, sizeOn, tellLeft, type Rest } from './pace.ts'
 import { roundMin } from './forecast.ts'
 import { addDays, daysBetween, weekOf } from './time.ts'
 import { byDate, every, nextInWeek, onDays, perWeek, turnFrom } from './turns.ts'
 import { freed, newWhen, waits } from './when.ts'
-import { dayRec, goalOf, isHome, isLive, newCard, repeatRoot } from './world.ts'
+import { apply, dayRec, goalOf, isHome, isLive, newCard, repeatRoot } from './world.ts'
 import {
-  forecastOf, isForgotten, leftOf, liveCards, running, sessionMin, spentOn, type View,
+  forecastOf, isForgotten, leftOf, liveCards, look, running, sessionMin, spentOn, type View,
 } from './view.ts'
 import type { ActualFrom, Card, Change, Day, Id, Min, Ms, NewId, Session, StuckWhy } from './types.ts'
 
@@ -82,7 +82,7 @@ export function started(view: View): Card[] {
 
 function wipHint(view: View, cardId: Id): Id | null {
   if (forecastOf(view, view.world.cards[cardId]!).min <= 30) return null // дрібне не рахується розпочатим
-  const list = started(view).filter(c => c.id !== cardId)
+  const list = started(view).filter(c => c.id !== cardId && !c.pace) // те, що роблять потроху, і має бути розпочатим
   if (list.length < view.limits.wip) return null
   return list.sort((a, b) => a.touchedAt - b.touchedAt)[0]!.id
 }
@@ -177,6 +177,26 @@ export function enough(view: View, cardId: Id, newId: NewId, min?: Min): Change[
     },
   }, touch(view, cardId, card.state === 'open' ? {} : { state: 'open', until: null, when: freed(card.when) }))
   return changes
+}
+
+/** Скільки лишається, якщо часу не міряли: частка від того, що стояло в плані. */
+const REST: Record<Rest, number> = { almost: 0.2, half: 0.5, begun: 0.8 }
+
+/**
+ * «Не до кінця»: на сьогодні справу закрито, і людина каже, скільки ще лишилось. Якщо працювали без таймера, зроблене
+ * виводимо з тієї ж відповіді: день справді пішов на це, і межа має про це знати.
+ */
+export function partly(view: View, cardId: Id, say: Rest | Min, newId: NewId): Change[] {
+  const card = view.world.cards[cardId]
+  if (!card) return []
+  if (spentOn(view, cardId, view.day) >= 1) {
+    const done = enough(view, cardId, newId)
+    return [...done, ...tellLeft(look(apply(view.world, done), view.now), cardId, say)]
+  }
+  const p = view.world.placements[placementId(cardId, view.day)], bite = p?.offAt === null ? p.portionMin : null
+  const all = leftOf(view, card), rest = Math.max(5, typeof say === 'number' ? Math.round(say) : Math.round(all * REST[say] / 5) * 5)
+  const worked = bite ?? Math.max(5, Math.round((all - rest) / 5) * 5)
+  return [...enough(view, cardId, newId, worked), touch(view, cardId, { left: { min: rest, spent: Math.round(view.spent.get(cardId) ?? 0) + worked, by: typeof say === 'number' ? 'min' : 'share' } })]
 }
 
 /* ---------- Готово ---------- */

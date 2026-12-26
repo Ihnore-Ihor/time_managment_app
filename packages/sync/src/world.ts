@@ -10,7 +10,7 @@ import { emptyDay, emptyWeek, newCard, newDirection, newGoal, newMe, emptyWorld 
 import { CONFLICTS } from "./protocol.ts";
 import { Store, type CollectionOptions, type Entity, type StoreChange, type StoreOptions, type Tx } from "./store.ts";
 import { t } from "../../lang/src/index.ts";
-import { hhmm } from "../../lang/src/days.ts";
+import { hhmm, paceWords, repeatWords } from "../../lang/src/days.ts";
 
 type Row<T extends TableName> = Omit<World[T][string], "id">;
 type Rows = { [T in TableName]: Row<T> };
@@ -206,7 +206,8 @@ export function worldToText(world: World): string {
     const mark = card.state === "done" ? "x" : " ";
     const extra = [
       card.estimateMin ? t(`${card.estimateMin} хв`, `${card.estimateMin} min`) : "", card.due ? t(`до ${card.due}`, `by ${card.due}`) : "",
-      card.at ? (card.at.noHour ? card.at.day : `${card.at.day} ${hhmm(card.at.min)}`) : "",
+      card.at ? `${card.at.day}${card.at.noHour ? "" : ` ${hhmm(card.at.min)}`}${card.at.to ? ` – ${card.at.to}` : ""}` : "",
+      card.repeat ? repeatWords(card.repeat) : "", card.state !== "done" && card.pace ? paceWords(card.pace) : "", card.state !== "done" && card.left ? t(`лишилось десь ${card.left.min} хв`, `about ${card.left.min} min left`) : "",
       ...(card.state !== "done" && card.when ? [card.when.from ? t(`приблизно ${card.when.from} – ${card.when.to}`, `roughly ${card.when.from} – ${card.when.to}`) : "", after(card.when)] : []), card.state !== "done" && card.bell ? t(`нагадати ${card.bell.day} ${hhmm(card.bell.min)}`, `remind ${card.bell.day} ${hhmm(card.bell.min)}`) : "",
       card.state === "waiting" ? t("чекає", "waiting") : card.state === "sleeping" ? (card.until ? t("спить", "asleep") : t("колись", "someday")) : card.state === "released" ? t("відпущено", "let go") : "",
     ].filter(Boolean);

@@ -68,6 +68,8 @@ export function demoWorld(now: Now): World {
   card('g2_2', t('Анімація бігу', 'Running animation'), 90, 'craft', 5)
   card('g2_1', t('Другий рівень', 'Level two'), 300, 'craft', 12)
   card('g2_4', t('Опис для сторінки', 'Page description'), 30, 'craft', 18)
+  card('g3_1', t('Підготовка до мовного тесту', 'Study for the language test'), 480, 'scout', 4, { due: addDays(day, 9), pace: { min: null, days: null }, firstStep: t('Відкрити пробний тест і зробити одне завдання', 'Open a practice test and do one task') })
+  card('g4_0', t('Басейн', 'Swimming'), 60, 'routine', 2, { repeat: { everyDays: 2, from: 'done', times: 3 } })
   card('g3_2', t('Домовитись про розмову з Кейт', 'Set up a chat with Olena'), 15, 'talk', 8)
   card('g3_1', t('Подкаст без субтитрів', 'A podcast with no transcript'), 30, 'routine', 3)
   card('g4_1', t('Викликати майстра до крана', 'Call a plumber'), 15, 'talk', 16)

@@ -18,7 +18,7 @@ export function onMove(m: MoveIntent): void {
 }
 
 export function onAction(a: ActionId, id: string): void {
-  if (a === 'done') app.finishCard(id)
+  if (a === 'done') app.closeRow(id)
   else if (a === 'today') app.putOn(id)
   else if (a === 'ask') app.over({ k: 'stuck', id })
 }
