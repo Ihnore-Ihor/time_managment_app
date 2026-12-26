@@ -2,10 +2,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  accept, addDays, another, apply, borrow, borrowDays, cleanStart, closeDay, cut, dayBroke, dayState, deadlines, emptyWorld, finish, fixSession,
-  forgotten, goalDates, instantOf, joinBack, keep, later, letGo, look, lowPower, newCard, newDirection, newGoal, nextRing, noteDone, openDay, opponent, pickOne, place, placeMany,
-  powerBack, proposeDay, reopen, restore, reviewList, ringing, running, said, setEvent, setFree, setStrict, setToday, sleep, smaller, start, stop, stuckBecause, stuckMap, stuckToAsk,
-  suggestTune, swap, takeOffDays, timer, undo, waitFor, weekHours, weekState, welcome,
+  accept, addDays, another, answered, around, asks, apply, borrow, borrowDays, cleanStart, closeDay, cut, dayBroke, dayState, deadlines, emptyWorld, finish, fixSession,
+  forgotten, goalDates, hazeAsk, instantOf, joinBack, keep, later, letGo, link, look, lowPower, newCard, newDirection, newGoal, nextRing, noteDone, notYet, openDay, opponent, pickOne, place, placeMany,
+  powerBack, proposeDay, reopen, restore, reviewList, ringing, running, said, scout, setEvent, setFree, setStrict, setToday, sleep, smaller, soon, start, stop, stuckBecause, stuckMap, stuckToAsk,
+  suggestTune, swap, takeOffDays, tell, timer, undo, waitFor, waitOn, weekHours, weekState, welcome,
   type Change, type StuckWhy, type World,
 } from '../src/index.ts'
 import { rng } from './kit.ts'
@@ -33,11 +33,22 @@ function sane(w: World, at: number, zone: string, before: World) {
   welcome(v); reviewList(v); suggestTune(v); stuckToAsk(v); stuckMap(v); weekState(v); weekHours(v); pickOne(v); timer(v)
   for (const d of deadlines(v)) assert.ok(d.safeMin >= d.needMin && d.haveMin >= 0)
   for (const g in w.goals) goalDates(v, g)
+  const all = asks(v)
+  assert.equal(new Set(all.map(a => a.cardId)).size, all.length, 'про одну справу одне запитання')
+  for (const a of all) {
+    assert.ok(['open', 'waiting', 'sleeping'].includes(w.cards[a.cardId]!.state))
+    // Будь-яке запитання можна закрити словами «ще не знаю», і сьогодні воно не повториться.
+    const next = asks(look(apply(w, notYet(v, a.cardId)), v.now)).find(x => x.cardId === a.cardId)
+    assert.ok(!next || next.why !== a.why || next.otherId !== a.otherId, `запитання повторюється: ${JSON.stringify([a, next, w.cards[a.cardId]!.when])}`)
+  }
+  const one = hazeAsk(v)
+  if (one) assert.ok(w.cards[one.cardId])
   assert.ok(nextRing(v) > v.now.at && nextRing(v) <= v.now.at + 50 * 3_600_000, 'будильник завжди попереду й не далі завтрашнього ранку')
   for (const n of ringing(v)) {
     assert.ok(n.at <= v.now.at && v.now.at < n.till)
     if (n.kind !== 'limit' && n.kind !== 'timer') for (const x of [n.cardId, ...n.items.map(i => i.cardId)]) if (x) assert.ok(['open', 'waiting', 'sleeping'].includes(w.cards[x]!.state), 'дзвонить закрите')
     assert.ok(n.kind !== 'day' || n.items.length > 0)
+    assert.ok(n.items.filter(i => i.why === 'ask').length <= 1)
   }
   return v
 }
@@ -60,7 +71,7 @@ test('200 випадкових життів по 60 дій: жодна обіц�
       const c = cards.length ? any(cards) : 'немає'
       const refuse = (x: { ok: boolean; why?: string; options?: unknown[] }) => { if (!x.ok && x.why !== 'gone') assert.ok(x.options!.length > 0, 'відмова без виходу') }
       let ch: Change[] = []
-      switch (Math.floor(r() * 33)) {
+      switch (Math.floor(r() * 38)) {
         case 0: case 1: case 2: case 3: ch = [newCard(w, v.now, id(), `Справа ${ids}`, {
           estimateMin: any([null, 5, 15, 60, 240, 6000]), type: any([null, 'craft', 'routine', 'talk']), due: r() < 0.3 ? addDays(v.day, Math.floor(r() * 9) - 2) : null,
           directionId: any([null, null, 'd', 'h']), repeat: r() < 0.15 ? { everyDays: any([0, 1, 7]), from: any(['done', 'calendar']) } : null, timebox: r() < 0.1,
@@ -87,6 +98,11 @@ test('200 випадкових життів по 60 дій: жодна обіц�
         case 28: ch = forgotten(v).flatMap(s => fixSession(v, s.id, 30)); break
         case 30: case 31: ch = setEvent(v, c, r() < 0.2 ? null : { day: addDays(v.day, Math.floor(r() * 5) - 1), min: Math.floor(r() * 1440), roadMin: any([0, 0, 30]) }); break
         case 32: ch = w.cards[c] ? r() < 0.5 ? later(v, c, any([10, 60])) : [{ table: 'cards', id: c, set: { remind: any([null, [], [15], [1440], [60, 2880]]) } }] : []; break
+        case 33: ch = w.cards[c] ? any([soon(v, c), answered(v, c), notYet(v, c)]) : []; break
+        case 34: { const from = addDays(v.day, Math.floor(r() * 60) - 10); ch = around(v, c, { from, to: addDays(from, any([0, 6, 30, 90])) }); break }
+        case 35: ch = waitOn(v, c, any<{ id: string } | { what: string }>([{ id: any([...cards, 'g', 'b']) }, { what: '' }, { what: 'після справи 3' }])); break
+        case 36: ch = w.cards[c] ? any([tell(v, c, addDays(v.day, Math.floor(r() * 40))), link(v, c, any(cards)), scout(v, c, 'Перший крок', id)?.changes ?? []]) : []; break
+        case 37: for (const a of asks(v).slice(0, 3)) ch = [...ch, ...notYet(v, a.cardId)]; break
         case 29: ch = r() < 0.5 ? placeMany(v, cards).changes : w.cards[c] ? swap(v, c, cards.slice(0, 1).filter(x => x !== c)) : []; break
       }
       const next = apply(w, ch)

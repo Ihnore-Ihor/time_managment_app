@@ -23,6 +23,8 @@ export interface Limits {
   smallMin: number
   /** Картка без оцінки. */
   blindMin: number
+  /** Розкид для картки без оцінки: про неї відомо найменше, тож і запас найбільший. */
+  blindSpread: number
 
   // День
   freeWork: number
@@ -74,6 +76,10 @@ export interface Limits {
   gapCounts: number
   returnsToAsk: number
   awayDays: number
+  /** Не частіше ніж раз на стільки днів питати, на коли звичайна справа, що давно плаває без дня. */
+  plainAskDays: number
+  /** «Колись» показувати в огляді тижня, якщо не чіпали стільки днів. */
+  dreamDays: number
 
   // Тиждень
   reviewCards: number
@@ -104,7 +110,7 @@ export interface Limits {
 
 export const LIMITS: Limits = {
   kStart: 1.4, kMin: 0.5, kMax: 4, kPrior: 4, historyCards: 20, historyDays: 180,
-  wSaid: 0.5, wAbout: 0.25, wFixed: 0.5, spreadStart: 0.5, smallMin: 15, blindMin: 45,
+  wSaid: 0.5, wAbout: 0.25, wFixed: 0.5, spreadStart: 0.5, smallMin: 15, blindMin: 45, blindSpread: 0.9,
 
   freeWork: 345, share: 0.7, ceil: 1.25, pushesPer7: 2, blockAt: 1, carryFloor: 0.5,
   restMin: 120, dayAll: 600, dayAllMax: 660, weekAll: 2880, weekRed: 3300, careWeekAll: 2400, crumbs: 45, workRun: 6, nightRest: 660, firesPer7: 2,
@@ -113,7 +119,7 @@ export const LIMITS: Limits = {
 
   borrowPer: 7, borrowMax: 480, borrowPayWithin: 7,
 
-  fadeDays: 14, staleDays: 30, gapCounts: 3, returnsToAsk: 3, awayDays: 4,
+  fadeDays: 14, staleDays: 30, gapCounts: 3, returnsToAsk: 3, awayDays: 4, plainAskDays: 7, dreamDays: 28,
 
   reviewCards: 7, focus: 3, activeGoals: 3, wip: 3, quietAfterWeeks: 6, tuneEveryDays: 14, tuneUp: 30, overrunWeeks: 4,
 

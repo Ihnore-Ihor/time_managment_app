@@ -132,7 +132,7 @@ export function liveCards(view: View): Card[] {
   const out: Card[] = []
   for (const id in view.world.cards) {
     const c = view.world.cards[id]!
-    if (isLive(c, view.day) && goalAwake(view.world, c)) out.push(c)
+    if (isLive(view.world, c, view.day) && goalAwake(view.world, c)) out.push(c)
   }
   return out
 }
@@ -162,8 +162,10 @@ export const dueMatters = (view: View, card: Card): boolean =>
   card.due !== null && daysBetween(card.due, view.day) <= 14
 
 export function stageOf(view: View, card: Card): Stage {
-  if (!isLive(card, view.day) || dueMatters(view, card) || !goalAwake(view.world, card)) return 'fresh'
+  if (!isLive(view.world, card, view.day) || dueMatters(view, card) || !goalAwake(view.world, card)) return 'fresh'
   if (card.at && eventDay(view.world, card.at) >= view.day) return 'fresh' // подія попереду не старіє
+  // Справа, яку попросили не загубити, не тоне: ні до запитання, ні два тижні після нього.
+  if (card.when && (card.when.ask !== null && daysBetween(card.when.ask, view.day) <= 14 || card.when.to !== null && card.when.to >= view.day)) return 'fresh'
   const age = ageOf(view, card)
   return age >= view.limits.staleDays ? 'stale' : age >= view.limits.fadeDays ? 'faded' : 'fresh'
 }

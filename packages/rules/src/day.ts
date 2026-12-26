@@ -4,7 +4,8 @@ import {
 } from './capacity.ts'
 import { calendarDay, eventDay, isAhead, isEventOn, rollEvents } from './event.ts'
 import { addDays, daysBetween, instantOf, weekday, weekOf } from './time.ts'
-import { apply, dayRec, energyOf, goalOf, isHome, isLive, repeatRoot, weekRec } from './world.ts'
+import { freed, waits } from './when.ts'
+import { apply, dayRec, energyOf, goalAwake, goalOf, isHome, isLive, repeatRoot, weekRec } from './world.ts'
 import {
   dueMatters, forecastOf, leftOf, liveCards, look, returnsOf, running, spentOn, stageOf, workedOn, type View,
 } from './view.ts'
@@ -61,13 +62,14 @@ function put(view: View, card: Card, day: Day, portionMin: Min | null, over: boo
         portionMin, over, offAt: null, offWhy: null,
       },
     },
-    touch(view, card.id, card.state === 'open' ? {} : { state: 'open', until: null }),
+    touch(view, card.id, card.state === 'open' ? {} : { state: 'open', until: null, when: freed(card.when) }),
   ]
 }
 
 /** Події стоять на аркуші першими, одна за одною за годинником. */
 const eventOrder = (view: View, at: Happening): Ms => {
   const { dayStartMin } = view.world.me
+  if (at.noHour) return instantOf(eventDay(view.world, at), dayStartMin, view.now.zone, dayStartMin)
   return instantOf(eventDay(view.world, at), dayStartMin, view.now.zone, dayStartMin) + (at.min < dayStartMin ? at.min + 1440 : at.min) * 1000
 }
 
@@ -81,7 +83,8 @@ function putEvent(view: View, card: Card, at: Happening): Change[] {
 export function setEvent(view: View, cardId: Id, at: Happening | null): Change[] {
   const card = view.world.cards[cardId]
   if (!card || card.state === 'done' || card.state === 'released' || card.state === 'split') return []
-  const set = touch(view, cardId, { at })
+  // Зв'язок із тим, на що чекали, лишається: якщо воно пересунеться, про це треба сказати.
+  const set = touch(view, cardId, { at, ...(card.state !== 'open' && card.when && { when: card.when }) })
   return at && eventDay(view.world, at) >= view.day ? [...putEvent(view, card, at), set] : [set]
 }
 
@@ -104,7 +107,7 @@ export interface PlaceAsk {
 export function place(view: View, cardId: Id, ask: PlaceAsk = {}): Outcome {
   const day = ask.day ?? view.day
   const card = view.world.cards[cardId]
-  if (!card || day < view.day || !(isLive(card, day) || card.state === 'waiting' || card.state === 'sleeping')) {
+  if (!card || day < view.day || !(isLive(view.world, card, day) || card.state === 'waiting' || card.state === 'sleeping')) {
     return { ok: false, why: 'gone', options: [] }
   }
   const portionMin = ask.portionMin ?? null
@@ -241,7 +244,7 @@ export function borrowDays(view: View, day: Day = view.day): Day[] {
     const d = addDays(day, i)
     if (kindOf(view, d) === 'work') out.push(d)
   }
-  const busy = (d: Day) => Number(Object.values(view.world.cards).some(c => c.due === d && isLive(c, d)))
+  const busy = (d: Day) => Number(Object.values(view.world.cards).some(c => c.due === d && isLive(view.world, c, d)))
   return out.sort((a, b) => busy(a) - busy(b) || (a < b ? -1 : 1))
 }
 
@@ -277,7 +280,7 @@ export function setToday(view: View, freeMin: Min): Change[] {
   return [{ table: 'days', id: view.day, set: { free: Math.max(0, freeMin) } }]
 }
 
-export type Reason = 'event' | 'due' | 'leftover' | 'started' | 'focus' | 'goal' | 'pull' | 'old' | 'any'
+export type Reason = 'event' | 'due' | 'leftover' | 'started' | 'focus' | 'freed' | 'span' | 'soon' | 'goal' | 'pull' | 'old' | 'any'
 
 /** Наскільки справа проситься на цей день і головна причина словами. */
 export function scoreOf(view: View, card: Card, day: Day = view.day): { score: number; why: Reason } {
@@ -302,6 +305,13 @@ export function scoreOf(view: View, card: Card, day: Day = view.day): { score: n
   if (card.directionId && week.focusIds.includes(card.directionId)) plus(35, 'focus')
   else if (goalOf(view.world, card)) plus(10, 'goal')
   if (card.pull) plus(card.pull * 8, 'pull')
+  // Приблизний час проситься щодалі дужче, але ніколи так, як справжній строк.
+  const w = card.when
+  if (w && !dueMatters(view, card) && !card.at) {
+    if (waits(w)) plus(25, 'freed')
+    else if (w.from && w.from <= day && w.to! >= day) plus(daysBetween(day, w.to!) <= 7 ? 45 : 15, 'span')
+    else if (!w.from) plus(w.ask !== null && w.ask <= day ? 30 : 8, 'soon')
+  }
   if (stageOf(view, card) === 'faded') plus(4, 'old')
   return { score, why }
 }
@@ -369,8 +379,8 @@ function settled(view: View, card: Card, day: Day): boolean {
  * але мовчати про завтрашній строк було б нечесно.
  */
 export function pressing(view: View, day: Day = view.day): Card[] {
-  const till = addDays(day, 1)
-  return liveCards(view)
+  const till = addDays(day, 1), held = Object.values(view.world.cards).filter(c => c.state === 'waiting' && c.when && c.due && !isLive(view.world, c, view.day) && goalAwake(view.world, c))
+  return [...liveCards(view), ...held] // чекає на щось, а строк уже поруч: про це теж треба знати
     .filter(c => c.due !== null && c.due >= day && c.due <= till && !(view.byCard.get(c.id) ?? []).some(p => p.offAt === null && p.day >= view.day && p.day <= c.due!))
     .sort((a, b) => (a.due! < b.due! ? -1 : a.due! > b.due! ? 1 : 0) || scoreOf(view, b, day).score - scoreOf(view, a, day).score || (a.id < b.id ? -1 : 1))
 }

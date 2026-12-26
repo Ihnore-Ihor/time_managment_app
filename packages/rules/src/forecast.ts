@@ -122,6 +122,12 @@ export function roundMin(min: Min): Min {
   return min < 60 ? Math.max(5, Math.round(min / 5) * 5) : Math.round(min / 15) * 15
 }
 
+/** Наскільки можна помилитись. «Не знаю, скільки це» чесно означає більший запас, а не вигадану оцінку. */
+const spreadFor = (card: Card, h: History): number => {
+  const s = (card.type && h.spreadByType[card.type]) ?? h.spread
+  return card.estimateMin ? s : Math.max(s, h.limits.blindSpread)
+}
+
 /** Прогноз усієї картки, без урахування вже зробленого. */
 export function forecast(card: Card, h: History): Forecast {
   const unsure = h.known < h.limits.knowsAfter
@@ -131,7 +137,7 @@ export function forecast(card: Card, h: History): Forecast {
   const blind = !card.estimateMin
   const base = card.estimateMin || h.blind
   const k = blind ? 0 : base <= h.limits.smallMin ? h.small : (card.type && h.byType[card.type]) ?? h.all
-  const s = (card.type && h.spreadByType[card.type]) ?? h.spread
+  const s = spreadFor(card, h)
   const mid = clamp(k, Math.log(h.limits.kMin), Math.log(h.limits.kMax))
   return {
     min: roundMin(base * Math.exp(mid)),
@@ -172,7 +178,7 @@ export function sumForecast(cards: { card: Card; leftMin: Min }[], h: History): 
   let vari = 0
   for (const { card, leftMin } of cards) {
     if (card.timebox || card.at) { mean += leftMin; continue }
-    const s = (card.type && h.spreadByType[card.type]) ?? h.spread
+    const s = spreadFor(card, h)
     const m = leftMin * Math.exp((s * s) / 2)
     mean += m
     vari += m * m * (Math.exp(s * s) - 1)

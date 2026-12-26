@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs'
 import {
   accept, addDays, borrow, borrowDays, canFire, capacityOf, cleanStart, closeDay, dayBroke, dayState, deadlines, dropDates, finish,
   kindOf, lowPower, noteDone, openDay, opponent, place, proposeDay, returnsOf, setFree, setToday, start, stop, stuckToAsk,
-  suggestTune, welcome, workedOn, stageOf, forecastOf, look, running, placeMany, takeOff, type Started,
+  suggestTune, welcome, workedOn, stageOf, forecastOf, look, running, placeMany, takeOff, around, hazeAsk, keysOf, nextMonth, notYet, ringing, setEvent, sleep, soon, waitOn, isLive, type Started,
 } from '../../packages/rules/src/index.ts'
 import { gauss, rng } from './people.ts'
 import { dateName, hm, Story } from './story.ts'
@@ -439,6 +439,40 @@ const names = (s: Story, p: { cardId: string; portionMin: number | null }[]) => 
 }
 
 /** Висновки людською мовою: блокнот, де кине, що добре, що погано. */
+/* 17 */ {
+  const s = story('17. Три справи, про які ще нічого не відомо', 'Настя, студентка. Психолог без дня, Кременець колись, поїздка з друзями після останнього екзамену, а коли він, ще не оголосили. Програму відкриває через день.')
+  const d0 = '2026-04-06'
+  s.past(d0)
+  s.to(d0, 20 * 60).head('увечері записує все, що в голові').open()
+  const dentist = s.write('Записатися до стоматолога'), town = s.write('Зʼїздити в Кременець'), exam = s.write('Останній екзамен'), trip = s.write('Поїздка з друзями')
+  s.tap('стоматолог: «не дай загубити»', soon(s.v, dentist)).tap('Кременець: «колись»', sleep(s.v, town)).tap('поїздка: «після», останній екзамен', waitOn(s.v, trip, { id: exam }), 2)
+  s.must('жодної дати й жодної тривалості не спитали', s.asked === 0)
+  const heard = new Set<string>()
+  let rings = 0, questions = 0, told = '', freeOn = ''
+  const month = new Map<string, number>()
+  for (let d = addDays(d0, 1), i = 0; d <= '2026-09-06'; d = addDays(d, 1), i++) {
+    s.to(d, 9 * 60)
+    for (const n of ringing(s.v, k => heard.has(k))) { keysOf(n).forEach(k => heard.add(k)); rings++; month.set(d.slice(0, 7), (month.get(d.slice(0, 7)) ?? 0) + 1) }
+    if (i % 2) continue
+    s.do(openDay(s.v))
+    if (d >= '2026-05-20' && !s.world.cards[exam]!.at) { s.head(dateName(d)).tap('дізналась: екзамен 24 червня о 10:00', setEvent(s.v, exam, { day: '2026-06-24', min: 600, roadMin: 0 })) }
+    const a = hazeAsk(s.v)
+    if (!a) { if (!freeOn && isLive(s.world, s.world.cards[trip]!, d)) freeOn = d; continue }
+    questions++
+    if (a.cardId === trip && a.why === 'known') { told = d; s.ask('екзамен 24 червня. Уже можна вибрати час для поїздки?').tap('«десь у липні»', around(s.v, trip, nextMonth(d, 6))) }
+    else if (a.cardId === trip && a.why === 'over') { s.head(dateName(d)).ask('липень настав, екзамен позаду. Коли поїздка?').tap('вибирає 14 липня', setEvent(s.v, trip, { day: '2026-07-14', min: 720, roadMin: 0, noHour: true })) }
+    else if (a.cardId === dentist && questions >= 4) { s.head(dateName(d)).ask('Записатися до стоматолога: може, цього тижня?').tap('«сьогодні»', (r => (r.ok ? r.changes : []))(place(s.v, dentist))).tap('дзвонить і закриває', finish(s.v, dentist)!.changes) }
+    else { s.touches++; s.do(notYet(s.v, a.cardId)) }
+  }
+  s.head('6 вересня, пʼять місяців потому').see(`запитань у програмі ${questions}, сповіщень про справи без дня ${rings}, найбільше за місяць ${Math.max(0, ...month.values())}`)
+  s.asked = questions
+  s.must('про дату екзамену поїздка дізналась того самого дня', told === '2026-05-21' || told === '2026-05-20')
+  s.must('не частіше ніж одне сповіщення на тиждень', Math.max(0, ...month.values()) <= 5)
+  s.must('Кременець ні разу не озвався й нікуди не зник', s.world.cards[town]!.state === 'sleeping')
+  s.must('стоматолог не загубився', s.world.cards[dentist]!.state === 'done')
+  s.must('поїздка має дату, і ніхто її не вигадував', s.world.cards[trip]!.at?.day === '2026-07-14')
+}
+
 const NOTES: Record<string, [string, string, string, string]> = {
   "1. ": [
     "Список на середу складено вчора бадьорою Олею: чотири рядки, два важкі. Блокнот не вміє стати легшим, тож або вона його не відкриє, або перепише все на четвер і принесе туди ж провину.",
@@ -535,6 +569,12 @@ const NOTES: Record<string, [string, string, string, string]> = {
     "На вечорі, де програма каже «межу вичерпано» після миття посуду. До виправлення так і було: на все після роботи лишалось півтори години.",
     "Дім має власне місце, малювання своє. Неділя з прибиранням не питає дозволу.",
     "Програма знає, що це дім, лише коли справа прикріплена до сталої цілі. Вільна картка «прання» рахується як робота, тож покласти її в «Дім» має бути одним дотиком або підказкою."
+  ],
+  "17. ": [
+    "У блокноті всі чотири рядки стоять поруч, і за місяць їх уже перегорнуто. Дату екзамену впишуть у календар, а про поїздку згадають, коли квитки подорожчають.",
+    "Якби програма просила дату для кожної з чотирьох або щоранку нагадувала про стоматолога.",
+    "Жодної вигаданої дати. Поїздка сама дізналась про екзамен, стоматолога спитали кілька разів щоразу рідше, а про Кременець мовчали.",
+    "Мрію видно лише у воді та в огляді тижня. Хто огляд не відкриває, той згадає про неї сам або не згадає."
   ],
   "15. ": [
     "Блокнот просто не відкриють. Нічого доброго, але й нічого поганого.",

@@ -3,6 +3,7 @@ import { borrowDays, canFire, laterDay, place, placementId, type Option } from '
 import { eventDay } from './event.ts'
 import { roundMin } from './forecast.ts'
 import { addDays, daysBetween } from './time.ts'
+import { freed, newWhen, waits } from './when.ts'
 import { dayRec, goalOf, isHome, isLive, newCard, repeatRoot } from './world.ts'
 import {
   forecastOf, isForgotten, leftOf, liveCards, running, sessionMin, spentOn, type View,
@@ -24,7 +25,7 @@ export type Started =
  */
 export function start(view: View, cardId: Id, newId: NewId, ask: { fire?: boolean } = {}): Started {
   const card = view.world.cards[cardId]
-  if (!card || !(isLive(card, view.day) || card.state === 'waiting' || card.state === 'sleeping')) return { ok: false, why: 'gone', options: [] }
+  if (!card || !(isLive(view.world, card, view.day) || card.state === 'waiting' || card.state === 'sleeping')) return { ok: false, why: 'gone', options: [] }
   const live = running(view.world)
   if (live?.cardId === cardId) return { ok: true, changes: [], wip: null }
   const cap = capacityOf(view)
@@ -49,7 +50,7 @@ export function start(view: View, cardId: Id, newId: NewId, ask: { fire?: boolea
           // Почати раптову справу не є перебором плану; перебором стане зроблене понад межу.
           over: false, offAt: null, offWhy: null,
         },
-      }, touch(view, cardId, card.state === 'open' ? {} : { state: 'open', until: null }))
+      }, touch(view, cardId, card.state === 'open' ? {} : { state: 'open', until: null, when: freed(card.when) }))
     }
   }
   return { ok: true, changes, wip: wipHint(view, cardId) }
@@ -284,13 +285,15 @@ export function cut(view: View, cardId: Id, parts: readonly Part[], newId: NewId
       set: { id: directionId, goalId: goal!.id, title: card.title, state: 'active', fromCardId: cardId, createdAt: view.now.at, order: '' },
     })
   }
+  // Ціла ще чекала свого часу: перша частина доступна вже, решта чекає того самого.
+  const held = !isLive(view.world, card, view.day) && card.when ? { state: card.state, until: card.until, when: card.when } : null
   const partIds = big.map((p, i) => {
     const id = newId()
     const checks = i === 0 ? small.map(s => ({ id: newId(), title: s.title, done: false })) : []
     changes.push(newCard(view.world, view.now, id, p.title, {
       directionId, parentId: cardId, type: p.type ?? card.type, energy: card.energy, due: card.due,
       estimateMin: p.min ?? share, estimateGuessed: !p.min && share !== null, checks, order: `${card.order}.${i}`,
-      ...(i === 0 ? { at: card.at, remind: card.remind, bell: card.bell } : {}), // подія лишається подією, тепер це перша частина
+      ...(i > 0 && held), ...(i === 0 ? { at: card.at, remind: card.remind, bell: card.bell } : {}), // подія лишається подією, тепер це перша частина
     }))
     return id
   })
@@ -335,16 +338,18 @@ export function letGo(view: View, cardId: Id): Change[] {
       .map(p => ({ table: 'placements', id: p.id, set: { offAt: view.now.at, offWhy: 'back' } }) as Change),
   ]
 }
-export const restore = (view: View, cardId: Id): Change[] => [touch(view, cardId, { state: 'open', until: null })]
+export const restore = (view: View, cardId: Id): Change[] => [touch(view, cardId, { state: 'open', until: null, when: freed(view.world.cards[cardId]?.when ?? null) })]
 
-/** Чекаю на когось. Не старіє й не займає місця; у названий день повертається сама. */
+/** Чекаю на когось. Не старіє й не займає місця; у названий день повертається сама. Дня не знати: waitOn. */
 export const waitFor = (view: View, cardId: Id, until: Day): Change[] => rest(view, cardId, 'waiting', until)
-/** Не зараз. Без дати спить, доки не покличуть. */
+/** Не зараз. Без дати спить, доки не покличуть: це і є «колись». */
 export const sleep = (view: View, cardId: Id, until: Day | null = null): Change[] => rest(view, cardId, 'sleeping', until)
 
 function rest(view: View, cardId: Id, state: 'waiting' | 'sleeping', until: Day | null): Change[] {
-  const [, ...off] = letGo(view, cardId)
-  return [touch(view, cardId, { state, until }), ...off]
+  const [, ...off] = letGo(view, cardId), w = view.world.cards[cardId]?.when
+  // Названий день заступає приблизний. «Не дай загубити» лишається обіцянкою й після сну.
+  const when = until && w && !waits(w) && !w.from ? newWhen({ ...w, ask: until }) : null
+  return [touch(view, cardId, { state, until, when }), ...off]
 }
 
 /** Явне «лишити»: вік починається спочатку. */

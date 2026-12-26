@@ -39,7 +39,7 @@ export function cleanStart(view: View): Change[] {
   const out: Change[] = []
   for (const c of liveCards(view)) {
     if (c.due && c.due >= view.day) continue
-    if (c.repeat || c.at && eventDay(view.world, c.at) >= view.day) continue
+    if (c.repeat || c.when || c.at && eventDay(view.world, c.at) >= view.day) continue // не дати загубити просили окремо
     out.push({ table: 'cards', id: c.id, set: { state: 'sleeping', until: null } })
     for (const p of activeOn(view, view.day)) if (p.cardId === c.id) out.push(...takeOff(view, c.id, 'back'))
   }
@@ -67,7 +67,8 @@ export const endOffDays = (view: View): Change[] => Object.values(view.world.day
 
 /* ---------- Огляд тижня ---------- */
 
-export type ReviewWhy = 'passed' | 'returned' | 'stale'
+/** dream: «колись», про яке давно не згадували. Одна на огляд, остання. */
+export type ReviewWhy = 'passed' | 'returned' | 'stale' | 'dream'
 export interface ReviewItem { cardId: Id; why: ReviewWhy }
 
 /**
@@ -83,6 +84,11 @@ export function reviewList(view: View): ReviewItem[] {
     // Щойно занурені перші: про них ще пам'ятають. Старіші лежать на дні й не просяться.
     else if (stageOf(view, c) === 'stale') items.push({ cardId: c.id, why: 'stale', n: Math.max(0, 400 - ageOf(view, c)) })
   }
+  // «Колись» не нагадує про себе ніде більше: раз на тиждень одна мрія, та, яку найдовше не чіпали.
+  const dream = Object.values(view.world.cards)
+    .filter(c => c.state === 'sleeping' && !c.until && !c.repeat && goalAwake(view.world, c) && daysBetween(c.touchedDay, view.day) >= view.limits.dreamDays)
+    .sort((a, b) => a.touchedAt - b.touchedAt || (a.id < b.id ? -1 : 1))[0]
+  if (dream) items.push({ cardId: dream.id, why: 'dream', n: -1 })
   return items.sort((a, b) => b.n - a.n || (a.cardId < b.cardId ? -1 : 1))
     .slice(0, view.limits.reviewCards).map(({ cardId, why }) => ({ cardId, why }))
 }

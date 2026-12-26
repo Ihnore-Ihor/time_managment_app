@@ -1,5 +1,6 @@
 import { limitsOf } from './limits.ts'
 import { today } from './time.ts'
+import { ripe } from './when.ts'
 import type {
   Card, Change, Day, DayRec, Goal, Id, Me, Now, Placement, Direction, TableName, Week, World,
 } from './types.ts'
@@ -27,10 +28,10 @@ export function newCard(world: World, now: Now, id: Id, title: string, set: Part
   const card: Card = {
     id, title, directionId: null, parentId: null, type: null, energy: null, pull: 0,
     estimateMin: null, timebox: false, estimateGuessed: false, firstStep: '', doneWhen: '', checks: [],
-    state: 'open', until: null, due: null, at: null, remind: null, bell: null, repeat: null,
+    state: 'open', until: null, due: null, when: null, at: null, remind: null, bell: null, repeat: null,
     createdAt: now.at, touchedAt: now.at, touchedDay: today(world, now),
     doneAt: null, doneDay: null, actualMin: null, actualFrom: null, shownMin: null, excluded: false,
-    stuckWhy: null, stuckDay: null,
+    stuckWhy: null, stuckDay: null, askedDay: null,
     order: '', ...set,
   }
   return { table: 'cards', id, set: card }
@@ -112,10 +113,11 @@ export const goalOf = (world: World, card: Card): Goal | null => {
 /** Побут, здоров'я, гроші, догляд: справи сталої цілі. Межі робочих годин їх не стосуються (M-174). */
 export const isHome = (world: World, card: Card): boolean => goalOf(world, card)?.kind === 'base'
 
-/** Нерозрізана, незакрита, не чекає й не спить (або час чекання вже минув). */
-export function isLive(card: Card, day: Day): boolean {
+/** Нерозрізана, незакрита, не чекає й не спить (або час чекання вже минув, або сталося те, на що чекала). */
+export function isLive(world: World, card: Card, day: Day): boolean {
   if (card.state === 'open') return true
-  return (card.state === 'waiting' || card.state === 'sleeping') && card.until !== null && card.until <= day
+  if (card.state !== 'waiting' && card.state !== 'sleeping') return false
+  return card.until !== null ? card.until <= day : ripe(world, card, day)
 }
 
 export function energyOf(card: Card): 'light' | 'heavy' | null {
