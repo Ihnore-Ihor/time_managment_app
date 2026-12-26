@@ -1,0 +1,38 @@
+{
+  "name": "@app/plavnyk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && vite build --mode file",
+    "build:pwa": "vite build",
+    "build:file": "vite build --mode file",
+    "preview": "vite preview --port 4173",
+    "check": "tsc --noEmit",
+    "test": "vitest run",
+    "e2e": "node --test --test-concurrency=4 \"e2e/*.test.mjs\"",
+    "icons": "node scripts/icons.mjs"
+  },
+  "dependencies": {
+    "@app/cards": "*",
+    "@app/lang": "*",
+    "@app/rules": "*",
+    "@app/sync": "*",
+    "@promysel/fish3d": "*",
+    "motion": "^15.0.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "axe-core": "^4.14.1",
+    "typescript": "^5.9.0",
+    "vite": "^8.4.5",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
+  }
+}

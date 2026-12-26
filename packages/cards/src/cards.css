@@ -1,0 +1,152 @@
+@import "./tokens.css";
+@import "./looks/idea.css";
+@import "./looks/plan.css";
+@import "./looks/done.css";
+
+/* Будова, однакова для всіх матеріалів. Малюнок живе в looks/. */
+
+/* Висота смужки дій. Не успадковується: інакше кожна її зміна перераховує стилі всіх карток.
+   Кому вона потрібна всередині сцени, той пише собі й предкам до сцени «--tc-bar: inherit». */
+@property --tc-bar { syntax: "<length>"; inherits: false; initial-value: 0px; }
+
+.tc-stage {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  position: relative;
+  font: 400 17px/1.35 var(--font-text);
+  font-variant-numeric: tabular-nums lining-nums;
+  overflow-anchor: none;
+}
+.tc-stage *, .tc-stage *::before, .tc-stage *::after { box-sizing: border-box; }
+:where(.tc-stage) :where(button, input, select) { font: inherit; color: inherit; border-radius: 0; }
+:where(.tc-stage) :where(button) { margin: 0; padding: 0; border: 0; background: none; text-align: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+:where(.tc-stage) :where(p, ol, ul, h2) { margin: 0; padding: 0; }
+.tc-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.tc-warm { position: absolute; width: 1px; height: 1px; opacity: 0.01; pointer-events: none; }
+.tc-layer { position: fixed; inset: 0; z-index: 60; pointer-events: none; contain: layout style size; }
+
+/* ── Картка ── */
+/* Навколо дошки є поле 8 px для тіні й рамки фокуса (див. PAD у stage.ts). */
+.tc-stage .tc-card { position: relative; list-style: none; box-sizing: content-box; margin: -8px; padding: 8px; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; scroll-margin: 84px 0 12px; }
+.tc-shift, .tc-plank, .tc-body { position: relative; }
+.tc-plank { transition: transform 140ms var(--ease-out); }
+.tc-paint, .tc-shadow, .tc-grow, .tc-light { position: absolute; inset: 0; pointer-events: none; }
+.tc-well { position: absolute; inset: 8px; display: none; pointer-events: none; }
+.tc-light { display: none; background: var(--lamp); opacity: 0; }
+.tc-quick { position: relative; -webkit-tap-highlight-color: transparent; }
+.tc-face { position: relative; min-width: 0; }
+.tc-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines, 2); line-clamp: var(--lines, 2); overflow: hidden; overflow-wrap: anywhere; }
+.tc-goal { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+.tc-goal > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tc-hull { flex: none; display: block; width: 18px; height: 30px; }
+.tc-hull path { fill: color-mix(in srgb, currentColor 24%, transparent); }
+
+/* Натиснули: відповідь іде від самого дотику, а не від відпускання. */
+.tc-card[data-pressed] .tc-plank { transform: scale(0.985); transition-duration: 60ms; }
+.tc-card[data-lifted] > .tc-well, .tc-card[data-flying] > .tc-well { display: block; }
+.tc-card[data-lifted] .tc-plank, .tc-card[data-flying] .tc-plank { opacity: 0; }
+.tc-card[data-glow] .tc-light { display: block; }
+
+/* ── Копія, що літає ── */
+.tc-fly { position: fixed; left: 0; top: 0; will-change: transform; pointer-events: none; }
+.tc-side { position: absolute; inset: 0; }
+.tc-side > .tc-plank { height: 100%; transition: none; }
+.tc-side .tc-body { height: 100%; }
+.tc-side .tc-shadow { transition: none; }
+/* Поки картку тримають, події ловить порожній екран: не треба шукати елемент під пальцем щокадру. */
+.tc-grip { position: fixed; inset: 0; pointer-events: auto; cursor: grabbing; touch-action: none; }
+.tc-veil { position: fixed; inset: 0; pointer-events: none; }
+.tc-splash { position: fixed; left: 0; top: 0; pointer-events: none; }
+.tc-splash i { position: absolute; left: 0; top: 0; background: var(--tc-foam); }
+.tc-splash i:nth-child(3n) { background: var(--tc-foam-2); }
+.tc-splash[data-wood] i { background: var(--tc-wood-hi); }
+.tc-splash[data-wood] i:nth-child(3n) { background: var(--wood); }
+
+/* ── Фокус ── */
+.tc-stage :is(button, input, select, a):focus-visible { outline: 3px solid var(--lamp); outline-offset: 2px; }
+.tc-stage .tc-face:focus-visible { outline: none; }
+.tc-card[data-focus] .tc-plank { outline: 3px solid var(--lamp); outline-offset: 3px; }
+.tc-stage .tc-quick:focus-visible { outline-offset: -4px; }
+
+/* ── Смужка дій ── */
+.tc-bar { position: fixed; z-index: 50; left: var(--tc-bar-left, 0); right: var(--tc-bar-right, 0); bottom: var(--tc-bar-bottom, 0); color: var(--ink); --lamp: #8a4b12; transform: translateY(calc(104% + var(--tc-bar-bottom, 0px))); visibility: hidden; transition: transform 230ms var(--ease-out), visibility 0s 230ms; }
+.tc-bar[data-open] { transform: none; visibility: visible; transition-delay: 0s; }
+.tc-bar-in { display: flex; flex-direction: column; gap: 10px; max-height: min(74vh, 74dvh); overflow: auto; overscroll-behavior: contain; padding: 18px 16px max(16px, env(safe-area-inset-bottom)); background: var(--paper) url("./looks/fibre.webp"); clip-path: polygon(0 6px, 22% 0, 55% 5px, 83% 1px, 100% 6px, 100% 100%, 0 100%); animation: tc-in 140ms ease; }
+.tc-bar-in > * { flex-shrink: 0; }
+@keyframes tc-in { from { opacity: 0.35; } }
+.tc-bar-t { font: 700 20px/1.15 var(--font-head); overflow-wrap: anywhere; }
+.tc-bar-s { max-width: 62ch; color: var(--ink-2); overflow-wrap: anywhere; }
+.tc-warn { color: var(--rust-ink); }
+.tc-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.tc-acts[data-grid] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tc-btn { flex: 1 1 0; display: grid; align-content: center; min-width: 96px; min-height: 50px; padding: 5px 13px; font-weight: 600; line-height: 1.15; text-align: center; overflow-wrap: anywhere; background: color-mix(in srgb, var(--paper), var(--ink) 14%); color: var(--ink); clip-path: polygon(5px 0, 100% 2px, calc(100% - 4px) 100%, 0 calc(100% - 3px)); transition: transform 140ms var(--ease-out); }
+.tc-btn small { font-weight: 400; font-size: 15px; }
+.tc-btn[data-main] { background: var(--ink); color: var(--paper); }
+.tc-btn[data-lamp] { background: var(--lamp); color: var(--lamp-ink); }
+.tc-btn:active, .tc-size:active { transform: scale(0.97); }
+.tc-stage .tc-btn:focus-visible { outline-offset: -5px; }
+.tc-stage .tc-btn[data-main]:focus-visible { outline-color: #f0b45c; }
+.tc-link-btn { align-self: flex-start; min-height: 44px; padding: 0 4px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+
+.tc-sizes { display: flex; flex-wrap: wrap; gap: 7px; }
+.tc-size { flex: 1 1 calc(24% + var(--w) * 10%); min-height: 48px; padding: 4px 8px; font-weight: 600; text-align: center; background: color-mix(in srgb, var(--paper), var(--ink) 11%); border-bottom: 5px solid var(--brass); transition: transform 140ms var(--ease-out); }
+.tc-size[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+/* Метр розкладається: своя міра одразу, решта ланками. */
+.tc-measure { display: flex; align-items: flex-end; gap: 2px; height: 28px; }
+.tc-measure i { flex: 0 1 18px; height: 20px; background: linear-gradient(var(--ink), var(--ink)) 100% 0 / 2px 8px no-repeat, linear-gradient(var(--brass) 55%, var(--tc-brass-lo) 55%); opacity: 0; transform: translateX(-14px) rotate(-50deg); transform-origin: 0 100%; transition: transform 130ms var(--ease-out), opacity 60ms linear; }
+.tc-measure i[data-hour] { background: linear-gradient(var(--ink), var(--ink)) 100% 0 / 2px 20px no-repeat, linear-gradient(var(--brass) 55%, var(--tc-brass-lo) 55%); }
+.tc-measure i[data-own] { filter: brightness(0.86) saturate(0.8); }
+.tc-measure i[data-on] { opacity: 1; transform: none; }
+
+.tc-cut { display: contents; }
+.tc-cut ol { display: grid; gap: 6px; list-style: none; }
+.tc-cut li { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.tc-cut label { color: var(--ink-2); font-size: 16px; }
+.tc-cut :is(input, select) { min-width: 0; height: 46px; padding: 0 10px; border: 0; border-bottom: 2px solid var(--ink); background: color-mix(in srgb, var(--paper), #fff 40%); font-weight: 600; }
+
+/* Думалось → міра Майстра → вийшло. */
+.tc-chain { display: flex; list-style: none; }
+.tc-chain li { flex: 1; min-width: 0; margin-left: -5px; padding: 7px 8px 8px 16px; font: 700 20px/1.1 var(--font-head); background: color-mix(in srgb, var(--paper), var(--ink) 10%); clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 0 100%, 9px 50%); transform-origin: 20% 60%; }
+.tc-chain li:first-child { margin: 0; padding-left: 12px; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 0 100%); }
+.tc-chain small { display: block; font: 400 15px/1.2 var(--font-text); color: var(--ink-2); }
+.tc-chain li[data-fact] { background: var(--wood); color: var(--tc-wood-ink); }
+.tc-chain li[data-fact] small { color: #35200f; }
+.tc-notice { display: flex; align-items: center; gap: 12px; }
+.tc-notice p { flex: 1; }
+.tc-notice > .tc-btn { flex: none; }
+.tc-refusal { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 14px; min-height: 48px; text-align: start; color: var(--ink-2); }
+.tc-refusal b { font: 700 20px/1.15 var(--font-head); color: var(--rust-ink); }
+.tc-refusal span { font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.tc-sound { display: flex; align-items: center; gap: 12px; }
+.tc-sound .tc-btn { flex: none; }
+.tc-sound input { accent-color: var(--ink); min-height: 44px; }
+
+/* ── Одна справа ── */
+.tc-focus { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; justify-content: center; gap: 16px; padding: 20px 16px max(26px, env(safe-area-inset-bottom)); overflow: auto; background: rgb(8 18 23 / 0.94); --lamp: #f0b45c; --lamp-ink: #2a1a08; }
+.tc-big { position: relative; flex: 0 1 auto; display: grid; width: 100%; max-width: 640px; min-height: 52%; margin: 0 auto; background: #ddd6c1 url("./looks/fibre.webp"); color: #17272d; clip-path: polygon(0 5px, 45% 0, 100% 6px, calc(100% - 5px) 60%, 100% 100%, 40% calc(100% - 5px), 0 100%, 5px 40%); }
+.tc-big-wood { position: absolute; inset: 0; transform-origin: 0 50%; background: #a9835a; box-shadow: inset 0 5px 0 #d3ab7b, inset 0 -14px 0 #4e3522; transition: transform 400ms linear; }
+.tc-big-in { position: relative; display: flex; flex-direction: column; padding: 26px 24px 34px; font-weight: 600; font-size: 18px; }
+.tc-big h2 { margin: 6px 0 12px; font: 700 clamp(24px, 7vw, 34px)/1.08 var(--font-head); overflow-wrap: anywhere; }
+.tc-step { max-width: 28ch; font-weight: 400; font-size: 20px; }
+.tc-clock { margin-top: auto; padding-top: 18px; font: 700 30px/1.1 var(--font-head); }
+.tc-focus .tc-acts { width: 100%; max-width: 640px; margin: 0 auto; }
+.tc-focus .tc-btn { min-height: 60px; font-size: 20px; }
+.tc-focus .tc-btn:not([data-lamp]) { background: #1d404c; color: #f3ecd8; }
+
+@media (hover: hover) and (pointer: fine) {
+  .tc-btn:hover { filter: brightness(1.07); }
+  .tc-size:not([aria-pressed="true"]):hover { background: color-mix(in srgb, var(--paper), var(--ink) 18%); }
+}
+
+/* ── Спокійний рух і без руху ── */
+.tc-stage:not([data-motion="full"]) :is(.tc-plank, .tc-btn, .tc-size, .tc-shadow, .tc-measure i, .tc-place, .tc-quick::before) { transition-property: opacity, background-color; }
+.tc-stage:not([data-motion="full"]) .tc-measure i { transform: none; }
+.tc-stage:not([data-motion="full"]) :is(.tc-card[data-pressed] .tc-plank, .tc-btn:active, .tc-size:active) { transform: none; }
+.tc-stage:not([data-motion="full"]) .tc-bar { transform: none; opacity: 0; transition: opacity 150ms ease, visibility 0s 150ms; }
+.tc-stage:not([data-motion="full"]) .tc-bar[data-open] { opacity: 1; transition-delay: 0s; }
+.tc-stage[data-motion="none"] :is(*, *::before, *::after) { transition: none !important; }
+.tc-stage[data-motion="none"] .tc-bar-in { animation: none; }
+
+@media (forced-colors: active) {
+  .tc-paint, .tc-btn, .tc-size, .tc-bar-in { border: 1px solid; }
+  .tc-quick::before { forced-color-adjust: none; }
+}

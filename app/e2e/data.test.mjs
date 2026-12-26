@@ -1,0 +1,74 @@
+/** Дані: копія у файл і назад, дві вкладки, приклад не чіпає справжнього, файл із подвійного натискання. */
+import assert from 'node:assert/strict'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test, { after, before } from 'node:test'
+import { pathToFileURL } from 'node:url'
+import { FILE, cardOf, data, launch, person, press, ready, saved, serve, visit } from './kit.mjs'
+
+let b, site, dir
+before(async () => { [b, site] = await Promise.all([launch(), serve()]); dir = mkdtempSync(join(tmpdir(), 'plavnyk-')) })
+after(async () => { await b?.close(); await site?.stop(); rmSync(dir, { recursive: true, force: true }) })
+const settle = p => data(p, a => { a.act([{ table: 'me', id: 'me', set: { free: [240, 240, 240, 240, 240, 0, 0] } }]); a.over(null) })
+
+test('копія: зберегти у файл і повернути на чистому пристрої', async () => {
+  const one = await person(b, 'desk'), p = one.page
+  await visit(p, site.url); await settle(p)
+  await data(p, a => a.capture('Купити фарбу 30 хв\nПодзвонити Олені'))
+  await press(p, 'Налаштування')
+  const [file] = await Promise.all([p.waitForEvent('download'), press(p, 'Зберегти копію', 'dialog')])
+  const path = join(dir, 'copy.json'); await file.saveAs(path)
+  assert.match(file.suggestedFilename(), /^Плавник \d{4}-\d\d-\d\d\.json$/)
+  const [text] = await Promise.all([p.waitForEvent('download'), press(p, 'Прочитати текстом', 'dialog')])
+  await text.saveAs(join(dir, 'list.md')); assert.match(readFileSync(join(dir, 'list.md'), 'utf8'), /Купити фарбу/)
+
+  const two = await person(b, 'phone'), q = two.page
+  await visit(q, site.url)
+  await q.getByLabel('Файл копії').setInputFiles(path)
+  await q.getByText(/З копії повернуто/).first().waitFor()
+  assert.equal((await cardOf(q, 'Купити фарбу')).estimateMin, 30)
+  await saved(q); await q.reload(); await ready(q)
+  assert.ok(await cardOf(q, 'Подзвонити Олені'))
+  // Зіпсований файл нічого не ламає.
+  const bad = join(dir, 'bad.json'); writeFileSync(bad, readFileSync(path, 'utf8').slice(0, 400))
+  await press(q, 'Налаштування')
+  await q.getByLabel('Файл копії').setInputFiles(bad)
+  await q.locator('.tc-bar[data-open]').getByText(/копі/i).first().waitFor()
+  assert.ok(await cardOf(q, 'Купити фарбу'))
+  assert.deepEqual([...p.errors, ...q.errors], [])
+  await one.ctx.close(); await two.ctx.close()
+})
+
+test('дві вкладки показують те саме', async () => {
+  const { page: p, ctx } = await person(b, 'desk')
+  await visit(p, site.url); await settle(p); await saved(p)
+  const q = await ctx.newPage(); await visit(q, site.url)
+  await data(p, a => a.capture('Із першої вкладки'))
+  await q.getByText('Із першої вкладки').first().waitFor()
+  await data(q, a => a.capture('Із другої вкладки'))
+  await p.getByText('Із другої вкладки').first().waitFor()
+  await ctx.close()
+})
+
+test('приклад не торкається справжніх справ', async () => {
+  const { page: p, ctx } = await person(b)
+  await visit(p, site.url); await settle(p)
+  await data(p, a => { a.capture('Моя справжня справа'); a.demo(true); a.capture('Вигадана справа') })
+  await press(p, 'Вийти з прикладу')
+  assert.ok(await cardOf(p, 'Моя справжня справа')); assert.equal(await cardOf(p, 'Вигадана справа'), null)
+  await ctx.close()
+})
+
+test('файл, відкритий подвійним натисканням: працює й пам\'ятає без сервера', async () => {
+  const { page: p, ctx } = await person(b, 'desk'), url = pathToFileURL(FILE).href, asked = []
+  p.on('request', r => { if (/^https?:/.test(r.url())) asked.push(r.url()) })
+  await visit(p, url)
+  await settle(p); await data(p, a => a.capture('Запис у файлі')); await saved(p)
+  await p.reload(); await ready(p)
+  assert.ok(await cardOf(p, 'Запис у файлі'))
+  await press(p, 'Налаштування')
+  await p.getByText('У цьому файлі синхронізації немає').waitFor()
+  assert.deepEqual(asked, []); assert.deepEqual(p.errors, [])
+  await ctx.close()
+})

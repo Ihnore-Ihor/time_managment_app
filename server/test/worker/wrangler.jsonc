@@ -1,0 +1,17 @@
+{
+  // Лише для тестів: той самий сервер із годинником, який можна перевести.
+  "name": "planner-test",
+  "main": "./entry.ts",
+  "compatibility_date": "2026-12-01",
+  "send_metrics": false,
+  "durable_objects": {
+    "bindings": [
+      { "name": "PERSON", "class_name": "Person" },
+      { "name": "REGISTRY", "class_name": "Registry" }
+    ]
+  },
+  "exports": {
+    "Person": { "type": "durable-object", "storage": "sqlite" },
+    "Registry": { "type": "durable-object", "storage": "sqlite" }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "name": "@promysel/fish3d",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Світ програми: верф, гавань, причал, вода, «кістка в горлі». Об'єм, пікселі або плаский SVG з тих самих даних.",
+  "sideEffects": [
+    "*.css"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./volume": "./src/volume/index.ts",
+    "./fish3d.css": "./src/fish3d.css"
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "vitest run",
+    "models": "python blender/make_world.py --out src/volume/models.ts",
+    "demo": "node scripts/build-demo.mjs",
+    "e2e": "node scripts/build-demo.mjs && node test/e2e.mjs",
+    "size": "node scripts/size.mjs",
+    "shots": "node scripts/build-demo.mjs && node scripts/shots.mjs"
+  },
+  "peerDependencies": {
+    "react": ">=19 <19.4",
+    "react-dom": ">=19 <19.4"
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.188.0",
+    "esbuild": "0.28.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,177 @@
+M-001	139	GTD (Getting Things Done)	01-systems.md
+M-002	139	GTD: вивантаження всього в Inbox (capture)	01-systems.md
+M-003	139	GTD: наступна фізична дія	01-systems.md
+M-004	139	GTD: групування за контекстом	01-systems.md
+M-005	140	ZTD (Zen To Done)	01-systems.md
+M-006	140	MIT: 3 найважливіші завдання дня	01-systems.md
+M-007	141	Bullet Journal (BuJo)	01-systems.md
+M-008	141	BuJo: міграція невиконаного	01-systems.md
+M-009	142	Personal Kanban	01-systems.md
+M-010	142	WIP-ліміт для однієї людини	01-systems.md
+M-011	143	PARA Method	01-systems.md
+M-012	144	Action Method (Behance): Action Steps, References, Backburner	01-systems.md
+M-013	145	Time-Sector System	01-systems.md
+M-014	146	Autofocus (Марк Форстер)	01-systems.md
+M-015	149	Матриця Ейзенхауера	02-priorities.md
+M-016	150	Чотири покоління тайм-менеджменту (Кові)	02-priorities.md
+M-017	150	Планування тижня через соціальні ролі	02-priorities.md
+M-018	151	Метод ABCDE	02-priorities.md
+M-019	152	Принцип Парето (80/20)	02-priorities.md
+M-020	153	З’їж жабу (Eat That Frog)	02-priorities.md
+M-021	154	Метод Айві Лі	02-priorities.md
+M-022	155	Правило 1-3-5	02-priorities.md
+M-023	156	Метод Баффета 25/5	02-priorities.md
+M-024	157	MoSCoW	02-priorities.md
+M-025	158	RPM (Rapid Planning Method)	02-priorities.md
+M-026	159	POSEC Method	02-priorities.md
+M-027	159	Піраміда потреб Маслоу (основа POSEC)	02-priorities.md
+M-028	160	Pickle Jar Theory (банка з огірками)	02-priorities.md
+M-029	161	Not-To-Do List	02-priorities.md
+M-030	162	Метод 4D (Do, Delegate, Defer, Delete)	02-priorities.md
+M-031	165	Time Blocking	03-time-focus.md
+M-032	166	Timeboxing	03-time-focus.md
+M-033	167	Метод Pomodoro	03-time-focus.md
+M-034	168	Flowtime Technique	03-time-focus.md
+M-035	169	Метод 52/17	03-time-focus.md
+M-036	170	Ультрадіанні ритми (90/20)	03-time-focus.md
+M-037	171	Deep Work	03-time-focus.md
+M-038	172	Task Batching	03-time-focus.md
+M-039	173	Day Theming (тематичні дні)	03-time-focus.md
+M-040	174	Хронотипи	03-time-focus.md
+M-041	174	Біологічний прайм-тайм (BPT)	03-time-focus.md
+M-042	175	ALPEN-метод	03-time-focus.md
+M-043	175	Буфер 40% часу (правило 60:40 в ALPEN)	03-time-focus.md
+M-044	178	WOOP	04-procrastination.md
+M-045	178	Ментальне контрастування	04-procrastination.md
+M-046	178	Implementation Intentions (якщо X, то Y)	04-procrastination.md
+M-047	179	Правило 2 хвилин	04-procrastination.md
+M-048	180	Правило 5 секунд	04-procrastination.md
+M-049	181	Seinfeld Strategy (не розривай ланцюг)	04-procrastination.md
+M-050	182	Метод швейцарського сиру	04-procrastination.md
+M-051	189	Waterfall	05-traditional-pm.md
+M-052	190	V-Model	05-traditional-pm.md
+M-053	191	Spiral Model	05-traditional-pm.md
+M-054	192	RUP	05-traditional-pm.md
+M-055	193	PRINCE2	05-traditional-pm.md
+M-056	194	PMBOK (PMI)	05-traditional-pm.md
+M-057	195	Critical Path Method (CPM)	05-traditional-pm.md
+M-058	195	PERT (три точки оцінки)	05-traditional-pm.md
+M-059	198	Scrum	06-agile.md
+M-060	198	Scrum: спринт фіксованої довжини	06-agile.md
+M-061	198	Scrum: події (Planning, Daily, Review, Retrospective)	06-agile.md
+M-062	199	Kanban	06-agile.md
+M-063	199	Kanban: Cycle Time	06-agile.md
+M-064	200	Scrumban	06-agile.md
+M-065	201	XP (Extreme Programming)	06-agile.md
+M-066	201	XP: парне програмування	06-agile.md
+M-067	201	XP: розробка через тестування (TDD)	06-agile.md
+M-068	201	XP: безперервна інтеграція (CI)	06-agile.md
+M-069	201	XP: рефакторинг	06-agile.md
+M-070	202	Lean Software Development	06-agile.md
+M-071	202	Lean: останній відповідальний момент	06-agile.md
+M-072	203	FDD (Feature-Driven Development)	06-agile.md
+M-073	204	DSDM	06-agile.md
+M-074	205	Crystal	06-agile.md
+M-075	206	RAD	06-agile.md
+M-175	198	Scrum: ролі	06-agile.md
+M-176	213, 266	Story Points (бали складності)	06-agile.md
+M-177	200, 275	Тягнуча система (pull)	06-agile.md
+M-076	209	Shape Up	07-product-ops.md
+M-077	209	Shape Up: апетит замість оцінки	07-product-ops.md
+M-078	209	Shape Up: cool-down	07-product-ops.md
+M-079	209	Shape Up: без беклогу, лише pitches	07-product-ops.md
+M-080	210	Dual-Track Agile	07-product-ops.md
+M-081	211	DevOps	07-product-ops.md
+M-082	211	SRE	07-product-ops.md
+M-083	211	SRE: бюджет помилок (Error Budgets)	07-product-ops.md
+M-084	212	ITIL / ITSM	07-product-ops.md
+M-085	213	NoEstimates	07-product-ops.md
+M-086	213	Прогноз за пропускною здатністю (Throughput)	07-product-ops.md
+M-087	216	SAFe	08-scaled.md
+M-088	216	SAFe: Agile Release Train	08-scaled.md
+M-089	216	SAFe: PI Planning	08-scaled.md
+M-090	217	LeSS	08-scaled.md
+M-091	218	Nexus	08-scaled.md
+M-092	219	Spotify Model	08-scaled.md
+M-093	220	Scrum@Scale (і Scrum of Scrums)	08-scaled.md
+M-094	221	Disciplined Agile	08-scaled.md
+M-095	222	Team Topologies	08-scaled.md
+M-096	225	OKR	09-goals.md
+M-097	226	KPI	09-goals.md
+M-098	227	NCTs	09-goals.md
+M-099	228	Hoshin Kanri (матриця X)	09-goals.md
+M-100	235	Cynefin	10-systems-thinking.md
+M-101	236	Theory of Constraints	10-systems-thinking.md
+M-102	236	Drum-Buffer-Rope	10-systems-thinking.md
+M-103	237	OODA Loop	10-systems-thinking.md
+M-104	238	PDCA	10-systems-thinking.md
+M-105	239	Wardley Mapping	10-systems-thinking.md
+M-106	240	Kaizen	10-systems-thinking.md
+M-107	240	Gemba Walk	10-systems-thinking.md
+M-108	241	Six Sigma / DMAIC	10-systems-thinking.md
+M-109	242	Iceberg Model	10-systems-thinking.md
+M-110	245	Management 3.0	11-people.md
+M-111	245	Delegation Poker (7 рівнів делегування)	11-people.md
+M-112	245	Moving Motivators	11-people.md
+M-113	246	Holacracy	11-people.md
+M-114	247	Sociocracy 3.0	11-people.md
+M-115	247	Consent (згода як відсутність заперечень)	11-people.md
+M-116	248	Ситуаційне лідерство (Hersey-Blanchard)	11-people.md
+M-117	249	Radical Candor	11-people.md
+M-118	250	Модель Такмана	11-people.md
+M-119	251	П’ять вад команди (Ленсіоні)	11-people.md
+M-120	258	Теза: кожна методологія нейтралізує один із законів	12-laws.md
+M-121	260	Закон Паркінсона	12-laws.md
+M-122	261	Закон Літтла	12-laws.md
+M-123	262	Закон Брукса	12-laws.md
+M-124	263	Закон Конвея	12-laws.md
+M-125	264	Закон Гофштадтера	12-laws.md
+M-126	265	Ефект Зейгарнік	12-laws.md
+M-127	266	Закон Гудгарта	12-laws.md
+M-128	267	Закон Єркса — Додсона	12-laws.md
+M-129	270	Конструктор: одиниця часу + обмеження + зворотний зв’язок	13-synthesis.md
+M-130	274	Синтез: Паркінсон + розфокус → Shape Up	13-synthesis.md
+M-131	275	Синтез: Літтл + перевантаження → Kanban	13-synthesis.md
+M-132	276	Синтез: Зейгарнік + тривожність → GTD	13-synthesis.md
+M-133	277	Синтез: Гудгарт + брехня в оцінках → NoEstimates	13-synthesis.md
+M-134	277	Monte Carlo для прогнозу строків	13-synthesis.md
+M-135	279	Порада: обрати 2-3 закони і жорстке структурне обмеження	13-synthesis.md
+M-136	279	Приклад: час ультрадіанними енергетичними слотами	13-synthesis.md
+M-137	279	Приклад: задачі за доменами Cynefin	13-synthesis.md
+M-138	279	Приклад: завершення циклу за критерієм згоди S3	13-synthesis.md
+M-139	поза файлом	Помилка планування	14-beyond.md
+M-140	поза файлом	Прогноз за схожими справами (reference class forecasting)	14-beyond.md
+M-141	поза файлом	Розкладання справи перед оцінкою (unpacking)	14-beyond.md
+M-142	поза файлом	Якір: чому спершу власна оцінка	14-beyond.md
+M-143	поза файлом	Конструкція заборони: що програма справді може заборонити	14-beyond.md
+M-144	поза файлом	Тижнева межа годин	14-beyond.md
+M-145	поза файлом	Денна межа годин	14-beyond.md
+M-146	поза файлом	Добовий відпочинок і вихідний	14-beyond.md
+M-147	поза файлом	Вечірнє відключення від роботи	14-beyond.md
+M-148	поза файлом	Робота з телефону після роботи	14-beyond.md
+M-149	поза файлом	Короткі перерви	14-beyond.md
+M-150	поза файлом	Відпустка й тихий тиждень	14-beyond.md
+M-151	поза файлом	Коротший робочий тиждень	14-beyond.md
+M-152	поза файлом	Трудоголізм	14-beyond.md
+M-153	поза файлом	Які ознаки втоми рахувати	14-beyond.md
+M-154	поза файлом	Що робить програма, коли людина втомлена	14-beyond.md
+M-155	поза файлом	Перемикання й переривання	14-beyond.md
+M-156	поза файлом	Прокрастинація: загальна картина	14-beyond.md
+M-157	поза файлом	Аварійний запас (правило з передбаченим винятком)	14-beyond.md
+M-158	поза файлом	Доброта до себе після зриву	14-beyond.md
+M-159	поза файлом	Повернення після перерви	14-beyond.md
+M-160	поза файлом	Рівні: навіщо, що, що зараз	14-beyond.md
+M-161	поза файлом	Скільки цілей водночас	14-beyond.md
+M-162	поза файлом	Стеження за поступом	14-beyond.md
+M-163	поза файлом	Відпустити ціль	14-beyond.md
+M-164	поза файлом	Дослідження: чого бракує програмам	14-beyond.md
+M-165	поза файлом	Розповіді: список як джерело сорому	14-beyond.md
+M-166	поза файлом	Ігрові нагороди: коли шкодять	14-beyond.md
+M-167	поза файлом	Обмеження, які людина ставить собі сама	14-beyond.md
+M-168	поза файлом	Люди з СДУГ і іншим відчуттям часу	14-beyond.md
+M-169	поза файлом	Ефект нового початку	14-beyond.md
+M-170	поза файлом	Поєднати потрібне з приємним (temptation bundling)	14-beyond.md
+M-171	поза файлом	Прив’язати звичку до наявної (Tiny Habits)	14-beyond.md
+M-172	поза файлом	Робота поруч з іншою людиною (body doubling)	14-beyond.md
+M-173	поза файлом	«Ложки»: сили як бюджет (pacing)	14-beyond.md
+M-174	поза файлом	Дім, догляд і межа годин	14-beyond.md

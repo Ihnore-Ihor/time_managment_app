@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "Driftwood",
+  "short_name": "Driftwood",
+  "description": "A little shipyard for your tasks: thoughts, a day with an honest limit, goals that grow.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0c1a20",
+  "theme_color": "#0c1a20",
+  "categories": ["productivity"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Назва входить в адресу: https://<name>.<твій-піддомен>.workers.dev.
+  // Після першої публікації не змінюй: встановлені програми прив'язані до адреси.
+  "name": "plavnyk",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "send_metrics": false,
+  "preview_urls": false,
+  "durable_objects": {
+    "bindings": [
+      { "name": "PERSON", "class_name": "Person" },
+      { "name": "REGISTRY", "class_name": "Registry" }
+    ]
+  },
+  "exports": {
+    "Person": { "type": "durable-object", "storage": "sqlite" },
+    "Registry": { "type": "durable-object", "storage": "sqlite" }
+  },
+  // Файли програми віддаються без участі коду, тож не витрачають денної межі.
+  // /mcp і /.well-known потрібні Claude: там відповідає код, а не програма.
+  "assets": {
+    "directory": "./public",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/mcp", "/.well-known/*"]
+  },
+  "observability": { "enabled": false }
+}
