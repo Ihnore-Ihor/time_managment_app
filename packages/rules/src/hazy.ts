@@ -29,8 +29,15 @@ const touch = (view: View, id: Id, set: Partial<Card>): Change =>
 const active = (c: Card) => c.state === 'open' || c.state === 'waiting' || c.state === 'sleeping'
 /** Що саме відомо про дату: сама дата і чи вона вже позаду. */
 const mark = (a: Anchor) => `${a.day ?? ''}${a.over ? '!' : ''}`
-/** Людина про цю дату вже знає. Доки дати немає, домовленість спитати пізніше лишається. */
-const heard = (a: Anchor, w: When): Partial<When> => ({ told: mark(a) || null, ask: mark(a) ? null : w.ask })
+/** Коли вперше спитати про приблизний час: далекий наперед, близький на початку, той, що триває, за третину. */
+function firstAsk(day: Day, { from, to }: Span): Day | null {
+  const wait = daysBetween(day, from)
+  const ask = wait > FAR ? addDays(from, -AHEAD) : wait > 0 ? from : addDays(day, Math.min(14, Math.max(1, Math.floor(daysBetween(day, to) / 3))))
+  return to < day ? null : ask > to ? to : ask
+}
+/** Людина про цю дату вже знає: далі питати є про що лише тоді, коли справа має ще й свій приблизний час. Доки дати немає, домовленість спитати пізніше лишається. */
+const heard = (view: View, a: Anchor, w: When): Partial<When> =>
+  ({ told: mark(a) || null, ask: !mark(a) ? w.ask : w.from ? firstAsk(view.day, { from: w.from, to: w.to! }) : null })
 const planned = (view: View, id: Id): Day | null => (view.byCard.get(id) ?? []).filter(p => p.offAt === null && p.day >= view.day).map(p => p.day).sort().pop() ?? null
 
 /* ---------- що людина може сказати ---------- */
@@ -50,12 +57,11 @@ export function around(view: View, cardId: Id, span: Span): Change[] {
   if (!card || span.to < view.day || span.to < span.from) return []
   const { from, to } = span, wait = daysBetween(view.day, from), old = card.when
   if (old && waits(old) && !ripe(view.world, { ...card, when: { ...old, from: null } }, view.day)) {
-    const a = anchorOf(view.world, old, view.day)
-    return [touch(view, cardId, { state: 'waiting', until: null, when: { ...old, from, to, ...heard(a, old) }, askedDay: view.day }), ...offDays(view, cardId)]
+    const w: When = { ...old, from, to }
+    return [touch(view, cardId, { state: 'waiting', until: null, when: { ...w, ...heard(view, anchorOf(view.world, old, view.day), w), times: 0 }, askedDay: view.day }), ...offDays(view, cardId)]
   }
-  const ask = wait > FAR ? addDays(from, -AHEAD) : wait > 0 ? from : addDays(view.day, Math.min(14, Math.max(1, Math.floor(daysBetween(view.day, to) / 3))))
   return [
-    touch(view, cardId, { state: wait > 0 ? 'sleeping' : 'open', until: wait > 0 ? from : null, when: newWhen({ from, to, ask: ask > to ? to : ask }), askedDay: view.day }),
+    touch(view, cardId, { state: wait > 0 ? 'sleeping' : 'open', until: wait > 0 ? from : null, when: newWhen({ from, to, ask: firstAsk(view.day, span) }), askedDay: view.day }),
     ...(wait > 0 ? offDays(view, cardId) : []),
   ]
 }
@@ -69,7 +75,7 @@ export function waitOn(view: View, cardId: Id, on: { id: Id } | { what: string; 
   if (!card || 'id' in on && !canWaitOn(view, cardId, on.id)) return []
   const when = newWhen({ from: old?.from ?? null, to: old?.to ?? null, ...('id' in on ? { id: on.id } : { what: on.what.trim(), day: on.day ?? null }) })
   const a = anchorOf(view.world, when, view.day)
-  when.told = mark(a) || null // цю дату людина щойно бачила сама
+  Object.assign(when, heard(view, a, when)) // цю дату людина щойно бачила сама
   if (!a.day) when.ask = addDays(view.day, when.what === '' ? FIRST.reply : FIRST.wait)
   return [touch(view, cardId, { state: 'waiting', until: null, when, askedDay: view.day }), ...offDays(view, cardId)]
 }
@@ -116,7 +122,7 @@ export const link = (view: View, cardId: Id, id: Id): Change[] => {
 /** Відповідь дано іншою дією (поклали на день, назвали годину): більше сьогодні не питати. */
 export function answered(view: View, cardId: Id): Change[] {
   const w = view.world.cards[cardId]?.when
-  return [touch(view, cardId, { askedDay: view.day, ...(w && waits(w) && { when: { ...w, ...heard(anchorOf(view.world, w, view.day), w) } }) })]
+  return [touch(view, cardId, { askedDay: view.day, ...(w && waits(w) && { when: { ...w, ...heard(view, anchorOf(view.world, w, view.day), w) } }) })]
 }
 
 /** «Ще не знаю». Законна відповідь на будь-яке з запитань; наступне буде пізніше, ніж попереднє. */
@@ -127,11 +133,11 @@ export function notYet(view: View, cardId: Id): Change[] {
   const say = (when: When | null) => [touch(view, cardId, { when, askedDay: day })]
   if (!w) return say(null)
   const later = { times: w.times + 1, ask: addDays(day, STEPS[Math.min(w.times, STEPS.length - 1)]!) }
-  if (waits(w)) {
+  if (waits(w) && !(ask && SPAN.includes(ask.why))) {
     const a = anchorOf(world, w, day), told = mark(a) || null
     if (a.gone) return say({ ...w, ...later, id: null, what: a.title, told: null })
     if (ask?.why === 'match') return say({ ...w, not: [...w.not, ask.otherId!] })
-    if (ask?.why === 'clash' || ask?.why === 'known') return say({ ...w, told, ask: null })
+    if (ask?.why === 'clash' || ask?.why === 'known') return say({ ...w, ...heard(view, a, w) })
     return say({ ...w, ...later, told })
   }
   if (!w.from) return say({ ...w, ...later })
@@ -161,6 +167,7 @@ export interface Ask {
   key: string
 }
 
+const SPAN: AskWhy[] = ['begins', 'ends', 'ahead']
 const ORDER: AskWhy[] = ['clash', 'gone', 'match', 'known', 'over', 'begins', 'ends', 'ahead', 'still', 'soon', 'plain']
 /** Наслідок того, що щойно стало відомо: чекати тут нічого, питати треба, поки людина про це думає. */
 export const isNews = (a: Ask): boolean => ORDER.indexOf(a.why) <= 4
@@ -172,6 +179,10 @@ export function askAbout(view: View, c: Card): Ask | null {
   const make = (why: AskWhy, otherId: Id | null = null, when: Day | null = null, key: string = when ?? w.ask ?? ''): Ask =>
     ({ cardId: c.id, why, otherId, day: when, times: w.times, key: `ask:${c.id}:${why}:${key}` })
   const time = w.ask !== null && w.ask <= day, own = dated(c), plan = planned(view, c.id)
+  const inSpan = (): Ask | null => {
+    const left = daysBetween(day, w.to!)
+    return left < -14 ? null : make(day < w.from! ? 'ahead' : left < 0 || left <= 7 && daysBetween(w.from!, w.to!) > 14 ? 'ends' : 'begins', null, w.from)
+  }
   if (waits(w)) {
     const a = anchorOf(world, w, day)
     if (own || plan) {
@@ -180,17 +191,16 @@ export function askAbout(view: View, c: Card): Ask | null {
     }
     if (a.gone) return make('gone', w.id)
     if (a.day || a.over) {
-      if (a.over && w.from && w.from > day || w.told === mark(a) && !time) return null
+      // Відомо і коли те станеться, і приблизно коли ця справа: далі йдеться лише про неї.
+      if (w.from && (a.day !== null && w.told?.slice(0, 10) === a.day || a.over && w.from > day)) return time ? inSpan() : null
+      if (w.told === mark(a) && !time) return null
       return make(a.over ? 'over' : 'known', w.id, a.day, `${mark(a)}${w.told === mark(a) ? w.ask : ''}`)
     }
     const found = w.id === null && w.what ? matchFor(view, c, w) : null
     return found ? make('match', found.c.id, found.day, `${found.c.id}:${found.day}`) : time ? make('still', w.id) : null
   }
   if (own || plan || !time) return null
-  if (!w.from) return make('soon')
-  const left = daysBetween(day, w.to!)
-  if (left < -14) return null
-  return make(day < w.from ? 'ahead' : left < 0 || left <= 7 && daysBetween(w.from, w.to!) > 14 ? 'ends' : 'begins', null, w.from)
+  return w.from ? inSpan() : make('soon')
 }
 
 /** Усе, про що є що спитати, найважливіше перше. */

@@ -163,6 +163,25 @@ test('поклали на день наперед: екзамен пересун
   assert.equal(now(k), null)
 })
 
+test('дата екзамену відома, поїздка приблизно в серпні: про неї питають за три тижні, а не лише коли серпень настав', () => {
+  const k = new Kit('2026-05-04')
+  const exam = k.card('Останній екзамен', { estimateMin: 60 }), trip = k.card('Поїздка', { estimateMin: 60 })
+  k.do(waitOn(k.v, trip, { id: exam }))
+  k.do(tell(k.v, trip, '2026-06-10'))
+  k.do(around(k.v, trip, monthSpan('2026-08-01', 0)))
+  assert.equal(now(k), null)
+  k.open('2026-06-11')
+  assert.equal(k.c(trip).when!.from, '2026-08-01')
+  assert.equal(why(k, trip), null)
+  k.open('2026-07-13')
+  assert.equal(why(k, trip), 'ahead')
+  k.do(notYet(k.v, trip))
+  assert.equal(why(k, trip), null)
+  k.open('2026-08-03')
+  assert.ok(isLive(k.world, k.c(trip), k.v.day))
+  assert.equal(why(k, trip), 'begins')
+})
+
 test('умова словами: справа з датою, схожа на неї, знаходиться сама, але вирішує людина', () => {
   const k = new Kit('2026-05-04')
   const trip = k.card('Поїздка з друзями')
