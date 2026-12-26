@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs'
 import {
   accept, addDays, borrow, borrowDays, canFire, capacityOf, cleanStart, closeDay, dayBroke, dayState, deadlines, dropDates, finish,
   kindOf, lowPower, noteDone, openDay, opponent, place, proposeDay, returnsOf, setFree, setToday, start, stop, stuckToAsk,
-  suggestTune, welcome, workedOn, stageOf, forecastOf, look, running, placeMany, takeOff, around, hazeAsk, keysOf, nextMonth, notYet, ringing, setEvent, sleep, soon, waitOn, isLive, type Started,
+  suggestTune, welcome, workedOn, stageOf, forecastOf, look, running, placeMany, takeOff, around, hazeAsk, keysOf, nextMonth, notYet, ringing, setEvent, sleep, soon, waitOn, isLive, apply, awayHits, enough, leftOf, newCard, paceState, partly, portionOf, repeatOf, setPace, spentOn, todayParts, type Started,
 } from '../../packages/rules/src/index.ts'
 import { gauss, rng } from './people.ts'
 import { dateName, hm, Story } from './story.ts'
@@ -473,7 +473,55 @@ const names = (s: Story, p: { cardId: string; portionMin: number | null }[]) => 
   s.must('поїздка має дату, і ніхто її не вигадував', s.world.cards[trip]!.at?.day === '2026-07-14')
 }
 
+/* 18 */ {
+  const s = story('18. Тиждень до тесту, а живе людина не самим тестом', 'Лев, тест наступного вівторка. На підготовку думає десять годин. Є ще лабораторна, басейн двічі на тиждень і поїздка до бабусі на вихідні. У середу все піде не так.')
+  const mon = '2026-04-13', test = '2026-04-21'
+  s.past(mon)
+  s.to(mon, 9 * 60).head('за вісім днів до тесту').open()
+  const prep = s.write('Підготовка до тесту', { type: 'assembly', estimateMin: 600, due: test }), lab = s.write('Лабораторна', { type: 'craft', estimateMin: 90, due: '2026-04-17' }), swim = s.write('Басейн', { type: 'routine', estimateMin: 60, repeat: repeatOf({ times: 2 }) })
+  s.put(prep)
+  const c = setPace(s.v, prep, { min: null, days: null }), first = (r => (r.ok ? r.changes : []))(place(look(apply(s.world, c), s.v.now), prep))
+  s.tap('вибирає «потроху»', [...c, ...first])
+  const share = portionOf(s.v, s.world.cards[prep]!)
+  s.see(`${hm(share)} сьогодні; далі ${paceState(s.v, s.world.cards[prep]!)!.days.slice(1).filter(d => d.min).map(d => hm(d.min)).join(', ')}`).table()
+  s.must('день не став повним самою підготовкою', share < capacityOf(s.v).min)
+  const trip = s.id(), weekend = { day: '2026-04-18', to: '2026-04-19', min: 720, roadMin: 0, noHour: true }
+  s.tap('пише «До бабусі з 18 до 19 квітня»', [newCard(s.world, s.v.now, trip, 'До бабусі')], 1).do(setEvent(s.v, trip, weekend))
+  s.must('поїздка не зачепила жодного строку й жодної справи', awayHits(s.v, trip, weekend).due.length === 0)
+  const did: Record<string, number> = {}
+  const study = (min: number) => { s.do(must(start(s.v, prep, s.id))); s.wait(min); s.tap(`вчиться ${hm(min)} і каже «решту потім»`, enough(s.v, prep, s.id), 2); did[s.v.day] = min }
+  study(share)
+  for (const [d, what] of [['2026-04-14', 'study'], ['2026-04-15', 'lost'], ['2026-04-16', 'half'], ['2026-04-17', 'study'], ['2026-04-18', 'trip'], ['2026-04-19', 'trip'], ['2026-04-20', 'study']] as const) {
+    s.to(d, 9 * 60).head(what === 'lost' ? 'зуб, поліклініка, нічого не вийшло' : what === 'trip' ? 'у бабусі' : '').open()
+    if (what === 'trip') { s.must('у ці дні програма нічого не пропонує', proposeDay(s.v).length === 0 && todayParts(s.v).length === 0); continue }
+    const p = proposeDay(s.v), part = p.find(x => x.cardId === prep)?.costMin ?? 0
+    s.see(`пропозиція: ${names(s, p)}`)
+    s.must('пропозиція вміщається в межу дня', p.reduce((t, x) => t + x.costMin, 0) <= capacityOf(s.v).min + 5)
+    if (what === 'lost') { s.note('телефон більше не відкривали'); continue }
+    if (d === '2026-04-16') s.must(`після пропуску частка не подвоїлась: ${hm(part)} проти ${hm(share)}`, part <= share * 1.4)
+    s.tap('«покласти все»', accept(s.v, p))
+    if (what === 'half') {
+      s.wait(40).tap('«решту потім» → скільки ще: «десь половина»', partly(s.v, prep, 'half', s.id), 2)
+      s.see(`зроблено ${hm(s.v.spent.get(prep)!)}, лишилось приблизно ${hm(leftOf(s.v, s.world.cards[prep]!))}`)
+    } else study(Math.max(15, part))
+    if (d === '2026-04-14' || d === '2026-04-20') s.work(Object.values(s.world.cards).find(x => x.title === s.name(swim) && isLive(s.world, x, d))!.id, 60, 'about')
+    if (d === '2026-04-17') s.work(lab, 100)
+  }
+  s.must('поїздка закрилась сама й нікуди не проситься', s.world.cards[trip]!.state === 'done')
+  const state = s.world.cards[prep]!, rest = leftOf(s.v, state)
+  s.see(`до тесту лишилось ${hm(rest)} із приблизно ${hm(s.v.spent.get(prep)! + rest)}`)
+  s.must('напередодні лишилось не більше години', rest <= 60)
+  s.must('жодного дня понад межу', Object.keys(did).every(d => spentOn(s.v, prep, d) <= 240 + 5))
+  s.must('підготовку ніхто не закрив раніше, ніж сама людина', state.state === 'open')
+}
+
 const NOTES: Record<string, [string, string, string, string]> = {
+  "18. ": [
+    "«Готуватись до тесту» стоїть у блокноті одним рядком на кожен день тижня. Скільки саме сьогодні, доведеться вирішувати щоранку, а після пропущеної середи рахувати заново.",
+    "Якби в четвер побачила подвійну норму або червоне «прострочено». Або якби щодня просили сказати, скільки відсотків зроблено.",
+    "Частка на день рахується сама, пропущена середа розійшлась по решті днів, поїздка просто вільна. Запитань про залишок лише одне, і те на вимогу людини.",
+    "Програма ділить час, а не матеріал: які саме теми сьогодні, вона не знає. І якщо перша оцінка хибна вдвічі, це видно лише тоді, коли людина скаже, скільки лишилось."
+  ],
   "1. ": [
     "Список на середу складено вчора бадьорою Олею: чотири рядки, два важкі. Блокнот не вміє стати легшим, тож або вона його не відкриє, або перепише все на четвер і принесе туди ж провину.",
     "Якщо «мало сил» сховано в меню або після «досить» з'явиться підсумок «1 з 4». Обидва місця записано у вимоги до екрана.",

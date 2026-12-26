@@ -93,6 +93,7 @@ export class Story {
       switch (x.kind) {
         case 'swap': return `зняти «${x.cardIds.map(this.name).join('» і «')}»`
         case 'bite': return `взяти шматок ${hm(x.portionMin)}`
+        case 'pace': return `потроху: сьогодні ${hm(x.portionMin)}, решта ще на ${x.days - 1} дн.`
         case 'cut': return 'розрізати'
         case 'push': return `усе одно взяти (завтра менше на ${hm(x.tomorrowLessMin)})`
         case 'later': return `на ${WEEK[weekday(x.day)]}`

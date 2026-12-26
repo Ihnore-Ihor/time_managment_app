@@ -2,7 +2,7 @@ import { roundMin } from './forecast.ts'
 import {
   capacityOf, countedOn, dayState, kindOf, levelOf, loadOf, usualFree, type Level,
 } from './capacity.ts'
-import { calendarDay, eventDay, eventDays, eventEnd, isAhead, isEventOn, isLong, moveEvent, rollEvents } from './event.ts'
+import { calendarDay, endTrips, eventDay, eventDays, eventEnd, isAhead, isEventOn, isLong, moveEvent, rollEvents } from './event.ts'
 import { firstPace, isPaceDay, metToday, paceState, PIECE, portionOf, sizeOn } from './pace.ts'
 import { fixedTurns, onDays, perWeek, rollRepeats } from './turns.ts'
 import { addDays, daysBetween, instantOf, weekday, weekOf } from './time.ts'
@@ -214,7 +214,10 @@ function paceFor(view: View, card: Card, day: Day): Option | null {
   const as: Card = { ...card, pace: firstPace(card) }
   const portionMin = sizeOn(view, as, day)
   if (portionMin === null || portionMin > roomFor(view, card, day) + TOLERANCE) return null
-  return { kind: 'pace', portionMin, days: paceState(view, as)!.days.filter(d => d.min > 0).length }
+  const days = paceState(view, as)!.days.filter(d => d.min > 0).length
+  // На два дні досить «шматка»: другий такий самий вихід лише додає вибору. Інша річ, коли в один день справа не вміститься ніяк.
+  if (days < 3 && leftOf(view, card) <= capacityOf(view, day).min) return null
+  return { kind: 'pace', portionMin, days }
 }
 
 /** Скільки місця є саме для цієї справи: побут має ще й своє окреме. */
@@ -658,7 +661,7 @@ export function openDay(view: View): Change[] {
     }
   }
   // Подія цього дня лягає на аркуш сама. Знята рукою вдруге не вертається.
-  const moved = [...rollEvents(view.world, view.day), ...rollRepeats(view.world, view.day)]
+  const moved = [...rollEvents(view.world, view.day), ...endTrips(view.world, view.day, view.now.at), ...rollRepeats(view.world, view.day)]
   changes.push(...moved)
   const world = apply(view.world, moved)
   for (const { id } of liveCards(view)) {

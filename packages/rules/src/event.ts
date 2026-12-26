@@ -60,3 +60,14 @@ export function rollEvents(world: World, day: Day): Change[] {
   }
   return out
 }
+
+/** Поїздка скінчилась: робити з нею більше нічого, тож вона закривається сама останнім своїм днем. */
+export function endTrips(world: World, day: Day, now: Ms): Change[] {
+  const out: Change[] = []
+  for (const id in world.cards) {
+    const c = world.cards[id]!
+    if (c.repeat || !isLong(world, c.at) || eventEnd(world, c.at) >= day || !(c.state === 'open' || c.state === 'waiting' || c.state === 'sleeping')) continue
+    out.push({ table: 'cards', id, set: { state: 'done', until: null, doneAt: now, doneDay: eventEnd(world, c.at), actualMin: null, actualFrom: null } })
+  }
+  return out
+}

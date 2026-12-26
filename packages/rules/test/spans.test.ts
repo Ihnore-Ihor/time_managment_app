@@ -319,6 +319,17 @@ test('сказаний залишок діє й на строк, і на час�
   assert.equal(portionOf(k.v, k.c(id)), 85)
 })
 
+test('поїздка минула: закрилась сама останнім своїм днем і серед справ більше не стоїть', () => {
+  const k = new Kit(MON), id = k.card('Карпати'), g = k.card('Гості', { estimateMin: 60 })
+  k.do(setEvent(k.v, id, trip(TUE, THU))); k.do(setEvent(k.v, g, trip(TUE, WED, { along: true })))
+  k.open(THU); k.do(openDay(k.v))
+  assert.equal(k.c(id).state, 'open', 'останній день ще триває'); assert.equal(k.c(g).state, 'done')
+  k.open(FRI); k.do(openDay(k.v))
+  assert.deepEqual([k.c(id).state, k.c(id).doneDay, k.c(id).actualMin], ['done', THU, null])
+  assert.ok(!proposeDay(k.v).some(p => p.cardId === id))
+  assert.deepEqual(openDay(k.v), [], 'повторний виклик нічого не міняє')
+})
+
 /* ---------- ритми ---------- */
 
 const wd = (days: number[], from: Repeat['from'] = 'calendar'): Repeat => ({ everyDays: 3, from, days })

@@ -1,6 +1,6 @@
 /** Картки для показу: правила рахують числа, тут вони стають тим, що вміє малювати packages/cards. */
 import {
-  ageOf, capacityOf, clockOf, doneInWeek, eventDay, isEventOn, dayState, daysBetween, forecastOf, goalAwake, isLive, isLong, isOpen, leftOf, loadOf, place, placementId, returnsOf, sizeOn, stageOf, timer, waits, weekOf,
+  ageOf, capacityOf, clockOf, doneInWeek, eventDay, isEventOn, dayState, daysBetween, fixedTurns, forecastOf, goalAwake, isLive, isLong, isOpen, leftOf, loadOf, place, placementId, returnsOf, sizeOn, stageOf, timer, waits, weekOf,
   type Capacity, type Card, type Day, type DayState, type Id, type View, type World,
 } from '@app/rules'
 import type { CardView, Fit, GoalRef } from '@app/cards'
@@ -16,7 +16,9 @@ function goalRef(world: World, card: Card): GoalRef | null {
   const dirs = w.goal.kind === 'base' ? [] : dirsOf(world, w.goal.id), index = dirs.findIndex(d => d.id === w.direction.id)
   return { id: w.goal.id, name: w.goal.title, part: w.direction.title, index: index < 0 ? null : index, of: dirs.length || null }
 }
-const soon = (view: View, card: Card): string | null => (card.at ? lower(eventWhen(card.at, clockOf(view.now.at, view.now.zone).day)) : card.due && daysBetween(view.day, card.due) < 14 ? lower(tillDay(card.due, view.day)) : null)
+/** Черга тижневого ритму не є строком: свого дня «сьогодні», а пропущена просто плаває до наступної. */
+const turnWord = (view: View, card: Card): string | null | undefined => (!card.at && card.due && card.due <= view.day && card.repeat && !card.repeat.date && fixedTurns(card.repeat) ? card.due === view.day ? t('сьогодні', 'today') : null : undefined)
+const soon = (view: View, card: Card): string | null => turnWord(view, card) !== undefined ? turnWord(view, card)! : (card.at ? lower(eventWhen(card.at, clockOf(view.now.at, view.now.zone).day)) : card.due && daysBetween(view.day, card.due) < 14 ? lower(tillDay(card.due, view.day)) : null)
 
 /* ---------- аркуш ---------- */
 
