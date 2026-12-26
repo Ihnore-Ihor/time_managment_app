@@ -7,10 +7,10 @@
  * Описи англійською, бо їх читає модель; людина бачить лише `title`.
  */
 import {
-  addDays, apply, canWake, cut, dayRec, dayState, daysBetween, deadlines, energyOf, eventDay, finish, forecastOf, goalDates, goalOf, goalState,
+  addDays, anchorOf, apply, around, canWaitOn, canWake, cut, dayRec, dayState, daysBetween, deadlines, energyOf, eventDay, finish, forecastOf, goalDates, goalOf, goalState, hazeAsk,
   instantAt, isLive, laterDay, look, minuteOfDay, newCard, newDirection, newGoal, noteDone, place, placementId, proposeDay, reopen, restore, running, scoreOf,
-  setEvent, sleep, takeOff, waitFor, weekday,
-  type Card, type Change, type Clock, type Day, type Goal, type Happening, type Id, type NewId, type Option, type View,
+  setEvent, sleep, soon, takeOff, tell, waitFor, waitOn, waits, weekday,
+  type AskWhy, type Card, type Change, type Clock, type Day, type Goal, type Happening, type Id, type NewId, type Option, type View,
 } from "../../packages/rules/src/index.ts";
 import { hhmm } from "../../packages/lang/src/days.ts";
 import type { Language } from "../../packages/sync/src/protocol.ts";
@@ -126,12 +126,34 @@ function tidy<T extends object>(value: T): T {
 }
 
 const oneLine = (value: string) => value.replace(/\s+/g, " ");
-const statusOf = (view: View, card: Card) => (isLive(card, view.day) ? "open" : card.state === "released" ? "let_go" : card.state);
+const statusOf = (view: View, card: Card) => (isLive(view.world, card, view.day) ? "open" : card.state === "released" ? "let_go" : card.state);
 const plannedOn = (view: View, cardId: Id) => (view.byCard.get(cardId) ?? []).filter((p) => p.offAt === null && p.day >= view.day).sort((a, b) => (a.day < b.day ? -1 : 1));
 
-const clockInfo = (at: Clock) => ({ day: at.day, time: hhmm(at.min) });
+const clockInfo = (at: Clock & Partial<Happening>) => (at.noHour ? { day: at.day } : { day: at.day, time: hhmm(at.min) });
 const readClock = (at: Args): Clock => ({ day: at["day"], min: Number(at["time"].slice(0, 2)) * 60 + Number(at["time"].slice(3)) });
-const readEvent = (at: Args): Happening => ({ ...readClock(at), roadMin: at["travel_min"] ?? 0 });
+/** Без години: відомий лише день. */
+const readEvent = (at: Args): Happening => (at["time"] ? { ...readClock(at), roadMin: at["travel_min"] ?? 0 } : { day: at["day"], min: 720, roadMin: 0, noHour: true });
+
+/** Що відомо про час справи, у якої дня немає. */
+function whenInfo(view: View, card: Card): object | null {
+  const w = card.when;
+  if (!w) return card.state === "sleeping" && !card.until ? { someday: true } : null;
+  const awaited = waits(w) ? anchorOf(view.world, w, view.day) : null;
+  return tidy({
+    from: w.from, to: w.to, after_id: w.id, after: awaited?.title, waiting_for_reply: w.id === null && w.what === "",
+    awaited_on: awaited?.day, already_happened: awaited?.over, awaited_let_go: awaited?.gone, important: !awaited && !w.from,
+  });
+}
+
+/** Те саме запитання, яке програма поставила б людині сама. */
+const ASKS: Record<AskWhy, string> = {
+  clash: "what it waits for has moved and is now later than the task itself", gone: "what it was waiting for was let go",
+  match: "a task with a date looks like what it is waiting for; if the person confirms, set when.after_id to it",
+  known: "the date of what it waits for is now known: when will this one be, even roughly?", over: "what it was waiting for is behind: what now?",
+  begins: "its rough time has come: pick a day?", ends: "its rough time is nearly over: move it, pick a day or let it float?",
+  ahead: "its rough time is coming up: is there anything to arrange ahead?", still: "is there a date or a reply yet?",
+  soon: "it matters and has no day yet: pick a day or a small first step?", plain: "it has been floating with no day for a while: is that right?",
+};
 
 function taskInfo(view: View, card: Card): object {
   const goal = goalOf(view.world, card);
@@ -140,13 +162,13 @@ function taskInfo(view: View, card: Card): object {
     id: card.id, title: card.title, status: statusOf(view, card),
     estimate_min: card.estimateMin, forecast_min: open ? forecastOf(view, card).min : null,
     spent_min: Math.round(view.spent.get(card.id) ?? 0) || null,
-    due: card.due, event: card.at && tidy({ ...clockInfo(card.at), travel_min: card.at.roadMin || null }),
+    due: card.due, when: open ? whenInfo(view, card) : null, event: card.at && tidy({ ...clockInfo(card.at), travel_min: card.at.roadMin || null }),
     remind_before_min: card.remind, never_reminds: card.remind?.length === 0, remind_at: open && card.bell ? clockInfo(card.bell) : null,
     planned_on: open ? plannedOn(view, card.id).map((p) => p.day) : [],
     goal: goal?.title, goal_asleep: goal?.state === "asleep", section_id: card.directionId, section: card.directionId ? view.world.directions[card.directionId]?.title : null,
     energy: energyOf(card), first_step: card.firstStep, done_when: card.doneWhen,
     steps: card.checks.map((step) => tidy({ id: step.id, title: step.title, done: step.done })),
-    repeat_every_days: card.repeat?.everyDays, until: open && !isLive(card, view.day) ? card.until : null, done_on: card.doneDay, actual_min: card.actualMin,
+    repeat_every_days: card.repeat?.everyDays, until: open && !isLive(view.world, card, view.day) ? card.until : null, done_on: card.doneDay, actual_min: card.actualMin,
   });
 }
 
@@ -239,8 +261,24 @@ function badDay(view: View, day: Day | null | undefined, name: string): string |
 /** Година, що вже минула, не подзвонить: краще сказати про це одразу. */
 function badClock(view: View, at: Args | null | undefined, name: string): string | null {
   if (!at) return null;
-  return badDay(view, at["day"], `${name}.day`) ?? (instantAt(view.world, readClock(at), view.now.zone) <= view.now.at
+  return badDay(view, at["day"], `${name}.day`) ?? (at["time"] && instantAt(view.world, readClock(at), view.now.zone) <= view.now.at
     ? `${name}: ${at["day"]} ${at["time"]} has already passed, it is ${view.day} ${hhmm(minuteOfDay(view.now))} for the person. Nothing was changed.` : null);
+}
+
+/** Приблизний час і чекання. Нічого з цього не є строком, тож і помилитись тут можна небагато чим. */
+function badWhen(view: View, when: Args | null | undefined, cardId: Id | null, name: string): string | null {
+  if (!when) return null;
+  const say = (text: string) => `${name}: ${text}. Nothing was changed.`;
+  const kinds = ["after_id", "after", "waiting_for_reply", "important", "someday"].filter((key) => when[key]);
+  if (kinds.length > 1) return say(`choose one of ${kinds.join(", ")}`);
+  if (!when["from"] !== !when["to"]) return say("from and to go together");
+  if (when["from"] && (kinds[0] === "important" || kinds[0] === "someday")) return say(`a rough period already says more than ${kinds[0]}, leave ${kinds[0]} out`);
+  if (when["from"] && when["to"] < when["from"]) return say("to is before from");
+  const known = cardId ? view.world.cards[cardId]!.when : null;
+  if (when["awaited_on"] && !["after_id", "after", "waiting_for_reply"].includes(kinds[0] ?? "") && !(known && waits(known))) return say("awaited_on needs something to wait for: after_id or after");
+  if (!when["from"] && kinds.length === 0 && !when["awaited_on"]) return say("say at least one thing, or null to clear it");
+  if (when["after_id"] && !canWaitOn(view, cardId ?? "", when["after_id"])) return say(`"${when["after_id"]}" is not an open task or goal that this one can wait for`);
+  return badDay(view, when["to"], `${name}.to`) ?? badDay(view, when["awaited_on"], `${name}.awaited_on`);
 }
 
 function badSection(view: View, sectionId: Id | null | undefined): string | null {
@@ -273,6 +311,17 @@ class Steps {
   }
 }
 
+/** Записати, що відомо про час справи. null: нічого, звичайна справа без дня. */
+function setWhen(steps: Steps, cardId: Id, when: Args | null): void {
+  if (when === null) { steps.add([{ table: "cards", id: cardId, set: { when: null, state: "open", until: null, ...touched(steps.view) } }]); return; }
+  if (when["someday"]) steps.add(sleep(steps.view, cardId, null));
+  if (when["important"]) steps.add(soon(steps.view, cardId));
+  if (when["from"]) steps.add(around(steps.view, cardId, { from: when["from"], to: when["to"] }));
+  if (when["after_id"]) steps.add(waitOn(steps.view, cardId, { id: when["after_id"] }));
+  if (when["after"] || when["waiting_for_reply"]) steps.add(waitOn(steps.view, cardId, { what: when["after"] ? oneLine(when["after"]) : "" }));
+  if (when["awaited_on"]) steps.add(tell(steps.view, cardId, when["awaited_on"]));
+}
+
 const daysOf = (view: View, days: Iterable<Day | null | undefined>) => [...new Set(days)].filter((day): day is Day => !!day).sort().map((day) => dayInfo(view, day));
 
 // ── Дії ──────────────────────────────────────────────────────────────────
@@ -281,9 +330,20 @@ const ENERGY: Shape = { type: "string", enum: ["light", "heavy"], description: "
 const DUE = "Real deadline, YYYY-MM-DD. Not the day to work on it.";
 const EVENT = object({
   day: date("Calendar day, YYYY-MM-DD."),
-  time: time("When it starts, 24-hour local time of the person, HH:MM."),
+  time: time("When it starts, 24-hour local time of the person, HH:MM. Leave out if only the day is known."),
   travel_min: int(0, 1440, "How long it takes to get there. The reminder comes before leaving, not before the start."),
-}, ["day", "time"]);
+}, ["day"]);
+const WHEN = object({
+  from: date("Start of a rough period, YYYY-MM-DD: \"in February\" is 1 to 28 February, \"in the summer\" is 1 June to 31 August."),
+  to: date("End of the rough period. It is not a deadline."),
+  after_id: id("It can only start after this task or goal, by id. If the awaited task is missing, add it first."),
+  after: text(200, "The same in words, with the linking word, in the person's language: \"after the last exam\", \"when I get paid\"."),
+  waiting_for_reply: { type: "boolean", description: "Waiting for other people, and nobody knows when they answer." },
+  awaited_on: date("The day of the awaited thing, once it is known. It is saved on the awaited task or goal itself, so everything else waiting for it learns it too."),
+  important: { type: "boolean", description: "It matters and must not get lost, but there is no day. The app asks about it now and then, more and more rarely." },
+  someday: { type: "boolean", description: "A dream or an idea. The app never asks about it." },
+});
+const WHEN_IS = "What is known about the time of a task that has no exact day. Use it instead of inventing a day or a deadline.";
 const EVENT_IS = "Something that happens at a fixed time: an appointment, a call, a train. Not a time the person would like to work. It takes its place on that day even if the day is full, and the app reminds about it.";
 const REMIND_AT = object({ day: date("Calendar day, YYYY-MM-DD."), time: time("24-hour local time of the person, HH:MM.") }, ["day", "time"]);
 const REMIND_AT_IS = "One reminder about this task at an exact time. Only when the person asked to be reminded.";
@@ -293,7 +353,7 @@ export const TOOLS: readonly Tool[] = [
   {
     name: "get_plan", reads: true,
     title: { uk: "Подивитися план", en: "Look at the plan" },
-    description: "Shows the person's local date and time, and for each day its time limit, free minutes and planned tasks in order. Also shows the running timer and deadlines that will not fit. Use it before planning, and to answer questions about a day or a week.",
+    description: "Shows the person's local date and time, and for each day its time limit, free minutes and planned tasks in order. Also shows the running timer, deadlines that will not fit, and one_question: the one thing the app itself would ask now about a task with no exact day. Bring it up only if it fits the conversation. Use it before planning, and to answer questions about a day or a week.",
     input: object({
       from: date("First day, YYYY-MM-DD. Default: today. Past days show what was done."),
       days: int(1, 14, "How many days to show. Default: 1."),
@@ -307,7 +367,7 @@ export const TOOLS: readonly Tool[] = [
           ...dayInfo(view, each),
           tasks: cards.filter((row) => view.world.cards[row.cardId]).sort((a, b) => at(a.cardId) - at(b.cardId)).map((row) => {
             const card = view.world.cards[row.cardId]!;
-            return tidy({ id: card.id, title: card.title, starts: card.at && eventDay(view.world, card.at) === each ? hhmm(card.at.min) : null, min: row.costMin, portion_min: row.portionMin, done: row.done, spent_min: Math.round(row.workedMin) || null, due: card.due, goal: goalOf(view.world, card)?.title });
+            return tidy({ id: card.id, title: card.title, starts: card.at && eventDay(view.world, card.at) === each ? (card.at.noHour ? "some time that day" : hhmm(card.at.min)) : null, min: row.costMin, portion_min: row.portionMin, done: row.done, spent_min: Math.round(row.workedMin) || null, due: card.due, goal: goalOf(view.world, card)?.title });
           }),
           suggested: suggest && each >= view.day
             ? proposeDay(view, undefined, [], each).map((pick) => tidy({ id: pick.cardId, title: view.world.cards[pick.cardId]!.title, min: pick.costMin, portion_min: pick.portionMin, why: pick.why })) : [],
@@ -318,10 +378,12 @@ export const TOOLS: readonly Tool[] = [
         data: () => {
           const live = running(view.world);
           const time = minuteOfDay(view.now);
+          const ask = hazeAsk(view);
           return tidy({
             today: view.day, weekday: WEEKDAYS[weekday(view.day)], time: `${String(Math.floor(time / 60)).padStart(2, "0")}:${String(time % 60).padStart(2, "0")}`, zone: view.now.zone.replace("Europe/Kiev", "Europe/Kyiv"), // Chrome досі каже давню назву
             days: Array.from({ length: days as number }, (_, n) => day(addDays(from, n))),
             running: live && { id: live.cardId, title: view.world.cards[live.cardId]?.title, min: Math.max(0, Math.round((view.now.at - live.start) / 60_000)) },
+            one_question: ask && tidy({ id: ask.cardId, title: view.world.cards[ask.cardId]!.title, ask: ASKS[ask.why], other_id: ask.otherId, date: ask.day }),
             deadlines_that_do_not_fit: deadlines(view).filter((risk) => risk.state === "short")
               .map((risk) => ({ due: risk.due, short_by_min: risk.shortMin, tasks: risk.cardIds.slice(0, 10).map((each) => view.world.cards[each]!.title) })),
           });
@@ -375,6 +437,7 @@ export const TOOLS: readonly Tool[] = [
         day: date("Day to work on it, YYYY-MM-DD, today or later."),
         due: date(DUE),
         event: { ...EVENT, description: EVENT_IS },
+        when: { ...WHEN, description: WHEN_IS },
         remind_at: { ...REMIND_AT, description: REMIND_AT_IS },
         remind_before_min: REMIND_BEFORE,
         section_id: id("Section of a goal, from list_goals. Leave out for a task on its own."),
@@ -392,6 +455,8 @@ export const TOOLS: readonly Tool[] = [
         const problem = badDay(view, task["day"], `tasks[${n}].day`) ?? badDay(view, task["due"], `tasks[${n}].due`) ?? badSection(view, task["section_id"])
           ?? badClock(view, task["event"], `tasks[${n}].event`) ?? badClock(view, task["remind_at"], `tasks[${n}].remind_at`)
           ?? (task["event"] && task["day"] ? `tasks[${n}]: an event has its own day, leave out day. Nothing was changed.` : null)
+          ?? badWhen(view, task["when"], null, `tasks[${n}].when`)
+          ?? (task["when"] && (task["day"] || task["event"] || task["done"]) ? `tasks[${n}]: when is for a task with no exact day, leave out day, event and done. Nothing was changed.` : null)
           ?? (task["done"] && (task["event"] || task["remind_at"]) ? `tasks[${n}]: a done task cannot have event or remind_at. Nothing was changed.` : null)
           ?? (task["done"] && task["day"] ? `tasks[${n}]: done is for today, it cannot have a day. Nothing was changed.` : null)
           ?? (task["actual_min"] && !task["done"] ? `tasks[${n}]: actual_min needs done. Nothing was changed.` : null);
@@ -425,6 +490,11 @@ export const TOOLS: readonly Tool[] = [
           made.set(task, { id: taskId, note: { event: clockInfo(at) } });
           continue;
         }
+        if (task["when"]) {
+          setWhen(steps, taskId, task["when"]);
+          made.set(task, { id: taskId, note: { when: whenInfo(steps.view, steps.view.world.cards[taskId]!) } });
+          continue;
+        }
         const day = task["day"] as Day | undefined;
         if (!day) { made.set(task, { id: taskId, note: { unplanned: true } }); continue; }
         const laid = lay(steps.view, taskId, day, null, n);
@@ -445,7 +515,7 @@ export const TOOLS: readonly Tool[] = [
             const card = after.world.cards[taskId]!;
             return tidy({ id: taskId, title: card.title, forecast_min: card.state === "done" ? null : forecastOf(after, card).min, ...note });
           }),
-          days: daysOf(after, (tasks as Args[]).map((task) => (task["done"] ? view.day : task["event"] ? eventDay(view.world, readClock(task["event"])) : task["day"]))),
+          days: daysOf(after, (tasks as Args[]).map((task) => (task["done"] ? view.day : task["event"] ? eventDay(view.world, readEvent(task["event"])) : task["day"]))),
         }),
       };
     },
@@ -460,6 +530,7 @@ export const TOOLS: readonly Tool[] = [
       estimate_min: clearable(int(1, 1440, "The person's own estimate.")),
       due: clearable(date(DUE)),
       event: { ...clearable(EVENT), description: `${EVENT_IS} Give all of it to move the event; null makes it an ordinary task.` },
+      when: { ...clearable(WHEN), description: `${WHEN_IS} Give awaited_on alone when the awaited date becomes known. null: nothing is known, an ordinary unplanned task.` },
       remind_at: { ...clearable(REMIND_AT), description: `${REMIND_AT_IS} null cancels it.` },
       remind_before_min: { ...clearable(REMIND_BEFORE), description: `${REMIND_BEFORE.description} null: back to the person's settings.` },
       section_id: clearable(id("Section of a goal, from list_goals.")),
@@ -480,6 +551,9 @@ export const TOOLS: readonly Tool[] = [
       const problem = (args["due"] !== card.due ? badDay(view, args["due"], "due") : null) ?? badSection(view, args["section_id"]);
       if (problem) return problem;
       if (card.state === "done" && (args["event"] || args["remind_at"])) return "The task is already done: there is nothing to remind about. Reopen it with set_task_status first. Nothing was changed.";
+      if (args["when"] !== undefined && (card.state === "done" || args["event"])) return "when is for an open task with no exact day. Nothing was changed.";
+      const vague = badWhen(view, args["when"], card.id, "when") ?? (args["when"] ? busy(view, card) : null);
+      if (vague) return vague;
       const late = badClock(view, args["event"], "event") ?? badClock(view, args["remind_at"], "remind_at");
       if (late) return late;
       const set: Partial<Card> = {};
@@ -508,10 +582,11 @@ export const TOOLS: readonly Tool[] = [
         if (set.checks.length > 40) return "A task can hold 40 steps. Split it with split_task. Nothing was changed.";
       }
       const event = args["event"] === undefined ? undefined : args["event"] && readEvent(args["event"]);
-      if (Object.keys(set).length === 0 && event === undefined) return "Nothing to change: give at least one field besides id.";
+      if (Object.keys(set).length === 0 && event === undefined && args["when"] === undefined) return "Nothing to change: give at least one field besides id.";
       const steps = new Steps(view);
       steps.add([{ table: "cards", id: card.id, set: { ...set, ...touched(view) } }]);
       if (event !== undefined) steps.add(card.state === "done" ? [{ table: "cards", id: card.id, set: { at: null } }] : setEvent(steps.view, card.id, event));
+      if (args["when"] !== undefined) setWhen(steps, card.id, args["when"]);
       return { changes: steps.changes, data: (after) => tidy({ task: taskInfo(after, after.world.cards[card.id]!), days: event && daysOf(after, [eventDay(after.world, event)]) }) };
     },
   },
@@ -554,12 +629,12 @@ export const TOOLS: readonly Tool[] = [
   {
     name: "set_task_status",
     title: { uk: "Позначити справу", en: "Mark a task" },
-    description: "Marks one task: done; open again; waiting for somebody until a day; or sleeping, put aside until a day or until the person returns to it. A repeating task that is done comes back by itself.",
+    description: "Marks one task: done; open again; waiting for somebody; or sleeping, put aside until a day or for \"someday\". A repeating task that is done comes back by itself.",
     input: object({
       id: id("Task id."),
       status: { type: "string", enum: ["done", "open", "waiting", "sleeping"] },
       actual_min: int(1, 1440, "Only with done: how long it really took, if the person said so."),
-      until: date("With waiting (required) or sleeping: the day it comes back, YYYY-MM-DD."),
+      until: date("With waiting or sleeping: the day it comes back, YYYY-MM-DD. Leave out if nobody knows: the app then asks about a waiting task now and then, and leaves a sleeping one alone."),
     }, ["id", "status"]),
     run(view, { id: taskId, status, actual_min, until }) {
       const card = find(view, taskId, status === "open" ? ["open", "waiting", "sleeping", "done", "released"] : undefined);
@@ -574,11 +649,10 @@ export const TOOLS: readonly Tool[] = [
         // Поки справа була закрита, на її місце могли покласти іншу: тоді вона чекає без дня.
         return { changes: tooHeavy(view, changes) ? [...changes, ...plannedOn(view, card.id).flatMap((p) => takeOff(view, card.id, "back", p.day))] : changes, data };
       }
-      if (status === "waiting" && !until) return "waiting needs until: the day to check on it. Nothing was changed.";
       if (until && until <= view.day) return `until: must be after today, ${view.day}. Nothing was changed.`;
       const problem = busy(view, card) ?? badDay(view, until, "until");
       if (problem) return problem;
-      return { changes: status === "waiting" ? waitFor(view, card.id, until) : sleep(view, card.id, until ?? null), data };
+      return { changes: status === "waiting" ? (until ? waitFor(view, card.id, until) : waitOn(view, card.id, { what: "" })) : sleep(view, card.id, until ?? null), data };
     },
   },
   {

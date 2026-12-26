@@ -429,6 +429,45 @@ describe("дії", () => {
     ] as const) expect(await claude.call("add_tasks", { tasks: [{ title: "x", ...bad }] })).toContain(why);
   });
 
+  test("справа без точного дня: Claude записує, що відомо, а дата екзамену доходить до поїздки", async () => {
+    const inDays = (n: number) => addDays(today, n);
+    const { added: [exam] } = await claude.call("add_tasks", { tasks: [{ title: "Останній екзамен" }] });
+    const { added: [trip, city, doctor, dream, reply] } = await claude.call("add_tasks", { tasks: [
+      { title: "Поїздка з друзями", when: { after_id: exam.id } }, { title: "Кременець", when: { from: inDays(40), to: inDays(70) } },
+      { title: "Записатися до стоматолога", when: { important: true } }, { title: "Укулеле", when: { someday: true } }, { title: "Квартира", when: { waiting_for_reply: true } },
+    ] });
+    expect(trip.when).toEqual({ after_id: exam.id, after: "Останній екзамен" });
+    expect(city.when).toEqual({ from: inDays(40), to: inDays(70) });
+    expect([doctor.when, dream.when, reply.when]).toEqual([{ important: true }, { someday: true }, { waiting_for_reply: true }]);
+    const { tasks: waiting } = await claude.call("list_tasks", { status: "waiting" });
+    expect(waiting.map((each: any) => each.title).sort()).toEqual(["Квартира", "Поїздка з друзями"]);
+
+    // Дату дізнались: вона лягає на екзамен, і програма вже знає, про що спитати людину.
+    const { task } = await claude.call("update_task", { id: trip.id, when: { awaited_on: inDays(12) } });
+    expect(task).toMatchObject({ status: "waiting", when: { after_id: exam.id, awaited_on: inDays(12) } });
+    expect((await claude.call("get_plan")).one_question).toMatchObject({ id: trip.id, date: inDays(12), ask: expect.stringContaining("now known") });
+    const { days: [plan] } = await claude.call("get_plan", { from: inDays(12) });
+    expect(plan.tasks).toMatchObject([{ id: exam.id, starts: "some time that day" }]);
+    await claude.call("update_task", { id: trip.id, when: { from: inDays(14), to: inDays(30) } });
+    await mac.sync();
+    const at = (id: string) => mac.world.world().cards[id]!;
+    expect(at(exam.id).at).toEqual({ day: inDays(12), min: 720, roadMin: 0, noHour: true });
+    expect(at(trip.id)).toMatchObject({ state: "waiting", due: null, when: { id: exam.id, from: inDays(14), to: inDays(30) } });
+    expect((await claude.call("get_plan")).one_question).toBeUndefined();
+
+    // Нічого не відомо: звичайна справа. Чекати можна й без дати.
+    expect((await claude.call("update_task", { id: city.id, when: null })).task).toMatchObject({ status: "open" });
+    expect((await claude.call("set_task_status", { id: city.id, status: "waiting" })).task.when).toEqual({ waiting_for_reply: true });
+
+    for (const [when, why] of [
+      [{ from: inDays(3) }, "go together"], [{ from: inDays(9), to: inDays(3) }, "to is before from"], [{ someday: true, important: true }, "choose one"], [{}, "at least one thing"],
+      [{ after_id: "нема" }, "not an open task"], [{ awaited_on: inDays(3) }, "something to wait for"], [{ from: inDays(-9), to: inDays(-3) }, "in the past"],
+    ] as const) expect(await claude.call("add_tasks", { tasks: [{ title: "x", when }] })).toContain(why);
+    expect(await claude.call("add_tasks", { tasks: [{ title: "x", day: today, when: { important: true } }] })).toContain("no exact day");
+    // Коло «перша чекає на другу, друга на першу» неможливе.
+    expect(await claude.call("update_task", { id: exam.id, when: { after_id: trip.id } })).toContain("not an open task");
+  });
+
   test("закритий людиною день не відкрити", async () => {
     await mac.put(closeDay(mac.view()).changes);
     const { added: [one] } = await claude.call("add_tasks", { tasks: [{ title: "Ще одна", estimate_min: 10, day: today }] });

@@ -132,8 +132,11 @@ test("список текстом", async () => {
     { table: "directions", id: "d", set: { id: "d", goalId: "g", title: "Кухня" } },
     card(mac, "a", "# Купити\nфарбу", { directionId: "d", estimateMin: 40, checks: [{ id: "x", title: "біла", done: true }] }),
     card(mac, "b", "Подзвонити", { state: "waiting" }),
+    card(mac, "e", "Екзамен", { at: { day: "2027-01-28", min: 720, roadMin: 0, noHour: true } }),
+    card(mac, "f", "Поїздка", { state: "waiting", when: { from: "2027-02-01", to: "2027-02-28", id: "e", what: null, day: null, ask: null, times: 0, told: null, not: [] } }),
+    card(mac, "h", "Укулеле", { state: "sleeping" }),
   ]);
   expect(worldToText(mac.world.world())).toBe(
-    "# Мої справи\n\n## Ремонт\n\n### Кухня\n\n- [ ] # Купити фарбу (40 хв)\n  - [x] біла\n\n## Вільні справи\n\n- [ ] Подзвонити (чекає)\n",
+    "# Мої справи\n\n## Ремонт\n\n### Кухня\n\n- [ ] # Купити фарбу (40 хв)\n  - [x] біла\n\n## Вільні справи\n\n- [ ] Подзвонити (чекає)\n- [ ] Екзамен (2027-01-28)\n- [ ] Поїздка (приблизно 2027-02-01 – 2027-02-28, чекає на: Екзамен, чекає)\n- [ ] Укулеле (колись)\n",
   );
 });

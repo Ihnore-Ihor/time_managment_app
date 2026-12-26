@@ -29,18 +29,23 @@ function randomArgs(name: string, view: View, r: Random): object {
   const day = () => addDays(view.day, r.int(9) - (r.next() < 0.1 ? 3 : 0));
   const min = () => 1 + r.int(r.next() < 0.1 ? 900 : 150);
   const clock = () => ({ day: addDays(view.day, r.int(9)), time: `${String(r.int(24)).padStart(2, "0")}:${String(r.int(60)).padStart(2, "0")}` });
-  const event = () => clean({ ...clock(), travel_min: r.maybe(0.3, () => r.int(90)) });
+  const event = () => clean({ ...clock(), ...(r.next() < 0.3 && { time: undefined }), travel_min: r.maybe(0.3, () => r.int(90)) });
+  // Приблизний час, чекання, «важливе» й «колись», зокрема й безглузді поєднання.
+  const when = () => clean({
+    ...(r.next() < 0.4 && { from: addDays(view.day, r.int(80) - 5), to: addDays(view.day, 5 + r.int(120)) }), after_id: r.maybe(0.3, () => (r.next() < 0.8 ? card() : goal())), after: r.maybe(0.2, () => "після екзамену"),
+    waiting_for_reply: r.maybe(0.1, () => true), awaited_on: r.maybe(0.2, day), important: r.maybe(0.15, () => true), someday: r.maybe(0.1, () => true),
+  });
   const before = () => r.pick([[], [10], [60, 10], [1440]]);
   const many = <T>(most: number, make: () => T) => Array.from({ length: 1 + r.int(most) }, make);
   switch (name) {
     case "get_plan": return clean({ from: r.maybe(0.5, day), days: r.maybe(0.7, () => 1 + r.int(14)), suggest: r.maybe(0.5, () => true) });
     case "list_tasks": return clean({ status: r.pick(["open", "waiting", "sleeping", "done"]), goal_id: r.maybe(0.2, goal), unplanned: r.maybe(0.3, () => true), query: r.maybe(0.2, () => "справа") });
-    case "add_tasks": return { tasks: many(5, () => { const done = r.maybe(0.1, () => true); const at = done ? undefined : r.maybe(0.2, event); return clean({
+    case "add_tasks": return { tasks: many(5, () => { const done = r.maybe(0.1, () => true); const at = done ? undefined : r.maybe(0.2, event), hazy = done || at ? undefined : r.maybe(0.2, when); return clean({ when: hazy,
       event: at, remind_at: done ? undefined : r.maybe(0.1, clock), remind_before_min: r.maybe(0.1, before),
-      title: `Справа ${r.int(1000)}`, estimate_min: r.maybe(0.7, min), day: done || at ? undefined : r.maybe(0.7, day), due: r.maybe(0.3, day), section_id: r.maybe(0.2, section), energy: r.maybe(0.4, () => r.pick(["light", "heavy"])),
+      title: `Справа ${r.int(1000)}`, estimate_min: r.maybe(0.7, min), day: done || at || hazy ? undefined : r.maybe(0.7, day), due: r.maybe(0.3, day), section_id: r.maybe(0.2, section), energy: r.maybe(0.4, () => r.pick(["light", "heavy"])),
       repeat_every_days: r.maybe(0.1, () => 1 + r.int(9)), steps: r.maybe(0.2, () => ["а", "б"]), done, actual_min: done && r.maybe(0.5, min),
     }); }) };
-    case "update_task": return clean({ id: card(), event: r.maybe(0.2, () => r.pick([null, event()])), remind_at: r.maybe(0.1, () => r.pick([null, clock()])), remind_before_min: r.maybe(0.1, () => r.pick([null, before()])), title: r.maybe(0.3, () => "Інша"), estimate_min: r.maybe(0.5, () => r.pick([null, min()])), due: r.maybe(0.3, () => r.pick([null, day()])), energy: r.maybe(0.3, () => r.pick(["light", "heavy"])), section_id: r.maybe(0.2, () => r.pick([null, section()])), repeat_every_days: r.maybe(0.1, () => r.pick([null, 2])), add_steps: r.maybe(0.1, () => ["ще"]) });
+    case "update_task": return clean({ id: card(), when: r.maybe(0.3, () => r.pick([null, when(), when()])), event: r.maybe(0.2, () => r.pick([null, event()])), remind_at: r.maybe(0.1, () => r.pick([null, clock()])), remind_before_min: r.maybe(0.1, () => r.pick([null, before()])), title: r.maybe(0.3, () => "Інша"), estimate_min: r.maybe(0.5, () => r.pick([null, min()])), due: r.maybe(0.3, () => r.pick([null, day()])), energy: r.maybe(0.3, () => r.pick(["light", "heavy"])), section_id: r.maybe(0.2, () => r.pick([null, section()])), repeat_every_days: r.maybe(0.1, () => r.pick([null, 2])), add_steps: r.maybe(0.1, () => ["ще"]) });
     case "move_tasks": return { moves: many(5, () => clean({ id: card(), day: r.next() < 0.2 ? null : day(), portion_min: r.maybe(0.2, () => 5 + r.int(90)) })) };
     case "set_task_status": return clean({ id: card(), status: r.pick(["done", "open", "waiting", "sleeping"]), until: r.maybe(0.5, day), actual_min: r.maybe(0.3, min) });
     case "split_task": return { id: card(), parts: Array.from({ length: 2 + r.int(4) }, (_, n) => clean({ title: `Частина ${n}`, estimate_min: r.maybe(0.8, min) })) };

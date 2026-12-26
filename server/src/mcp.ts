@@ -21,6 +21,7 @@ const INSTRUCTIONS = `Плавник (Driftwood in English) is this person's own
 - estimate_min is what the person thinks; forecast_min is what the app expects from their history, and that is what takes room in a day.
 - The day's limit protects the person from overworking. A task that does not fit is refused, with options. Only the person can go over the limit, in the app.
 - A task with an event has a fixed time (appointment, train). The app reminds about events, deadlines and remind_at on the person's devices by their own notification settings; do not add reminders nobody asked for.
+- Many tasks have no exact day, and that is fine. Never invent a date, a deadline or an estimate just to fill a field: put what is known into when (a rough period, what it comes after, waiting for a reply, important, someday). When the awaited date becomes known, save it, and the app works out the rest and asks the person.
 - Nothing can be deleted from here. To drop a task or close a goal, the person uses the app.
 - Changes reach the person's devices within about a minute while the app is open.`;
 

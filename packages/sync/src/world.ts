@@ -200,12 +200,15 @@ export function worldToText(world: World): string {
     a.order < b.order ? -1 : a.order > b.order ? 1 : a.id < b.id ? -1 : 1;
   // Рядок людини не має перетворитися на заголовок чи список.
   const plain = (text: string) => text.replace(/\s+/g, " ").trim();
+  /** На що чекає: назва справи чи цілі або слова людини. */
+  const after = (w: NonNullable<Card["when"]>) => { const on = plain((w.id ? (world.cards[w.id] ?? world.goals[w.id])?.title : w.what) ?? ""); return on && t(`чекає на: ${on}`, `waits for: ${on}`); };
   const line = (card: Card) => {
     const mark = card.state === "done" ? "x" : " ";
     const extra = [
       card.estimateMin ? t(`${card.estimateMin} хв`, `${card.estimateMin} min`) : "", card.due ? t(`до ${card.due}`, `by ${card.due}`) : "",
-      card.at ? `${card.at.day} ${hhmm(card.at.min)}` : "", card.state !== "done" && card.bell ? t(`нагадати ${card.bell.day} ${hhmm(card.bell.min)}`, `remind ${card.bell.day} ${hhmm(card.bell.min)}`) : "",
-      card.state === "waiting" ? t("чекає", "waiting") : card.state === "sleeping" ? t("спить", "asleep") : card.state === "released" ? t("відпущено", "let go") : "",
+      card.at ? (card.at.noHour ? card.at.day : `${card.at.day} ${hhmm(card.at.min)}`) : "",
+      ...(card.state !== "done" && card.when ? [card.when.from ? t(`приблизно ${card.when.from} – ${card.when.to}`, `roughly ${card.when.from} – ${card.when.to}`) : "", after(card.when)] : []), card.state !== "done" && card.bell ? t(`нагадати ${card.bell.day} ${hhmm(card.bell.min)}`, `remind ${card.bell.day} ${hhmm(card.bell.min)}`) : "",
+      card.state === "waiting" ? t("чекає", "waiting") : card.state === "sleeping" ? (card.until ? t("спить", "asleep") : t("колись", "someday")) : card.state === "released" ? t("відпущено", "let go") : "",
     ].filter(Boolean);
     lines.push(`- [${mark}] ${plain(card.title)}${extra.length ? ` (${extra.join(", ")})` : ""}`);
     for (const check of card.checks) lines.push(`  - [${check.done ? "x" : " "}] ${plain(check.title)}`);
