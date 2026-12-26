@@ -1,8 +1,10 @@
 import { capacityOf, countedOn, homeOn } from './capacity.ts'
-import { borrowDays, canFire, laterDay, place, placementId, type Option } from './day.ts'
-import { eventDay } from './event.ts'
+import { borrowDays, canFire, doneInWeek, laterDay, place, placementId, type Option } from './day.ts'
+import { eventDay, moveEvent, nextTurn } from './event.ts'
+import { PIECE, sizeOn } from './pace.ts'
 import { roundMin } from './forecast.ts'
-import { addDays, daysBetween } from './time.ts'
+import { addDays, daysBetween, weekOf } from './time.ts'
+import { byDate, every, nextInWeek, onDays, perWeek, turnFrom } from './turns.ts'
 import { freed, newWhen, waits } from './when.ts'
 import { dayRec, goalOf, isHome, isLive, newCard, repeatRoot } from './world.ts'
 import {
@@ -39,14 +41,20 @@ export function start(view: View, cardId: Id, newId: NewId, ask: { fire?: boolea
   const id = newId()
   const session: Session = { id, cardId, start: view.now.at, end: null, day: view.day, fixedMin: null }
   changes.push({ table: 'sessions', id, set: session })
-  if (view.world.placements[placementId(cardId, view.day)]?.offAt !== null) {
+  const here = view.world.placements[placementId(cardId, view.day)]
+  if (here?.offAt === null && here.portionMin !== null && spentOn(view, cardId, view.day) >= here.portionMin - 1) {
+    // Сьогоднішній шматок уже зроблено, а людина хоче далі: це ще один шматок, а не порушення.
+    const more = Math.min(leftOf(view, card), sizeOn(view, card) ?? 60)
+    changes.push({ table: 'placements', id: here.id, set: { portionMin: Math.round(spentOn(view, cardId, view.day)) + Math.max(PIECE, more) } })
+  }
+  if (here?.offAt !== null) {
     const res = place(view, cardId)
     if (res.ok) changes.push(...res.changes)
     else {
       const pid = placementId(cardId, view.day)
       changes.push({
         table: 'placements', id: pid, set: {
-          id: pid, cardId, day: view.day, at: view.now.at, forecastMin: forecastOf(view, card).min, portionMin: null,
+          id: pid, cardId, day: view.day, at: view.now.at, forecastMin: forecastOf(view, card).min, portionMin: sizeOn(view, card),
           // Почати раптову справу не є перебором плану; перебором стане зроблене понад межу.
           over: false, offAt: null, offWhy: null,
         },
@@ -144,6 +152,33 @@ export function fixSession(view: View, sessionId: Id, min: Min): Change[] {
   return [{ table: 'sessions', id: sessionId, set: { fixedMin: fixed, end: s.end ?? s.start + fixed * 60_000 } }]
 }
 
+/**
+ * «На сьогодні досить»: справа триває, а сьогоднішній шматок закрито. Скільки зроблено, стільки він і важить; решта
+ * розійдеться сама. min: скільки насправді, якщо працювали без таймера; без цього вважаємо, що зроблено весь шматок.
+ */
+export function enough(view: View, cardId: Id, newId: NewId, min?: Min): Change[] {
+  const card = view.world.cards[cardId]
+  if (!card || card.state === 'done' || card.state === 'released' || card.state === 'split') return []
+  const changes = running(view.world)?.cardId === cardId ? stop(view) : []
+  const p = view.world.placements[placementId(cardId, view.day)], on = p?.offAt === null ? p : null
+  let worked = spentOn(view, cardId, view.day)
+  const add = min !== undefined ? min : worked >= 1 ? 0 : on?.portionMin ?? sizeOn(view, card) ?? 0
+  if (add > 0) {
+    const id = newId()
+    changes.push({ table: 'sessions', id, set: { id, cardId, start: view.now.at - add * 60_000, end: view.now.at, day: view.day, fixedMin: add } })
+    worked += add
+  }
+  if (worked < 1) return changes
+  const pid = placementId(cardId, view.day)
+  changes.push({
+    table: 'placements', id: pid, set: {
+      ...(on ? {} : { id: pid, cardId, day: view.day, at: view.now.at, forecastMin: forecastOf(view, card).min, over: false }),
+      portionMin: Math.max(1, Math.floor(worked)), offAt: null, offWhy: null,
+    },
+  }, touch(view, cardId, card.state === 'open' ? {} : { state: 'open', until: null, when: freed(card.when) }))
+  return changes
+}
+
 /* ---------- Готово ---------- */
 
 /** Відповідь одним дотиком відносно прогнозу, який людина бачить. */
@@ -195,7 +230,7 @@ export function finish(view: View, cardId: Id, how: { said?: Said; min?: Min } =
   return {
     changes, actualMin: actual, shownMin: shown, parentId,
     verdict: actual === null ? 'unknown' : actual < shown * 0.75 ? 'faster' : actual <= shown * 1.25 ? 'close' : 'longer',
-    playerWon: actual !== null && est !== null && !card.timebox && !card.at && from !== 'said'
+    playerWon: actual !== null && est !== null && !card.timebox && !card.at && !card.left && from !== 'said'
       && Math.abs(Math.log(actual / est)) + 0.1 < Math.abs(Math.log(actual / shown)),
   }
 }
@@ -212,26 +247,37 @@ function halfTimed(view: View, cardId: Id, own: Session[], timed: Min, shown: Mi
  * Назва запису передбачувана, тож два пристрої без мережі створять ту саму картку, а не дві.
  */
 function again(view: View, card: Card): Change[] {
-  const r = card.repeat!
-  const every = Math.max(1, Math.round(r.everyDays))
+  const r = card.repeat!, times = card.at ? null : perWeek(r)
+  if (times) {
+    // Ця ще не записана як зроблена. Двічі за один день рахується раз.
+    const day = nextInWeek(times, doneInWeek(view, card, weekOf(view.day)) + Number(!doneOn(view, card, view.day)), view.day)
+    return [nextOne(view, card, day, { due: null, until: day })]
+  }
   // Подію, що повторюється, лічимо від її дня, а не від дня, коли її відмітили.
-  const base = card.at ? card.at.day : r.from === 'calendar' ? card.due : null
-  let due = addDays(view.day, every)
+  const fixed = onDays(r) !== null || byDate(r)
+  const base = card.at ? card.at.day : r.from === 'calendar' || fixed ? card.due : null
+  let due = fixed && !base ? turnFrom(r, view.day, addDays(view.day, 1)) : addDays(view.day, every(r))
   if (base) {
-    const missed = Math.max(0, Math.floor(daysBetween(base, view.day) / every))
-    due = addDays(base, every * (missed + 1))
+    const after = addDays(base > view.day ? base : view.day, 1)
+    due = card.at ? nextTurn(view.world, card, after)!.day : turnFrom(r, base, after)
     // Подію наперед не роблять: якщо вона вже перейшла на наступний раз, відмітили попередню. Той раз і лишається.
     if (card.at && base > view.day && card.id !== `${repeatRoot(card.id)}~${base}`) due = base
   }
-  const id = `${repeatRoot(card.id)}~${due}`
-  return [newCard(view.world, view.now, id, card.title, {
-    directionId: card.directionId, type: card.type, energy: card.energy, pull: card.pull,
-    estimateMin: card.estimateMin, timebox: card.timebox, repeat: card.repeat, order: card.order,
-    ...(card.at ? { at: { ...card.at, day: due } } : { due }), remind: card.remind,
-    state: 'sleeping', until: card.at ? eventDay(view.world, { ...card.at, day: due }) : r.from === 'calendar' ? due : addDays(due, -Math.min(1, every - 1)),
-    checks: card.checks.map(c => ({ ...c, done: false })),
-  })]
+  if (card.at) {
+    const at = moveEvent(card.at, due)
+    return [nextOne(view, card, due, { at, until: eventDay(view.world, at) })]
+  }
+  return [nextOne(view, card, due, { due, until: r.from === 'calendar' || fixed ? due : addDays(due, -Math.min(1, every(r) - 1)) })]
 }
+
+const doneOn = (view: View, card: Card, day: Day): boolean => Object.values(view.world.cards)
+  .some(c => c.state === 'done' && c.doneDay === day && repeatRoot(c.id) === repeatRoot(card.id))
+
+const nextOne = (view: View, card: Card, day: Day, set: Partial<Card>): Change => newCard(view.world, view.now, `${repeatRoot(card.id)}~${day}`, card.title, {
+  directionId: card.directionId, type: card.type, energy: card.energy, pull: card.pull,
+  estimateMin: card.estimateMin, timebox: card.timebox, repeat: card.repeat, pace: card.pace, order: card.order, remind: card.remind,
+  state: 'sleeping', checks: card.checks.map(c => ({ ...c, done: false })), ...set,
+})
 
 /** «Зробив щойно»: записати вже зроблене. Дозволено завжди, навіть за стелею: правда важливіша за план. */
 export function noteDone(view: View, title: string, min: Min | null, newId: NewId, set: Partial<Card> = {}): Change[] {
@@ -269,9 +315,10 @@ export function cut(view: View, cardId: Id, parts: readonly Part[], newId: NewId
   }
   // Частини без оцінки ділять порівну те, що лишилось від оцінки цілого.
   const known = big.reduce((t, p) => t + (p.min ?? 0), 0)
-  const rest = Math.max(0, (card.estimateMin ?? 0) - known)
+  const whole = card.left?.min ?? card.estimateMin // почату ділимо з того, що лишилось
+  const rest = Math.max(0, (whole ?? 0) - known)
   const without = big.filter(p => !p.min).length
-  const share = card.estimateMin && without ? Math.max(15, roundMin(rest / without)) : null
+  const share = whole && without ? Math.max(15, roundMin(rest / without)) : null
   const total = big.reduce((t, p) => t + (p.min ?? share ?? 45), 0)
   const goal = goalOf(view.world, card)
   const dirs = goal ? Object.values(view.world.directions).filter(d => d.goalId === goal.id && d.state !== 'done').length : 0
@@ -360,8 +407,10 @@ export function smaller(view: View, cardId: Id, title?: string): Change[] {
   const card = view.world.cards[cardId]
   if (!card) return []
   const now = card.estimateMin ?? 45
-  const step = [240, 120, 60, 30, 15].find(s => s < now) ?? 15
-  return [touch(view, cardId, { estimateMin: step, ...(title?.trim() ? { title: title.trim() } : {}) })]
+  const less = (n: Min) => [240, 120, 60, 30, 15].find(s => s < n) ?? 15
+  // У справі «по годині щодня» меншою стає щоденна частка.
+  if (card.pace?.min && (!card.estimateMin || !card.due)) return [touch(view, cardId, { pace: { ...card.pace, min: less(card.pace.min) }, ...(title?.trim() ? { title: title.trim() } : {}) })]
+  return [touch(view, cardId, { estimateMin: less(now), left: null, ...(title?.trim() ? { title: title.trim() } : {}) })]
 }
 
 /* ---------- Чому буксує ---------- */

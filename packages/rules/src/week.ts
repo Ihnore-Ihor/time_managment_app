@@ -1,7 +1,8 @@
 import { capacityOf, kindOf, outsideOf, overOf, usualFree } from './capacity.ts'
-import { activeOn, isEasy, proposeDay, scoreOf, takeOff, type Pick } from './day.ts'
+import { activeOn, doneInWeek, isEasy, proposeDay, scoreOf, takeOff, type Pick } from './day.ts'
 import { deadlines, goalState, sharesOf } from './goals.ts'
-import { eventDay } from './event.ts'
+import { eventDay, eventEnd, isEventOn } from './event.ts'
+import { byDate, every, onDays, perWeek } from './turns.ts'
 import { addDays, daysBetween, weekday, weekOf } from './time.ts'
 import { LIMITS, STRICT, type Strict } from './limits.ts'
 import { apply, dayRec, goalAwake, isLive, repeatRoot, weekRec } from './world.ts'
@@ -39,7 +40,7 @@ export function cleanStart(view: View): Change[] {
   const out: Change[] = []
   for (const c of liveCards(view)) {
     if (c.due && c.due >= view.day) continue
-    if (c.repeat || c.when || c.at && eventDay(view.world, c.at) >= view.day) continue // не дати загубити просили окремо
+    if (c.repeat || c.when || c.pace || c.at && eventEnd(view.world, c.at) >= view.day) continue // не дати загубити просили окремо
     out.push({ table: 'cards', id: c.id, set: { state: 'sleeping', until: null } })
     for (const p of activeOn(view, view.day)) if (p.cardId === c.id) out.push(...takeOff(view, c.id, 'back'))
   }
@@ -55,15 +56,27 @@ export function takeOffDays(view: View, from: Day, to: Day): { changes: Change[]
   const changes: Change[] = []
   for (let d = from; d <= to && daysBetween(from, d) < 60; d = addDays(d, 1)) {
     changes.push({ table: 'days', id: d, set: { kind: 'off' } })
-    if (d >= view.day) for (const p of activeOn(view, d)) changes.push(...takeOff(view, p.cardId, 'broke', d))
+    if (d >= view.day) for (const p of activeOn(view, d)) {
+      const c = view.world.cards[p.cardId]
+      if (!c?.at?.to || !isEventOn(view.world, c, d)) changes.push(...takeOff(view, p.cardId, 'broke', d)) // саму поїздку відпустка не скасовує
+    }
   }
   const due = liveCards(view).filter(c => c.due && c.due >= from && c.due <= addDays(to, 2)).map(c => c.id)
   return { changes, due }
 }
 
-export const endOffDays = (view: View): Change[] => Object.values(view.world.days)
-  .filter(r => r.kind === 'off' && r.id >= view.day)
-  .map(r => ({ table: 'days', id: r.id, set: { kind: null } }) as Change)
+/** Повернулись: дні знову звичайні. Поїздка, яка ще тривала б, скінчилась учора; та, що сьогодні лише почалась, цих днів більше не забирає. */
+export function endOffDays(view: View): Change[] {
+  const out = Object.values(view.world.days).filter(r => r.kind === 'off' && r.id >= view.day)
+    .map(r => ({ table: 'days', id: r.id, set: { kind: null } }) as Change)
+  const trip = view.world.cards[view.away.get(view.day) ?? '']
+  if (trip?.at && trip.state !== 'done') {
+    const started = eventDay(view.world, trip.at) < view.day
+    out.push({ table: 'cards', id: trip.id, set: started ? { at: { ...trip.at, to: addDays(view.day, -1) }, ...(!trip.repeat && { state: 'done', doneAt: view.now.at, doneDay: addDays(view.day, -1), until: null }) } : { at: { ...trip.at, along: true } } })
+    if (started) for (const p of view.byCard.get(trip.id) ?? []) if (p.day >= view.day) out.push(...takeOff(view, trip.id, 'later', p.day))
+  }
+  return out
+}
 
 /* ---------- Огляд тижня ---------- */
 
@@ -78,7 +91,7 @@ export interface ReviewItem { cardId: Id; why: ReviewWhy }
 export function reviewList(view: View): ReviewItem[] {
   const items: (ReviewItem & { n: number })[] = []
   for (const c of liveCards(view)) {
-    const day = c.due ?? (c.at && eventDay(view.world, c.at))
+    const day = c.due ?? (c.at && eventEnd(view.world, c.at))
     if (day && !c.repeat && day < view.day) items.push({ cardId: c.id, why: 'passed', n: 1000 - daysBetween(day, view.day) })
     else if (returnsOf(view, c) >= view.limits.returnsToAsk) items.push({ cardId: c.id, why: 'returned', n: 500 + returnsOf(view, c) })
     // Щойно занурені перші: про них ще пам'ятають. Старіші лежать на дні й не просяться.
@@ -269,7 +282,10 @@ export function setFree(view: View, workFree: Min): Change[] {
 export function rhythm(view: View, cardId: Id): { done: number; enough: number; spare: number } | null {
   const card = view.world.cards[cardId]
   if (!card?.repeat) return null
-  const times = Math.max(1, Math.round(7 / Math.max(1, card.repeat.everyDays)))
+  const week = card.at ? null : perWeek(card.repeat)
+  if (week) return { done: doneInWeek(view, card, weekOf(view.day)), enough: week, spare: 0 } // число сказала людина, і тиждень тут календарний
+  if (byDate(card.repeat)) return null
+  const times = onDays(card.repeat)?.length ?? Math.max(1, Math.round(7 / every(card.repeat)))
   const enough = times >= 5 ? times - 2 : times >= 3 ? times - 1 : times
   const root = repeatRoot(cardId)
   const days = new Set<Day>()

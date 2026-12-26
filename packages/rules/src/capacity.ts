@@ -1,6 +1,7 @@
 import { addDays, daysBetween, instantOf, weekday, weekOf } from './time.ts'
 import { dayRec, energyOf, isHome, weekRec } from './world.ts'
-import { leftOf, spentOn, workedOn, type View } from './view.ts'
+import { isLong } from './event.ts'
+import { leftOf, running, spentOn, workedOn, type View } from './view.ts'
 import type { Card, Day, Id, Min } from './types.ts'
 
 const r5 = (m: Min): Min => Math.max(0, Math.round(m / 5) * 5)
@@ -28,8 +29,15 @@ export function kindOf(view: View, day: Day): DayKind {
   const rec = dayRec(view.world, day)
   if (rec.kind) return rec.kind
   if (rec.free !== null) return rec.free > 0 ? 'work' : 'rest'
+  if (view.away.has(day)) return 'off'
   if (usualFree(view, day) <= 0) return 'rest'
   return tooLongRun(view, day) ? 'rest' : 'work'
+}
+
+/** Хвороба, відпустка або поїздка: того дня немає ні справ, ні роботи поза програмою. */
+function isOff(view: View, day: Day): boolean {
+  const rec = dayRec(view.world, day)
+  return rec.kind ? rec.kind === 'off' : rec.free === null && view.away.has(day)
 }
 
 /** Шість робочих днів поспіль: сьомий є вихідним, навіть якщо в налаштуваннях їх немає. */
@@ -38,7 +46,7 @@ export function tooLongRun(view: View, day: Day): boolean {
   for (let i = 1; i <= view.limits.workRun; i++) {
     const d = addDays(day, -i)
     const rec = dayRec(view.world, d)
-    if (rec.kind === 'rest' || rec.kind === 'off') return false
+    if (rec.kind === 'rest' || isOff(view, d)) return false
     if (rec.borrowed && rec.paidOn && rec.paidOn >= day) return false // відпочинок уже призначено
     if (workedOn(view, d) - homeOn(view, d) <= (rec.kind === null && usualFree(view, d) <= 0 ? view.limits.restMin : 15)) return false
   }
@@ -49,7 +57,7 @@ export function tooLongRun(view: View, day: Day): boolean {
 export function outsideOf(view: View, day: Day): Min {
   const rec = dayRec(view.world, day)
   if (rec.outside !== null) return rec.outside
-  return rec.kind === 'off' ? 0 : usualOutside(view, day)
+  return isOff(view, day) ? 0 : usualOutside(view, day)
 }
 
 function shiftOf(view: View, day: Day): { free: Min; outside: Min } | null {
@@ -260,8 +268,11 @@ export function loadOf(
 
 function row(view: View, card: Card, day: Day, portionMin: Min | null, over: boolean): OnDay {
   const w = spentOn(view, card.id, day)
-  const done = card.state === 'done'
-  const plan = done ? 0 : portionMin !== null ? portionMin : leftOf(view, card) + w
+  // Шматок на сьогодні зроблено, хоч сама справа ще триває.
+  const done = card.state === 'done' || portionMin !== null && w > 0 && w >= portionMin - 1 && running(view.world)?.cardId !== card.id
+  const plan = done ? 0 : portionMin !== null ? portionMin
+    : isLong(view.world, card.at) ? (card.at.along ? card.estimateMin ?? 0 : 0) // поїздка є тлом дня, а не роботою
+      : leftOf(view, card) + w
   return { cardId: card.id, costMin: r5(Math.max(w, plan)), heavyMin: 0, workedMin: w, done, portionMin, over }
 }
 

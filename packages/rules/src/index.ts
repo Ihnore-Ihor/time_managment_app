@@ -14,11 +14,11 @@ export {
   type Capacity, type CapWhy, type DayKind, type DayState, type Level, type OnDay,
 } from './capacity.ts'
 export {
-  accept, another, borrow, borrowDays, canFire, closeDay, coldStart, dayBroke, endOf, isEasy, laterDay, lowPower, openDay, pickOne, place, placeMany, placementId,
-  powerBack, pressing, proposeDay, scoreOf, setEvent, setToday, swap, takeOff, type DayEnd, type Option, type Outcome, type Pick, type PlaceAsk, type Reason,
+  accept, another, awayHits, borrow, borrowDays, canFire, closeDay, coldStart, dayBroke, doneInWeek, endOf, isEasy, laterDay, lowPower, openDay, pickOne, place, placeMany, placementId,
+  powerBack, pressing, proposeDay, scoreOf, setEvent, setToday, swap, takeOff, todayParts, type DayEnd, type Option, type Outcome, type Pick, type PlaceAsk, type Reason,
 } from './day.ts'
 export {
-  cut, finish, fixSession, forgotten, joinBack, keep, letGo, noteDone, reopen, restore, restUntil, SAID, sleep, smaller, start, started,
+  cut, enough, finish, fixSession, forgotten, joinBack, keep, letGo, noteDone, reopen, restore, restUntil, SAID, sleep, smaller, start, started,
   STUCK_NEXT, stop, stuckBecause, timer, waitFor,
   type Cut, type CutAs, type Finished, type Part, type Said, type Started, type StuckNext, type TimerState,
 } from './timer.ts'
@@ -34,9 +34,13 @@ export {
   takeOffDays, weekState, welcome,
   type ReviewItem, type ReviewWhy, type StuckMap, type Tune, type WeekState, type Welcome,
 } from './week.ts'
-export { calendarDay, clockOf, eventDay, instantAt, isAhead, isEventOn, nextTurn, rollEvents } from './event.ts'
+export { calendarDay, clockOf, eventDay, eventDays, eventEnd, instantAt, isAhead, isEventOn, isLong, moveEvent, nextTurn, rollEvents } from './event.ts'
 export {
-  fromApp, keysOf, later, morningItems, nextRing, noticePrefs, NOTICES, ringing, saidToday, setBell, tomorrowBell,
+  askLeft, isEndless, isOpen, isPaceDay, metToday, paceDays, paceState, PIECE, portionOf, setPace, sizeOn, tellLeft, type PaceState, type Rest,
+} from './pace.ts'
+export { byDate, fixedTurns, nextInWeek, onDays, perWeek, rollRepeats, turnFrom } from './turns.ts'
+export {
+  comeBack, fromApp, keysOf, later, morningItems, nextRing, noticePrefs, NOTICES, ringing, saidToday, setBell, tomorrowBell,
   type Heard, type ItemWhy, type Notice, type NoticeItem, type NoticeKind,
 } from './notices.ts'
 export { opponent, said, type Moment, type Move } from './opponent.ts'

@@ -4,9 +4,10 @@ import { deadlines } from './goals.ts'
 import { forecast } from './forecast.ts'
 import { asks, isNews, weekStarts, type AskWhy } from './hazy.ts'
 import { addDays, dayAt, daysBetween, instantOf } from './time.ts'
-import { restUntil, timer } from './timer.ts'
+import { restUntil, stop, timer } from './timer.ts'
+import { isPaceDay, metToday, portionOf } from './pace.ts'
 import { dayRec, goalAwake, goalOf, isHome } from './world.ts'
-import { running, type View } from './view.ts'
+import { returnsOf, running, type View } from './view.ts'
 import type { Card, Change, Clock, Day, Id, Min, Ms, NoticePrefs, World } from './types.ts'
 
 /**
@@ -35,12 +36,14 @@ const DUE_WITHIN = 60
 const BELL_LASTS = 6 * 60
 /** Ранковий список, що спізнився надовше, вже не ранковий. */
 const MORNING_LASTS = 4 * 60
+/** Щоденну частку нагадуємо лише тоді, коли строк уже видно. Далі це робить план дня в програмі. */
+const PART_WITHIN = 14
 /** Подія почалась, але її ще можна наздогнати. */
 const EVENT_LASTS = 5
 
 export type NoticeKind = 'event' | 'bell' | 'day' | 'limit' | 'timer'
-/** event: подія; last, eve: строк сьогодні або до наступного робочого дня; start: час братися; back: повернулось із чекання; ask: справа без точного дня, одна. */
-export type ItemWhy = 'event' | 'last' | 'eve' | 'start' | 'back' | 'ask'
+/** event: подія; last, eve: строк сьогодні або до наступного робочого дня; start: час братися; part: сьогоднішня частка справи, яку роблять потроху до строку; back: повернулось із чекання; ask: справа без точного дня, одна. */
+export type ItemWhy = 'event' | 'last' | 'eve' | 'start' | 'part' | 'back' | 'ask'
 export interface NoticeItem {
   /** Щоб одне й те саме не звучало двічі. */
   key: string
@@ -49,6 +52,8 @@ export interface NoticeItem {
   /** Строк цілі, а не окремої справи. */
   goalId: Id | null
   day: Day
+  /** Лише для part: скільки припадає на сьогодні. */
+  min?: Min
   /** Лише для ask: про що саме питаємо й на що чекали. */
   ask?: { why: AskWhy; otherId: Id | null }
 }
@@ -181,11 +186,16 @@ export function morningItems(view: View, prefs: NoticePrefs = noticePrefs(view.w
         }
         for (const id of r.cardIds) {
           const c = world.cards[id]!
+          if (c.pace) continue // у неї своє щоденне «сьогодні стільки»
           if (c.due === r.due && !said.has(id) && !planned(view, c, r.due) && !begun(view, [id], null)) start.push(item('start', r.due, id))
         }
       }
     }
-    out.push(...last, ...eve, ...start)
+    const part = cards.filter(c => c.pace && !c.at && c.due && c.due > day && daysBetween(day, c.due) <= PART_WITHIN && !said.has(c.id) && isPaceDay(view, c.pace, day) && !metToday(view, c)
+      && returnsOf(view, c) < view.limits.returnsToAsk) // тричі промовчали у відповідь: далі не дзвонимо, про строк скажемо напередодні
+      .map(c => ({ c, min: portionOf(view, c) })).filter(x => x.min > 0).sort((a, b) => (a.c.due! < b.c.due! ? -1 : a.c.due! > b.c.due! ? 1 : b.min - a.min))
+      .map(({ c, min }): NoticeItem => ({ key: `part:${c.id}:${day}`, why: 'part', cardId: c.id, goalId: null, day: c.due!, min }))
+    out.push(...last, ...eve, ...part, ...start)
   }
   if (prefs.morning && kind === 'work') {
     for (const c of cards) {
@@ -292,6 +302,12 @@ export const setBell = (view: View, cardId: Id, bell: Clock | null): Change[] =>
 
 /** «За 10 хв». Відкладене лежить у самій справі, тож діє на всіх пристроях і зникає разом із нею. */
 export const later = (view: View, cardId: Id, min: Min): Change[] => setBell(view, cardId, clockOf(Math.round((view.now.at + min * MIN) / MIN) * MIN, view.now.zone))
+
+/**
+ * «Далі саме»: пральна машина, тісто, фарба. Робота на цьому стає, таймер теж, а справа озветься, коли знову знадобляться руки.
+ * Поки вона чекає, день займає лише те, що зроблено й лишилось, а не години прання.
+ */
+export const comeBack = (view: View, cardId: Id, min: Min): Change[] => [...(running(view.world)?.cardId === cardId ? stop(view) : []), ...later(view, cardId, min)]
 
 /** «Завтра»: разом із початком наступного робочого дня, а не ввечері. */
 export function tomorrowBell(view: View, cardId: Id): Change[] {

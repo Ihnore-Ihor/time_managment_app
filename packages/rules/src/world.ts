@@ -28,7 +28,7 @@ export function newCard(world: World, now: Now, id: Id, title: string, set: Part
   const card: Card = {
     id, title, directionId: null, parentId: null, type: null, energy: null, pull: 0,
     estimateMin: null, timebox: false, estimateGuessed: false, firstStep: '', doneWhen: '', checks: [],
-    state: 'open', until: null, due: null, when: null, at: null, remind: null, bell: null, repeat: null,
+    state: 'open', until: null, due: null, when: null, at: null, remind: null, bell: null, repeat: null, pace: null, left: null,
     createdAt: now.at, touchedAt: now.at, touchedDay: today(world, now),
     doneAt: null, doneDay: null, actualMin: null, actualFrom: null, shownMin: null, excluded: false,
     stuckWhy: null, stuckDay: null, askedDay: null,

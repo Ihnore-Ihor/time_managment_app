@@ -1,4 +1,4 @@
-import { eventDay } from './event.ts'
+import { eventEnd } from './event.ts'
 import { addDays } from './time.ts'
 import type { Card, Day, Id, When, World } from './types.ts'
 
@@ -32,7 +32,7 @@ export function anchorOf(world: World, w: When, today: Day): Anchor {
   const goal = w.id && !card ? world.goals[w.id] : undefined
   if (!w.id) return { title: w.what ?? '', day: w.day, over: w.day !== null && w.day < today, gone: false }
   if (card) {
-    const day = card.doneDay ?? (card.at ? eventDay(world, card.at) : card.due) ?? plannedDay(world, card.id, today)
+    const day = card.doneDay ?? (card.at ? eventEnd(world, card.at) : card.due) ?? plannedDay(world, card.id, today)
     return { title: card.title, day, over: card.doneDay !== null || day !== null && day < today, gone: card.state === 'released' }
   }
   if (goal) return { title: goal.title, day: goal.due, over: goal.state === 'done', gone: goal.state === 'released' }

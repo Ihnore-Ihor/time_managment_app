@@ -2,7 +2,9 @@ import { roundMin } from './forecast.ts'
 import {
   capacityOf, countedOn, dayState, kindOf, levelOf, loadOf, usualFree, type Level,
 } from './capacity.ts'
-import { calendarDay, eventDay, isAhead, isEventOn, rollEvents } from './event.ts'
+import { calendarDay, eventDay, eventDays, eventEnd, isAhead, isEventOn, isLong, moveEvent, rollEvents } from './event.ts'
+import { isPaceDay, metToday, portionOf, sizeOn } from './pace.ts'
+import { fixedTurns, onDays, perWeek, rollRepeats } from './turns.ts'
 import { addDays, daysBetween, instantOf, weekday, weekOf } from './time.ts'
 import { freed, waits } from './when.ts'
 import { apply, dayRec, energyOf, goalAwake, goalOf, isHome, isLive, repeatRoot, weekRec } from './world.ts'
@@ -18,6 +20,8 @@ export type Option =
   /** Узяти сьогодні лише шматок. */
   | { kind: 'bite'; portionMin: Min }
   | { kind: 'cut' }
+  /** Робити потроху: сьогодні стільки, решта розійдеться по днях до строку. */
+  | { kind: 'pace'; portionMin: Min; days: number }
   /** Все одно взяти; завтра межа менша на стільки. */
   | { kind: 'push'; tomorrowLessMin: Min }
   /** Покласти на найближчий день, де є місце. */
@@ -75,10 +79,29 @@ const eventOrder = (view: View, at: Happening): Ms => {
   return instantOf(eventDay(view.world, at), dayStartMin, view.now.zone, dayStartMin) + (at.min < dayStartMin ? at.min + 1440 : at.min) * 1000
 }
 
-function putEvent(view: View, card: Card, at: Happening): Change[] {
-  const day = eventDay(view.world, at)
+function putEvent(view: View, card: Card, at: Happening, day: Day = eventDay(view.world, at)): Change[] {
+  const order = eventOrder(view, { ...at, day: calendarDay(view.world, day, at.min) })
   return put(view, { ...card, at }, day, null, false).map(c => (c.table === 'placements' && c.id === placementId(card.id, day)
-    ? { ...c, set: { ...c.set, at: eventOrder(view, at) } } as Change : c))
+    ? { ...c, set: { ...c.set, at: order } } as Change : c))
+}
+
+/** Подія на кілька днів стоїть на кожному своєму дні, а справи з цих днів повертаються: їх там не зробити. */
+function putLong(view: View, card: Card, at: Happening): Change[] {
+  const days = eventDays(view.world, at).filter(d => d >= view.day)
+  return [...days.flatMap(d => putEvent(view, card, at, d)), ...(at.along ? [] : days.flatMap(d => inTheWay(view, card.id, d).flatMap(id => takeOff(view, id, 'broke', d))))]
+}
+
+const inTheWay = (view: View, eventId: Id, day: Day): Id[] => activeOn(view, day).map(p => p.cardId)
+  .filter(id => { const c = view.world.cards[id]; return id !== eventId && c && c.state !== 'done' && !isEventOn(view.world, c, day) && spentOn(view, id, day) <= 0 && running(view.world)?.cardId !== id })
+
+/** Що зачепить подія на кілька днів: які справи повернуться з її днів і чий строк припадає на ці дні або одразу по них. */
+export function awayHits(view: View, cardId: Id, at: Happening): { back: Id[]; due: Id[] } {
+  if (!isLong(view.world, at) || at.along) return { back: [], due: [] }
+  const days = eventDays(view.world, at).filter(d => d >= view.day), end = eventEnd(view.world, at)
+  return {
+    back: [...new Set(days.flatMap(d => inTheWay(view, cardId, d)))],
+    due: days.length ? liveCards(view).filter(c => c.id !== cardId && c.due && c.due >= days[0]! && c.due <= addDays(end, 1)).map(c => c.id) : [],
+  }
 }
 
 /** Призначити подію або зняти годину (null). Подія одразу займає місце у своєму дні, навіть якщо він повний. */
@@ -86,7 +109,10 @@ export function setEvent(view: View, cardId: Id, at: Happening | null): Change[]
   const card = view.world.cards[cardId]
   if (!card || card.state === 'done' || card.state === 'released' || card.state === 'split') return []
   const set = touch(view, cardId, { at })
-  return at && eventDay(view.world, at) >= view.day ? [...putEvent(view, card, at), set] : [set]
+  // Поїздка, що стала звичайною справою, не має стояти на всіх своїх колишніх днях.
+  const off = isLong(view.world, card.at) && !isLong(view.world, at) ? (view.byCard.get(cardId) ?? [])
+    .filter(p => p.offAt === null && p.day > (at ? eventDay(view.world, at) : view.day)).flatMap(p => takeOff(view, cardId, 'later', p.day)) : []
+  return at && eventEnd(view.world, at) >= view.day ? [...off, ...isLong(view.world, at) ? putLong(view, card, at) : putEvent(view, card, at), set] : [...off, set]
 }
 
 export function takeOff(view: View, cardId: Id, why: OffWhy, day: Day = view.day): Change[] {
@@ -104,21 +130,21 @@ export interface PlaceAsk {
   nth?: number
 }
 
-/** Покласти картку на день. */
+/** Покласти картку на день. Справа, яку роблять потроху, без уточнень лягає своєю часткою на цей день. */
 export function place(view: View, cardId: Id, ask: PlaceAsk = {}): Outcome {
   const day = ask.day ?? view.day
   const card = view.world.cards[cardId]
   if (!card || day < view.day || !(isLive(view.world, card, day) || card.state === 'waiting' || card.state === 'sleeping')) {
     return { ok: false, why: 'gone', options: [] }
   }
-  const portionMin = ask.portionMin ?? null
+  const portionMin = ask.portionMin === undefined ? sizeOn(view, card, day) : ask.portionMin
   const cap = capacityOf(view, day)
-  if (card.at && portionMin === null && eventDay(view.world, card.at) >= view.day) {
+  if (card.at && portionMin === null && eventEnd(view.world, card.at) >= view.day) {
     // Перекласти подію на інший день означає перенести її; почати раніше лише таймером не переносить.
-    const at = ask.day === undefined || isEventOn(view.world, card, day) ? card.at : { ...card.at, day: calendarDay(view.world, day, card.at.min) }
-    if (eventDay(view.world, at) === day) {
-      const { loadMin } = loadOf(view, day, { card, portionMin })
-      const changes = at === card.at ? putEvent(view, card, at) : setEvent(view, cardId, at)
+    const at = ask.day === undefined || isEventOn(view.world, card, day) ? card.at : moveEvent(card.at, calendarDay(view.world, day, card.at.min))
+    if (isEventOn(view.world, { ...card, at }, day)) {
+      const { loadMin } = loadOf(view, day, { card: { ...card, at }, portionMin })
+      const changes = at === card.at ? putEvent(view, card, at, day) : setEvent(view, cardId, at)
       return { ok: true, changes, level: levelOf({ ...loadOf(view, day), loadMin }, cap, view.limits.nearAt), loadMin, capMin: cap.min }
     }
   }
@@ -174,10 +200,21 @@ export function optionsFor(view: View, card: Card, day: Day, portionMin: Min | n
   }
   const pay = borrowDays(view, day)
   if (pay.length) out.push({ kind: 'borrow', payDays: pay })
+  const slow = paceFor(view, card, day)
+  if (slow) out.splice(Math.min(out.length, 2), 0, slow)
   if (leftOf(view, card) > view.limits.cutFrom || !out.length) out.push({ kind: 'cut' })
   // Строк сьогодні чи завтра: «потім» не є виходом, тож іде останнім.
   if (urgent) out.sort((a, b) => Number(a.kind === 'later') - Number(b.kind === 'later'))
   return out
+}
+
+/** «Потроху» як вихід: велика справа, до строку якої є ще хоч два робочі дні, а сьогоднішня частка влазить. */
+function paceFor(view: View, card: Card, day: Day): Option | null {
+  if (card.pace || card.at || card.repeat || leftOf(view, card) < 60 || card.due && card.due <= addDays(day, 1)) return null
+  const as: Card = { ...card, pace: { min: card.due ? null : 60, days: null } }
+  const portionMin = sizeOn(view, as, day)
+  if (portionMin === null || portionMin > roomFor(view, card, day) + TOLERANCE) return null
+  return { kind: 'pace', portionMin, days: Math.ceil(leftOf(view, card) / portionMin) }
 }
 
 /** Скільки місця є саме для цієї справи: побут має ще й своє окреме. */
@@ -215,16 +252,16 @@ function swapFor(view: View, card: Card, day: Day, portionMin: Min | null): Opti
 /** Обміняти: зняти одні, покласти іншу. */
 export function swap(view: View, cardId: Id, offIds: Id[], day: Day = view.day): Change[] {
   const card = view.world.cards[cardId]!
-  return [...offIds.flatMap(id => takeOff(view, id, 'swap', day)), ...put(view, card, day, null, false)]
+  return [...offIds.flatMap(id => takeOff(view, id, 'swap', day)), ...put(view, card, day, sizeOn(view, card, day), false)]
 }
 
 /** Найближчий день, де картка (або година її) вміститься, не пізніше строку. */
 export function laterDay(view: View, card: Card, from: Day): Day | null {
-  const left = leftOf(view, card)
   for (let i = 1; i <= 14; i++) {
     const day = addDays(from, i)
     if (card.due && card.due >= from && day > card.due) return null
-    if (kindOf(view, day) !== 'work') continue
+    if (kindOf(view, day) !== 'work' || card.pace && !isPaceDay(view, card.pace, day)) continue
+    const left = sizeOn(view, card, day) ?? leftOf(view, card)
     if (roomFor(view, card, day) >= Math.min(left, 60)) return day
   }
   return null
@@ -281,7 +318,7 @@ export function setToday(view: View, freeMin: Min): Change[] {
   return [{ table: 'days', id: view.day, set: { free: Math.max(0, freeMin) } }]
 }
 
-export type Reason = 'event' | 'due' | 'leftover' | 'started' | 'focus' | 'freed' | 'span' | 'soon' | 'goal' | 'pull' | 'old' | 'any'
+export type Reason = 'event' | 'due' | 'pace' | 'rhythm' | 'leftover' | 'started' | 'focus' | 'freed' | 'span' | 'soon' | 'goal' | 'pull' | 'old' | 'any'
 
 /** Наскільки справа проситься на цей день і головна причина словами. */
 export function scoreOf(view: View, card: Card, day: Day = view.day): { score: number; why: Reason } {
@@ -290,14 +327,24 @@ export function scoreOf(view: View, card: Card, day: Day = view.day): { score: n
   let top = 0
   const plus = (n: number, r: Reason) => { score += n; if (n > top) { top = n; why = r } }
   if (isEventOn(view.world, card, day)) plus(120, 'event')
-  if (dueMatters(view, card)) {
+  const slow = card.pace && !card.at ? portionOf(view, card, day) : 0
+  const r = card.repeat && !card.at ? card.repeat : null, weekly = r && perWeek(r)
+  if (weekly) {
+    // Скільки разів на тиждень, сказано, а коли саме, байдуже: проситься лише тоді, коли днів уже впритул.
+    const rest = weekly - doneInWeek(view, card, weekOf(day))
+    plus(rest > 6 - weekday(day) ? 60 : rest > 0 ? 30 : 0, 'rhythm')
+  } else if (r && card.due && card.due < day && fixedTurns(r) && (onDays(r) || r.everyDays <= 7)) {
+    plus(30, 'rhythm') // пропущений раз можна надолужити до наступного, але боргом він не є
+  } else if (slow && !(card.due && card.due <= addDays(day, 1))) {
+    plus(card.due ? 50 : 30, 'pace') // частку на сьогодні вже пораховано так, щоб устигнути: пекти тут нема чому
+  } else if (dueMatters(view, card)) {
     const d = daysBetween(day, card.due!)
     // Велика справа зі строком має проситись раніше за дрібну.
     const days = Math.ceil(leftOf(view, card) / Math.max(60, capacityOf(view, day).min * 0.6))
     plus(d <= 0 ? 100 : d <= days ? 90 : d <= days + 2 ? 60 : d <= 7 ? 25 : 5, 'due')
   }
   const last = lastDay(view)
-  if (last) {
+  if (last && !card.pace) {
     const p = view.world.placements[placementId(card.id, last)]
     if (p && p.offAt !== null && p.offWhy !== 'swap' && p.offWhy !== 'back') plus(40, 'leftover')
   }
@@ -315,6 +362,16 @@ export function scoreOf(view: View, card: Card, day: Day = view.day): { score: n
   }
   if (stageOf(view, card) === 'faded') plus(4, 'old')
   return { score, why }
+}
+
+/** Скільки разів повторювану справу зроблено цього тижня. */
+export function doneInWeek(view: View, card: Card, week: Day): number {
+  const root = repeatRoot(card.id), days = new Set<Day>()
+  for (const id in view.world.cards) {
+    const c = view.world.cards[id]!
+    if (c.state === 'done' && c.doneDay && c.doneDay >= week && c.doneDay <= addDays(week, 6) && repeatRoot(id) === root) days.add(c.doneDay)
+  }
+  return days.size
 }
 
 /** Попередній день, коли людина була тут. */
@@ -339,9 +396,9 @@ export function proposeDay(view: View, max = view.limits.proposeCards, skip: rea
   let work = cap.min * L.proposeFill - now.loadMin
   let home = now.homeLeft
   const list = liveCards(view)
-    .filter(c => !onDay.has(c.id) && !skip.includes(c.id) && !isAhead(view.world, c, day) && stageOf(view, c) !== 'stale' && !settled(view, c, day))
+    .filter(c => !onDay.has(c.id) && !skip.includes(c.id) && !isAhead(view.world, c, day) && stageOf(view, c) !== 'stale' && !settled(view, c, day) && !resting(view, c, day))
     .map(card => ({ card, ...scoreOf(view, card, day) }))
-    .filter(x => x.score >= 90 || returnsOf(view, x.card) < L.returnsToAsk)
+    .filter(x => x.score >= 90 || x.card.pace && x.card.due || returnsOf(view, x.card) < L.returnsToAsk)
     .sort((a, b) => b.score - a.score || b.card.touchedAt - a.card.touchedAt || (a.card.id < b.card.id ? -1 : 1))
   if (day === view.day && coldStart(view)) return onDay.size ? [] : smallDay(view, list, cap.min).slice(0, max)
   const out: Pick[] = []
@@ -353,13 +410,13 @@ export function proposeDay(view: View, max = view.limits.proposeCards, skip: rea
     if (out.length >= max || work + home < 10) break
     if (room < 10) continue
     if (strong && x.score < 5 && out.length >= 3) break // порожнє місце є нормою
-    const left = leftOf(view, x.card)
+    const size = sizeOn(view, x.card, day), left = size ?? leftOf(view, x.card)
     if (low && !isEasy(view, x.card)) continue
     const isHeavy = energyOf(x.card) === 'heavy'
     // Третя важка лише заради строку, що вже пече, і займає вона в півтора раза більше.
     if (isHeavy && heavy >= L.heavyFree && x.score < 90) continue
     const weight = isHeavy && heavy >= L.heavyFree ? L.heavyFactor : 1
-    const portion = left * weight <= room + TOLERANCE ? null : biteOf(room / weight, left, x.score >= 60)
+    const portion = left * weight <= room + TOLERANCE ? size : biteOf(room / weight, left, x.score >= 60)
     if (portion === 0) continue
     out.push({ cardId: x.card.id, portionMin: portion, costMin: portion ?? left, why: x.why })
     const cost = (portion ?? left) * weight
@@ -368,6 +425,24 @@ export function proposeDay(view: View, max = view.limits.proposeCards, skip: rea
     if (isHeavy) heavy++
   }
   return out
+}
+
+/** Справа, яку роблять потроху, сьогодні не просить нічого: не її день або сьогоднішнє вже зроблено. */
+const resting = (view: View, card: Card, day: Day): boolean => !!card.pace && !card.at && (portionOf(view, card, day) <= 0 || metToday(view, card, day))
+
+/**
+ * Що має свою частку саме сьогодні й ще не лежить на аркуші: справи «потроху» і повторювані, чий день настав.
+ * Лише показати й дати взяти одним дотиком: день складає людина. Не більше трьох.
+ */
+export function todayParts(view: View, max = 3): Pick[] {
+  const rec = dayRec(view.world, view.day), kind = kindOf(view, view.day)
+  if (kind === 'off' || rec.low || rec.closedAt !== null) return []
+  const on = new Set(activeOn(view, view.day).map(p => p.cardId))
+  return liveCards(view)
+    .filter(c => !on.has(c.id) && !c.at && spentOn(view, c.id, view.day) <= 0 && returnsOf(view, c) < view.limits.returnsToAsk + (c.pace && c.due ? 99 : 0) && !settled(view, c, view.day)
+      && (c.pace ? !resting(view, c, view.day) : kind === 'work' && !!c.repeat && c.due === view.day))
+    .map(c => ({ c, ...scoreOf(view, c) })).sort((a, b) => b.score - a.score || (a.c.id < b.c.id ? -1 : 1)).slice(0, max)
+    .map(({ c, why }) => { const portionMin = sizeOn(view, c); return { cardId: c.id, portionMin, costMin: portionMin ?? leftOf(view, c), why } })
 }
 
 /** Ціла справа вже має свій день, і строк йому не суперечить. Удруге її не пропонуємо. */
@@ -402,14 +477,14 @@ export function coldStart(view: View): boolean {
 
 /** Найменша легка справа, щоб зрушити, і пів години головної. Що пече, те перше. */
 function smallDay(view: View, list: { card: Card; score: number; why: Reason }[], room: Min): Pick[] {
-  const left = (x: { card: Card }) => leftOf(view, x.card)
+  const left = (x: { card: Card }) => sizeOn(view, x.card) ?? leftOf(view, x.card)
   const easy = list.filter(x => isEasy(view, x.card) && left(x) <= room).sort((a, b) => left(a) - left(b) || b.score - a.score)[0]
   const main = list.find(x => x !== easy)
-  const out: Pick[] = easy ? [{ cardId: easy.card.id, portionMin: null, costMin: left(easy), why: easy.why }] : []
+  const out: Pick[] = easy ? [{ cardId: easy.card.id, portionMin: sizeOn(view, easy.card), costMin: left(easy), why: easy.why }] : []
   if (main) {
     const bite = Math.min(view.limits.coldBite, room - (easy ? left(easy) : 0))
     const whole = left(main) <= bite
-    if (whole || bite >= 10) out.push({ cardId: main.card.id, portionMin: whole ? null : bite, costMin: whole ? left(main) : bite, why: main.why })
+    if (whole || bite >= 10) out.push({ cardId: main.card.id, portionMin: whole ? sizeOn(view, main.card) : bite, costMin: whole ? left(main) : bite, why: main.why })
   }
   return main && main.score >= 90 ? out.reverse() : out
 }
@@ -439,7 +514,7 @@ export function another(view: View, cardId: Id): { changes: Change[]; next: Pick
 /** Під силу втомленому: легка або невідома й коротка. */
 export function isEasy(view: View, card: Card): boolean {
   const e = energyOf(card)
-  const left = leftOf(view, card)
+  const left = sizeOn(view, card) ?? leftOf(view, card)
   return e === 'light' ? left <= 60 : e === null ? left <= 45 : false
 }
 
@@ -476,7 +551,7 @@ export function lowPower(view: View): { changes: Change[]; picks: Pick[]; bite: 
     .sort((a, b) => scoreOf(view, b).score + b.pull * 20 - scoreOf(view, a).score - a.pull * 20)
   const keep = easy.slice(0, 3)
   for (const c of open) if (!keep.includes(c)) changes.push(...takeOff(view, c.id, 'low'))
-  const asPick = (c: Card): Pick => ({ cardId: c.id, portionMin: null, costMin: leftOf(view, c), why: scoreOf(view, c).why })
+  const asPick = (c: Card): Pick => { const p = sizeOn(view, c); return { cardId: c.id, portionMin: p, costMin: p ?? leftOf(view, c), why: scoreOf(view, c).why } }
   const picks = keep.map(asPick)
   if (!picks.length) {
     const more = liveCards(view).filter(c => isEasy(view, c) && stageOf(view, c) !== 'stale' && !c.at)
@@ -576,12 +651,12 @@ export function openDay(view: View): Change[] {
     }
   }
   // Подія цього дня лягає на аркуш сама. Знята рукою вдруге не вертається.
-  const moved = rollEvents(view.world, view.day)
+  const moved = [...rollEvents(view.world, view.day), ...rollRepeats(view.world, view.day)]
   changes.push(...moved)
   const world = apply(view.world, moved)
   for (const { id } of liveCards(view)) {
     const c = world.cards[id]!
-    if (c.at && isEventOn(world, c, view.day) && !world.placements[placementId(id, view.day)]) changes.push(...putEvent(view, c, c.at))
+    if (c.at && isEventOn(world, c, view.day) && !world.placements[placementId(id, view.day)]) changes.push(...putEvent(view, c, c.at, view.day))
   }
   // Повторювану закрили без мережі на двох пристроях у різні дні: лишається пізніша.
   const last = new Map<Id, Card>()
@@ -590,7 +665,7 @@ export function openDay(view: View): Change[] {
     if (!c.repeat || c.state === 'done' || c.state === 'released') continue
     const root = repeatRoot(id)
     const old = last.get(root)
-    const day = (x: Card) => x.due ?? world.cards[x.id]!.at?.day ?? ''
+    const day = (x: Card) => world.cards[x.id]!.due ?? world.cards[x.id]!.at?.day ?? x.id.split('~')[1] ?? ''
     const [keep, drop] = !old || day(c) > day(old) ? [c, old] : [old, c]
     last.set(root, keep)
     if (drop) changes.push({ table: 'cards', id: drop.id, set: { state: 'released' } })

@@ -27,8 +27,11 @@ export interface Forecast {
   /** Половина схожих справ потрапляє між low і high. */
   low: Min
   high: Min
-  /** blind: людина не оцінила; box: межа часу; guess: оцінку поділила програма. */
-  basis: 'estimate' | 'guess' | 'blind' | 'box'
+  /**
+   * blind: людина не оцінила; box: межа часу; guess: оцінку поділила програма; left: людина вже почала й сказала, скільки лишилось;
+   * pace: відомо лише, скільки на день.
+   */
+  basis: 'estimate' | 'guess' | 'blind' | 'box' | 'left' | 'pace'
   /** Історії ще замало: казати «я ще тебе не знаю». */
   unsure: boolean
 }
@@ -78,6 +81,7 @@ export function historyOf(world: World, now: Now): History {
   const blind: { x: number; w: number }[] = []
   for (const c of done) {
     if (c.timebox || c.at) continue // межа часу й тривалість чужої події не є оцінкою
+    if (c.pace && !c.estimateMin) continue // «по годині щодня», скільки вийшло разом, не каже нічого про справу на один раз
     const w = weightOf(c, L)
     if (c.estimateMin) {
       (c.estimateMin <= L.smallMin ? little : points).push({
@@ -134,10 +138,16 @@ export function forecast(card: Card, h: History): Forecast {
   if ((card.timebox || card.at) && card.estimateMin) { // подія триває стільки, скільки триває: запас тут ні до чого
     return { min: card.estimateMin, low: card.estimateMin, high: card.estimateMin, basis: 'box', unsure: false }
   }
+  const s = spreadFor(card, h)
+  if (card.left) { // зроблене відоме точно, непевне лише те, що попереду
+    const { min, spent, by } = card.left, usual = min <= h.limits.smallMin ? h.small : (card.type && h.byType[card.type]) ?? h.all
+    const rest = min * (by === 'min' ? Math.exp(clamp(usual, Math.log(h.limits.kMin), Math.log(h.limits.kMax))) : 1)
+    const near = Math.min(s, h.spread) // хто вже почав, знає про справу більше, ніж той, хто не бравсь
+    return { min: roundMin(spent + rest), low: roundMin(spent + rest * Math.exp(-0.674 * near)), high: roundMin(spent + rest * Math.exp(0.674 * near)), basis: 'left', unsure }
+  }
   const blind = !card.estimateMin
   const base = card.estimateMin || h.blind
   const k = blind ? 0 : base <= h.limits.smallMin ? h.small : (card.type && h.byType[card.type]) ?? h.all
-  const s = spreadFor(card, h)
   const mid = clamp(k, Math.log(h.limits.kMin), Math.log(h.limits.kMax))
   return {
     min: roundMin(base * Math.exp(mid)),

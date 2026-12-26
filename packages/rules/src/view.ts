@@ -1,6 +1,7 @@
 import { forecast, historyOf, type Forecast, type History } from './forecast.ts'
 import { limitsOf, type Limits } from './limits.ts'
-import { eventDay } from './event.ts'
+import { eventDays, eventEnd, isLong } from './event.ts'
+import { isOpen, openLeft } from './pace.ts'
 import { daysBetween, instantOf, today } from './time.ts'
 import { goalAwake, isLive } from './world.ts'
 import type { Card, Day, Id, Min, Now, Placement, Session, World } from './types.ts'
@@ -19,6 +20,8 @@ export interface View {
   /** Усі розкладання по днях, разом зі знятими. */
   byDay: Map<Day, Placement[]>
   byCard: Map<Id, Placement[]>
+  /** Дні, які забирає подія на кілька днів: поїздка, конференція. Решта справ на них не лягає. */
+  away: Map<Day, Id>
   /** Дні, коли людина була тут, за порядком. */
   seen: Day[]
   /** Накопичений «вік присутності» до кожного з цих днів. */
@@ -39,7 +42,7 @@ export function look(world: World, now: Now): View {
   const day = today(world, now)
   const view: View = {
     world, now, day, limits, history: historyOf(world, now),
-    spent: new Map(), spentDay: new Map(), worked: new Map(), byDay: new Map(), byCard: new Map(),
+    spent: new Map(), spentDay: new Map(), worked: new Map(), byDay: new Map(), byCard: new Map(), away: new Map(),
     seen: [], presence: [],
   }
   for (const id in world.placements) {
@@ -53,6 +56,13 @@ export function look(world: World, now: Now): View {
     add(view.spent, s.cardId, min)
     addDay(view, s.day, s.cardId, min)
     add(view.worked, s.day, min)
+  }
+  for (const id in world.cards) {
+    const c = world.cards[id]!
+    if (!isLong(world, c.at) || c.at.along || c.state === 'released' || c.state === 'split') continue
+    // Повернулись раніше: решта днів знову звичайна, зайнятим лишається тільки прожите.
+    const till = c.state === 'done' && c.doneDay && c.doneDay < eventEnd(world, c.at) ? c.doneDay : null
+    for (const d of eventDays(world, c.at)) if (!till || d < till) view.away.set(d, id)
   }
   // Закриті без таймера теж зайняли час того дня.
   for (const id in world.cards) {
@@ -94,12 +104,12 @@ export function sessionMin(view: Pick<View, 'world' | 'now' | 'day' | 'limits' |
   }
   const min = Math.max(0, (end - s.start) / 60_000)
   // Поки людина не сказала, скільки було насправді, забутий таймер не з'їдає день.
-  return isForgotten(view, s, min) ? Math.min(min, plannedFor(view, s.cardId)) : min
+  return isForgotten(view, s, min) ? Math.min(min, view.world.placements[`${s.cardId}@${s.day}`]?.portionMin ?? plannedFor(view, s.cardId)) : min
 }
 
 const plannedFor = (view: Pick<View, 'world' | 'history'>, cardId: Id): Min => {
   const card = view.world.cards[cardId]
-  return card ? forecast(card, view.history).min : 30
+  return !card ? 30 : isOpen(card) ? card.pace!.min! : forecast(card, view.history).min
 }
 
 /** Таймер, мабуть, забули: втричі довше за прогноз (не менше години), понад 5 годин або минула ніч. */
@@ -118,13 +128,21 @@ export function isForgotten(
 export const spentOn = (view: View, cardId: Id, day: Day): Min => view.spentDay.get(day)?.get(cardId) ?? 0
 export const workedOn = (view: View, day: Day): Min => Math.round(view.worked.get(day) ?? 0)
 
-export const forecastOf = (view: View, card: Card): Forecast => forecast(card, view.history)
+export function forecastOf(view: View, card: Card): Forecast {
+  if (!isOpen(card)) return forecast(card, view.history)
+  const min = Math.max(5, Math.round((view.spent.get(card.id) ?? 0) + openLeft(view, card)))
+  return { min, low: min, high: min, basis: 'pace', unsure: false }
+}
 
-/** Скільки ще лишилось: прогноз мінус зроблене, але не менше чверті години, поки не закрито. */
+/**
+ * Скільки ще лишилось: прогноз мінус зроблене, але не менше чверті години, поки не закрито. Що ближче міра до кінця, то менше їй
+ * віри: справа, яка вийшла за прогноз і не скінчилась, у середньому ще на таку саму його частку й затягнеться.
+ */
 export function leftOf(view: View, card: Card): Min {
-  const f = forecastOf(view, card).min
-  const left = f - (view.spent.get(card.id) ?? 0)
-  return Math.max(Math.min(15, f), Math.round(left / 5) * 5)
+  const f = forecastOf(view, card)
+  const spent = view.spent.get(card.id) ?? 0, from = card.left?.spent ?? 0
+  const tail = Math.min(1, Math.max(0, spent - from) / Math.max(1, f.min - from)) * (f.high - f.min)
+  return Math.max(Math.min(15, f.min), Math.round(Math.max(f.min - spent, tail) / 5) * 5)
 }
 
 /** Картки, з якими можна щось робити сьогодні. */
@@ -163,7 +181,7 @@ export const dueMatters = (view: View, card: Card): boolean =>
 
 export function stageOf(view: View, card: Card): Stage {
   if (!isLive(view.world, card, view.day) || dueMatters(view, card) || !goalAwake(view.world, card)) return 'fresh'
-  if (card.at && eventDay(view.world, card.at) >= view.day) return 'fresh' // подія попереду не старіє
+  if (card.at && eventEnd(view.world, card.at) >= view.day) return 'fresh' // подія попереду не старіє
   // Справа, яку попросили не загубити, не тоне: ні до запитання, ні два тижні після нього.
   if (card.when && (card.when.ask !== null && daysBetween(card.when.ask, view.day) <= 14 || card.when.to !== null && card.when.to >= view.day)) return 'fresh'
   const age = ageOf(view, card)

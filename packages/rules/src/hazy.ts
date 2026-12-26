@@ -1,6 +1,6 @@
 import { kindOf } from './capacity.ts'
 import { lastDay, scoreOf, setEvent } from './day.ts'
-import { eventDay } from './event.ts'
+import { eventDay, eventEnd } from './event.ts'
 import { addDays, daysBetween, weekOf } from './time.ts'
 import { anchorOf, dated, newWhen, ripe, waits, whenKind, type Anchor, type Span } from './when.ts'
 import { apply, dayRec, goalAwake, goalOf, newCard } from './world.ts'
@@ -238,7 +238,7 @@ export function hazeAsk(view: View): Ask | null {
 
 /** Вільні справи, про час яких людина нічого не казала, а вони вже давно плавають. Дошки цілі сюди не входять: їхній порядок задає ціль. */
 function plain(view: View): Card[] {
-  return liveCards(view).filter(c => c.state === 'open' && !c.when && !c.due && !c.at && !c.repeat && !c.bell && goalOf(view.world, c)?.kind !== 'goal'
+  return liveCards(view).filter(c => c.state === 'open' && !c.when && !c.due && !c.at && !c.repeat && !c.pace && !c.bell && goalOf(view.world, c)?.kind !== 'goal'
     && !planned(view, c.id) && !(view.spent.get(c.id) ?? 0) && returnsOf(view, c) < view.limits.returnsToAsk && stageOf(view, c) !== 'fresh')
     .sort((a, b) => Number(stageOf(view, a) === 'stale') - Number(stageOf(view, b) === 'stale') || scoreOf(view, b).score - scoreOf(view, a).score || b.touchedAt - a.touchedAt)
 }
@@ -273,7 +273,7 @@ function matchFor(view: View, card: Card, w: When): { c: Card; day: Day } | null
   for (const id in view.world.cards) {
     const c = view.world.cards[id]!
     if (id === card.id || !active(c) || c.repeat || w.not.includes(id)) continue
-    const day = c.at ? eventDay(view.world, c.at) : c.due ?? planned(view, id)
+    const day = c.at ? eventEnd(view.world, c.at) : c.due ?? planned(view, id)
     if (!day || day < view.day || c.when?.id === card.id) continue
     const has = words(c.title), n = want.filter(x => has.some(y => same(x, y))).length
     if (n > 0 && (!best || n > best.n || n === best.n && day > best.day)) best = { c, day, n }
