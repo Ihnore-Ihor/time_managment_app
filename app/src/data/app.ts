@@ -95,6 +95,8 @@ export interface Ui {
   bar: Bar | null
   over: Over | null
   slip: Slip | null
+  /** Є новіша програма. call: рядок про неї ще не бачили; quiet: бачили, далі про неї каже лише знак на налаштуваннях. */
+  news: 'call' | 'quiet' | null
   /** Ціль на верфі: id, 'harbour' або null (перша). */
   boat: Id | null
   sec: Id | null
@@ -116,7 +118,8 @@ interface Undo { before: World; changes: Change[]; label: string; ui?: Partial<U
 type Event = { t: 'caught' } | { t: 'landed'; id: Id } | { t: 'nailed'; id: Id; goal: boolean } | { t: 'gone'; id: Id } | { t: 'sawn'; id: Id; into: Id[] } | { t: 'refused'; id: Id } | { t: 'undo' } | { t: 'focus-input' } | { t: 'say'; text: string }
 
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
-const KEEP_MS = 10_000
+/** Стільки видно рядок знизу. */
+export const KEEP_MS = 10_000
 
 export class App {
   db!: Db
@@ -139,7 +142,7 @@ export class App {
   /** Пройдені кроки навчання, останній є теперішнім. */
   private trail: Stop[] = []
   private visits = 0
-  ui: Ui = { place: 'day', day: null, sel: null, bar: null, over: null, slip: null, boat: null, sec: null, small: false, wip: null, lesson: null, mode: 'phone', w: 390, h: 844, sab: 0 }
+  ui: Ui = { place: 'day', day: null, sel: null, bar: null, over: null, slip: null, news: null, boat: null, sec: null, small: false, wip: null, lesson: null, mode: 'phone', w: 390, h: 844, sab: 0 }
 
   /* ---------- життя програми ---------- */
 
@@ -334,7 +337,7 @@ export class App {
   /** Людина відкрила програму або настав новий день: один екран, не більше. */
   private arrive(): void {
     this.day = this.view.day
-    Object.assign(this.ui, { day: null, sel: null, bar: null, over: null, place: 'day', slip: null, wip: null })
+    Object.assign(this.ui, { day: null, sel: null, bar: null, over: null, place: 'day', slip: null, wip: null, news: this.renew && 'call' })
     const w = this.view.world
     if (isBare(w)) { this.set({ over: { k: 'start' } }); return }
     const back = welcome(this.view)
@@ -397,6 +400,16 @@ export class App {
     this.slipTimer = setTimeout(() => { if (this.ui.slip?.n === n) this.set({ slip: null }) }, KEEP_MS)
   }
   dropSlip(): void { this.set({ slip: null }) }
+
+  /** Нова версія лежить на пристрої. Дізнатись про це можна ще до відкриття сховища, тоді рядок з'явиться разом з екраном. */
+  private renew: (() => void) | null = null
+  tellNews(renew: () => void): void {
+    this.renew = renew
+    this.ui.news = 'call'
+    if (this.snap) this.emit()
+  }
+  quietNews(): void { this.set({ news: 'quiet' }) }
+  takeNews(): void { this.renew?.() }
 
   undoLast(): void {
     const u = this.undos.pop()

@@ -19,7 +19,12 @@ async function desk(mode, o = {}) {
   await p.waitForTimeout(500)
   return { p, ctx, done: async () => { assert.deepEqual(p.errors, []); await ctx.close() } }
 }
-const mid = async l => { const r = await l.boundingBox(); return [r.x + Math.min(r.width / 2, 120), r.y + Math.min(r.height / 2, 20)] }
+/** Куди цілити. Міряємо, коли аркуш, вода й картки стали на місце: після першого екрана аркуш виїжджає 700 мс, а без відеокарти довше. */
+const mid = async l => {
+  await l.page().waitForFunction(() => ![...document.querySelectorAll('.sheet, .water, li.tc-card')].some(x => x.getAnimations().length))
+  const r = await l.boundingBox()
+  return [r.x + Math.min(r.width / 2, 120), r.y + Math.min(r.height / 2, 20)]
+}
 async function carry(p, from, to) {
   const [x, y] = await mid(from)
   await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + 6, y + 8, { steps: 2 }); await p.mouse.move(...to, { steps: 14 }); await p.waitForTimeout(160)

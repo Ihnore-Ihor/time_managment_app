@@ -12,7 +12,7 @@ import { Review } from './over/Review.tsx'
 import { Settings } from './over/Settings.tsx'
 import { Start } from './over/Start.tsx'
 import { peekOf, Sheet, tops } from './sheet/Sheet.tsx'
-import { Slip } from './ui/bits.tsx'
+import { newsWords, Slip } from './ui/bits.tsx'
 import { useTheme } from './ui/theme.ts'
 import { onMove, Wire } from './ui/Wire.tsx'
 import { Water } from './water/Water.tsx'
@@ -53,6 +53,9 @@ function Screens() {
   const [said, setSaid] = useState('')
   useEffect(() => app.on(e => { if (e.t === 'say') { setSaid(''); setTimeout(() => setSaid(e.text), 60) } }), [])
   useEffect(() => { if (ui.slip) setSaid(ui.slip.text) }, [ui.slip])
+  // Посеред справи, вечора, навчання чи діалогу рядків немає: нова версія чекає, доки людина вернеться на аркуш.
+  const free = !over && !focus && !ui.lesson, calls = free && !ui.slip && ui.news === 'call'
+  useEffect(() => { if (calls) setSaid(newsWords()) }, [calls])
   useKeys()
 
   return (
@@ -64,7 +67,7 @@ function Screens() {
       <Sheet inert={full} />
       <Water inert={full} />
       <Bar inert={full} />
-      {!over && !focus && !ui.lesson && <Slip />}
+      {free && <Slip />}
       {focus && <Focus />}
       {over && <Overlay over={over} />}
       {ui.lesson && <Coach />}

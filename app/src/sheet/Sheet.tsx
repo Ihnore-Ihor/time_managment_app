@@ -4,7 +4,7 @@ import { borrowDays, leftOf, liveCards, pressing, proposeDay, todayParts, type C
 import { app, isToday, local, pileOf, reviewWeek, useApp, type Snap } from '../data/screen.ts'
 import { sheetOf, useSteady } from '../data/cards.ts'
 import { dayHead, dayTitle, dueWord, dur, onDay, plainDay, where, whyOf } from '../text.ts'
-import { cx } from '../ui/bits.tsx'
+import { cx, newsWords } from '../ui/bits.tsx'
 import { calm } from '../ui/motion.ts'
 import { pieceOf } from '../bar/Bar.tsx'
 import { onAction } from '../ui/Wire.tsx'
@@ -88,7 +88,7 @@ export function Sheet({ inert }: { inert: boolean }) {
           <div className="head-act">
             {today ? <button type="button" className="low" onClick={() => app.tired()}>{t('Мало сил', 'Low energy')}</button> : <button type="button" className="low" onClick={() => app.set({ day: null, bar: null, sel: null })}>{t('Сьогодні', 'Today')}</button>}
             <button type="button" className="gear ask-q" aria-label={t('Як користуватись', 'How it works')} onClick={() => app.over({ k: 'help' })}><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="2.6" d="M6.500 9V6.500L9 4H15L17.500 6.500V9.500L12 13V16" /><path fill="currentColor" d="M12 18l2 2-2 2-2-2z" /></svg></button>
-            <button type="button" className="gear" aria-label={t('Налаштування', 'Settings')} onClick={() => app.over({ k: 'settings' })}><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="2.4" d="M3 7h10M19 7h2M3 17h2M11 17h10" /><path fill="currentColor" d="M16 3l4 4-4 4-4-4zM8 13l4 4-4 4-4-4z" /></svg></button>
+            <button type="button" className="gear" data-news={(ui.news && !ui.lesson) || undefined} aria-label={ui.news && !ui.lesson ? `${t('Налаштування', 'Settings')}. ${newsWords()}` : t('Налаштування', 'Settings')} onClick={() => app.over({ k: 'settings' })}><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="2.4" d="M3 7h10M19 7h2M3 17h2M11 17h10" /><path fill="currentColor" d="M16 3l4 4-4 4-4-4zM8 13l4 4-4 4-4-4z" /></svg></button>
           </div>
         </header>
         <div className="scroll">

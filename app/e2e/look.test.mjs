@@ -24,6 +24,8 @@ const SCREENS = {
   'знайомство': 'plavnyk.demo(false)', 'знайомство, час': `plavnyk.demo(false); setTimeout(() => document.querySelector('.start .act.main').click(), 40)`,
   'знайомство, думки': `plavnyk.demo(false); setTimeout(() => document.querySelector('.start .act.main').click(), 40); setTimeout(() => document.querySelector('.start .act.main').click(), 110)`,
   'плавання, думка': 'plavnyk.learn(0)', 'плавання, не влазить': `plavnyk.learn(2); plavnyk.putOn('l:bag', { sure: true })`, 'плавання, верф': 'plavnyk.learn(4)', 'плавання, кінець': 'plavnyk.learn(6); plavnyk.chapter(7, true)',
+  // Наприкінці: нова версія нікуди не дівається, тож рядок стояв би й на решті екранів.
+  'нова версія': 'plavnyk.tellNews(() => {})', 'нова версія, вода': `plavnyk.go('sea')`, 'нова версія, верф': `plavnyk.go('yard')`, 'нова версія, налаштування': `plavnyk.over({ k: 'settings' })`,
 }
 /** Рядки, які обома мовами лишаються українськими навмисне: назва мови й те, що написала людина. */
 const OWN = /^(Мова \/ Language|Українська)$/
