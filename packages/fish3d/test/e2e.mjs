@@ -40,7 +40,7 @@ test('у спокої нуль кадрів', { w: 390, h: 844 }, async (p) => {
   return `намальовано ${a} викликів до спокою, далі 0`
 })
 /** Годинник сторінки в наших руках: лічба кадрів не залежить від того, як швидко малює процесор. */
-const alive = async (p, q = '') => { await p.clock.install(); await p.goto(`${DEMO}?live${q}`); for (let i = 0; i < 400 && !(await p.$('.sea[data-ready]')); i++) { await p.clock.runFor(50); await p.waitForTimeout(25) } await p.clock.runFor(3000) }
+const alive = async (p, q = '') => { await p.clock.install({ time: 0 }); await p.clock.pauseAt(1000); await p.goto(`${DEMO}?live${q}`); for (let i = 0; i < 400 && !(await p.$('.sea[data-ready]')); i++) { await p.clock.runFor(50); await p.waitForTimeout(25) } await p.clock.runFor(3000) }
 const frames = async (p, ms) => { const n = () => p.evaluate(() => window.frames3d), a = await n(); await p.clock.runFor(ms); return (await n()) - a }
 test('живе море: до 30 кадрів на секунду, а вимкнене стихає до нуля', { w: 240, h: 320 }, async (p) => {
   await alive(p, '&s=pier'); const n = await frames(p, 1000); if (n < 20 || n > 34) fail(`кадрів за секунду: ${n}`)

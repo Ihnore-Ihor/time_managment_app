@@ -88,6 +88,8 @@ class Stage {
     this.raf = 0
     const w = this.world
     if (!w || !this.size[0]) return
+    // На екрані зі 120 кадрами таймер потрапляє зарано: чекаємо свого кадру, щоб і там було тридцять.
+    if (this.pace === 1 && this.last && t - this.last < STEP - 5) { this.raf = requestAnimationFrame(this.frame); return }
     const gap = this.last ? t - this.last : 0, was = this.pace, pace = this.pace = w.update(gap ? gap / 1000 : 1 / 60)
     this.last = t
     if (was === 1 && pace === 1 && gap && this.live) { // рахуємо лише кадри живого моря: спуск і переліт важчі

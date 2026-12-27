@@ -205,9 +205,9 @@ varying vec3 vP;
 void main(){
   float y=vP.y; float n=noise(vec3(vP.x*.35,y*.9,2.))*1.1; float b=y+n-.5; b=mix(b,floor(b*1.4)/1.4,.7);
   vec3 col=waterAt(b);
-  // промені світла, зрізані сходинками: нахил хвилі над ними гойдає їх, і що глибше, то ширше
+  // промені світла, зрізані сходинками: нахил хвилі над ними гойдає їх, і що глибше, то ширше; кожен дихає на своєму місці й не зникає
   vec2 p=vec2(vP.x+y*.42,0.); float tip=${glsl([SWELL, ...WAVES.slice(0, 2)], (w) => `${w.amp}*sin(${w.arg})`)};
-  float a=p.x+y*.05*tip; float s=noise(vec3(a*.55,0.,uTime*.035))*.7+noise(vec3(a*1.7,1.,uTime*.06))*.3+.018*tip; s=smoothstep(.56,.62,s)*exp(y*.30);
+  float a=p.x+y*.05*tip; float s=noise(vec3(a*.55,0.,.4*sin(uTime*.09)))*.7+noise(vec3(a*1.7,1.,.4*sin(uTime*.14)))*.3+.018*tip; s=smoothstep(.56,.62,s)*exp(y*.30);
   col+=(uShal*.55+uMoon*.05)*s;
   gl_FragColor=finish(col+haze(cameraPosition,vP));
 }`

@@ -11,7 +11,7 @@ after(async () => { await b?.close(); await site?.stop() })
 const flat = () => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) ? null : g.call(this, t, ...a) } }
 async function open(mode, opt = {}) {
   const { page: p, ctx } = await person(b, mode, { calm: false, ...opt })
-  await ctx.addInitScript(flat); await p.clock.install(); await visit(p, site.url, '#demo'); await p.clock.runFor(1500)
+  await ctx.addInitScript(flat); await p.clock.install({ time: 0 }); await p.clock.pauseAt(1000); await visit(p, site.url, '#demo'); await p.clock.runFor(1500)
   return { p, ctx }
 }
 const water = p => p.evaluate(() => document.querySelector('.pix').toDataURL())

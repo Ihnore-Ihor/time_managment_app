@@ -16,7 +16,8 @@ function check(): void {
   if (now) wait = window.setTimeout(check, rest + 50)
   if (now !== awake) { awake = now; subs.forEach(f => f()) }
 }
-const touch = () => { last = performance.now(); if (!awake) { away = false; check() } }
+/** Миша, що лише проминає вікно, з яким не працюють, моря не будить: дотик і клавіша будять завжди. */
+const touch = (e?: Event) => { if (away && (e?.type === 'pointermove' || e?.type === 'wheel') && !document.hasFocus()) return; last = performance.now(); if (!awake) { away = false; check() } }
 if (typeof document === 'object') {
   for (const e of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart'] as const) addEventListener(e, touch, { passive: true, capture: true })
   addEventListener('blur', () => { away = true; check() }); addEventListener('focus', () => { away = false; touch(); check() })
