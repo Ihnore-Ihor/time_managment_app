@@ -1,6 +1,6 @@
 /** Паперові діалоги про справи й цілі: картка докладно, розбір думок, ціль, забутий таймер. */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { canWake, estimated, firstPace, forecastOf, goalState, isLong, joinBack, keep, monthSpan, similar, sleepGoal, type Card, type Direction, type Energy, type Goal, type Id, type WorkType } from '@app/rules'
+import { canWake, estimated, firstPace, forecastOf, goalState, isLong, joinBack, keep, monthSpan, similar, type Card, type Direction, type Energy, type Goal, type Id, type WorkType } from '@app/rules'
 import { app, awakeIn, dirsOf, goalsOf, HOME, HOUSE, looksHome, named, rawThoughts, useApp } from '../data/app.ts'
 import { count, dur, guess, onDay, whenWords } from '../text.ts'
 import { Hull } from '@app/cards'
@@ -152,8 +152,7 @@ export function GoalSheet({ id }: { id: Id | null }) {
   const move = (i: number, by: number) => setDirs(l => { const n = [...l], [x] = n.splice(i, 1); n.splice(i + by, 0, x!); return n })
   const save = () => {
     if (!title.trim() || (full && !goal && !sleepId)) return
-    if (!goal && sleepId) app.act(sleepGoal(view, sleepId))
-    app.saveGoal(id, { title: title.trim(), doneWhen: doneWhen.trim().replace(/\.$/, ''), why: why.trim(), due: due || null, kind }, dirs)
+    app.saveGoal(id, { title: title.trim(), doneWhen: doneWhen.trim().replace(/\.$/, ''), why: why.trim(), due: due || null, kind }, dirs, !goal && full ? sleepId : null)
     app.over(null)
   }
   const filled = dirs.filter(d => d.title.trim()).length

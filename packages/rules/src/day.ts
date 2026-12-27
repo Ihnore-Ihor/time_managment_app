@@ -738,7 +738,7 @@ export function openDay(view: View): Change[] {
   const last = new Map<Id, Card>()
   for (const id in view.world.cards) {
     const c = view.world.cards[id]!
-    if (!c.repeat || c.state === 'done' || c.state === 'released') continue
+    if (!c.repeat || c.state === 'done' || c.state === 'released' || c.state === 'split') continue
     const root = repeatRoot(id)
     const old = last.get(root)
     const day = (x: Card) => world.cards[x.id]!.due ?? world.cards[x.id]!.at?.day ?? x.id.split('~')[1] ?? ''
