@@ -38,3 +38,13 @@ test('поїздка на кілька днів займає їх усі, а р�
   expect(rule({ date: 7, month: 0 })).toBe('RRULE:FREQ=YEARLY;BYMONTH=1;BYMONTHDAY=7')
   expect(rule({ everyDays: 14 })).toBe('RRULE:FREQ=DAILY;INTERVAL=14')
 })
+
+test('подія без години й строк: календар дзвонить за стільки днів, скільки просила людина, або мовчить', () => {
+  const alarms = (set: Partial<Card>) => make(set)!.filter(l => l.startsWith('TRIGGER'))
+  const day = { day: '2026-03-12', min: 720, roadMin: 0, noHour: true }
+  expect(alarms({ at: day })).toEqual(['TRIGGER:-PT900M'])
+  expect(alarms({ at: day, remind: [] })).toEqual([])
+  expect(alarms({ due: '2026-03-12', remind: [0, 7 * 1440] })).toEqual(['TRIGGER:PT540M', `TRIGGER:-PT${7 * 1440 - 540}M`])
+  // Поїздка на кілька днів має годину виїзду: за дві години до сьомої ранку є п'ята.
+  expect(alarms({ at: { day: '2026-03-12', min: 420, roadMin: 0, to: '2026-03-14' }, remind: [120] })).toEqual(['TRIGGER:PT300M'])
+})

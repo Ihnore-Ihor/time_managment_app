@@ -289,6 +289,60 @@ test('цілі доби в картці приходять ранковим сп
   assert.deepEqual(what(closed(d, '2026-03-05')), [], 'напередодні людина не просила')
 })
 
+test('«за день» звучить і тоді, коли програму зранку вже відкрили: на аркуші завтрашнього немає', () => {
+  const k = new Kit(MON), id = k.card('Виступ', { remind: [1440, 60] })
+  event(k, id, at(WED, 14 * H))
+  k.open(TUE, 8 * H).do(openDay(k.v))
+  assert.deepEqual(what(k), [], 'о восьмій ще рано')
+  assert.equal(clockOf(nextRing(k.v), k.now.zone).min, 9 * H)
+  const [n, ...more] = what(k.to(TUE))
+  assert.deepEqual([n!.kind, n!.cardId, n!.items.length, more.length], ['bell', id, 1, 0])
+  assert.match(n!.id, /^bell:.+:\d{4}-\d\d-\d\dT\d{4}$/, 'програма впізнає його за назвою')
+  assert.deepEqual(what(k, new Set(keysOf(n!))), [], 'двічі не звучить')
+  assert.equal(what(k.to(TUE, 19 * H)).length, 1, 'хто відкрив програму аж увечері, теж дізнається')
+  assert.deepEqual(what(k.to(WED, 9 * H)).flatMap(x => x.items.map(i => i.key.slice(-2))), ['d0'], 'наступного дня «завтра» вже ні до чого')
+  // Список, який уже прозвучав на іншому пристрої, вдруге тим самим не озивається.
+  const list = what(closed(new Kit(MON).do([{ table: 'cards', id, set: k.c(id) }]), TUE))[0]!
+  assert.equal(list.kind, 'day')
+  assert.deepEqual(what(k.to(TUE, 10 * H), new Set(keysOf(list))), [])
+})
+
+test('«за день» для строку й для дня без години: не заважають ні вимикачі, ні вихідний; щойно поставлене мовчить', () => {
+  const k = new Kit(MON)
+  prefs(k, { morning: false, due: false, hazy: false })
+  k.card('Внесок', { due: WED, remind: [1440] })
+  k.card('Заява', { due: WED })
+  const id = k.card('Екскурсія', { remind: [0, 1440] })
+  k.do(setEvent(k.v, id, { day: WED, min: 720, roadMin: 0, noHour: true }))
+  assert.deepEqual(what(closed(k, TUE))[0]!.items.map(i => i.why), ['event', 'eve'])
+  k.do([{ table: 'days', id: TUE, set: { kind: 'off' } }])
+  assert.deepEqual(what(k)[0]!.items.map(i => i.why), ['event', 'eve'])
+  k.do([{ table: 'days', id: TUE, set: { seen: true } }])
+  assert.deepEqual(names(k, what(k)).sort(), ['bell Внесок', 'bell Екскурсія'])
+  assert.deepEqual(what(k.to(WED)).map(n => n.items.map(i => i.key.slice(-2))), [['d0']], 'того дня просили лише про екскурсію')
+  const now = new Kit(TUE, 22 * H)
+  now.card('Внесок', { due: WED, remind: [1440] })
+  assert.deepEqual(what(now), [], 'поставлене о десятій вечора не дзвонить тієї ж миті')
+})
+
+test('з двох нагадувань, пропущених разом, раніше не озивається після пізнішого', () => {
+  const k = new Kit(MON), id = k.card('Лікар', { remind: [15, 60] })
+  event(k, id, at(TUE, 14 * H))
+  k.to(TUE, 13 * H + 50)
+  const first = what(k)
+  assert.equal(first.length, 1)
+  assert.deepEqual(what(k, new Set(first.flatMap(keysOf))), [])
+})
+
+test('повернулось у вихідні: каже перший робочий ранок, якщо програму не відкривали', () => {
+  const k = new Kit(FRI)
+  k.card('Відповідь', { state: 'waiting', until: SAT })
+  const next = '2026-03-09'
+  assert.deepEqual(what(closed(k, next))[0]?.items.map(i => i.why), ['back'])
+  k.do([{ table: 'days', id: '2026-03-08', set: { seen: true } }])
+  assert.deepEqual(what(k), [])
+})
+
 test('відпочинок: вихідний, хвороба, мало сил, закритий день і 11 годин після пізньої роботи', () => {
   const k = new Kit(MON)
   k.card('Звіт', { due: WED, estimateMin: 30 })

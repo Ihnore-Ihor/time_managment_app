@@ -242,6 +242,14 @@ test('ранкове «сьогодні стільки»: у робочий де
 
 /* ---------- чесний залишок ---------- */
 
+test('«готуватися з такого-то дня»: доти зранку про частку мовчимо, а того дня справа звучить один раз', () => {
+  const k = new Kit('2026-03-02')
+  k.card('Готуватись', { estimateMin: 600, due: '2026-03-12', state: 'sleeping', until: '2026-03-06', pace: { min: null, days: null } })
+  const on = (day: string) => { const x = new Kit('2026-03-01'); x.world = k.world; return morningItems(x.to(day).v).map(i => i.why) }
+  assert.deepEqual(on('2026-03-04'), [])
+  assert.deepEqual(on('2026-03-06'), ['part'])
+})
+
 test('міра вийшла, а справа ні: програма не бреше про «ще 15 хвилин»', () => {
   const k = new Kit(MON), id = k.card('Звіт', { estimateMin: 120 }), f = forecastOf(k.v, k.c(id)).min
   k.run(id).wait(f)
