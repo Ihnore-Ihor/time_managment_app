@@ -4,7 +4,7 @@ import { eventDays, eventEnd, isLong } from './event.ts'
 import { isOpen, openLeft } from './pace.ts'
 import { daysBetween, instantOf, today } from './time.ts'
 import { goalAwake, isLive, speaks } from './world.ts'
-import type { Card, Day, Id, Min, Now, Placement, Session, World } from './types.ts'
+import type { Card, Change, Day, Id, Min, Now, Placement, Session, World } from './types.ts'
 
 /** Світ, побачений в одну мить. Рахується один раз на показ, усі правила читають звідси. */
 export interface View {
@@ -94,6 +94,21 @@ export function running(world: World): Session | null {
     if (s.end === null && s.fixedMin === null && (!best || s.start > best.start || (s.start === best.start && s.id > best.id))) best = s
   }
   return best
+}
+
+/** Справу відклали, а годинник ішов саме на ній: далі йому нема чого міряти, і завтра він питав би про забуте. */
+export const stopFor = (view: View, cardId: Id): Change[] => (running(view.world)?.cardId === cardId ? stop(view) : [])
+
+export function stop(view: View): Change[] {
+  const out: Change[] = []
+  const live = running(view.world)
+  for (const id in view.world.sessions) {
+    const s = view.world.sessions[id]!
+    if (s.end !== null || s.fixedMin !== null) continue
+    // Зайвий таймер з іншого пристрою закінчився тоді, коли почався наступний.
+    out.push({ table: 'sessions', id, set: { end: Math.max(s.start, s.id === live!.id ? view.now.at : live!.start) } })
+  }
+  return out
 }
 
 /** Тривалість відрізка. Ніколи не від'ємна, навіть якщо годинник перевели назад. */

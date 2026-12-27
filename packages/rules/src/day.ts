@@ -10,7 +10,7 @@ import { addDays, daysBetween, instantOf, weekday, weekOf } from './time.ts'
 import { freed, waits } from './when.ts'
 import { apply, dayRec, energyOf, goalOf, isHome, isLive, repeatRoot, speaks, weekRec } from './world.ts'
 import {
-  dueMatters, forecastOf, leftOf, liveCards, look, returnsOf, running, spentOn, spokenCards, stageOf, workedOn, type View,
+  dueMatters, forecastOf, leftOf, liveCards, look, returnsOf, running, spentOn, spokenCards, stageOf, stopFor, workedOn, type View,
 } from './view.ts'
 import type { Card, Change, Day, Happening, Id, Min, Ms, Now, OffWhy, Placement, World } from './types.ts'
 
@@ -126,7 +126,7 @@ export function setEvent(view: View, cardId: Id, at: Happening | null): Change[]
 export function takeOff(view: View, cardId: Id, why: OffWhy, day: Day = view.day): Change[] {
   const p = view.world.placements[placementId(cardId, day)]
   if (!p || p.offAt !== null) return []
-  return [{ table: 'placements', id: p.id, set: { offAt: view.now.at, offWhy: why } }]
+  return [{ table: 'placements', id: p.id, set: { offAt: view.now.at, offWhy: why } }, ...(day === view.day ? stopFor(view, cardId) : [])]
 }
 
 export interface PlaceAsk {
