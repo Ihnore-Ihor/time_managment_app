@@ -1,5 +1,6 @@
 /** Встановлення, робота без мережі, нова версія. */
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -22,6 +23,36 @@ test('маніфест: є все, щоб програму можна було �
   const cdp = await ctx.newCDPSession(p), { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors')
   // in-incognito: перевірка йде в тимчасовому вікні, у звичайному цієї перешкоди немає.
   assert.deepEqual(installabilityErrors.map(e => e.errorId).filter(e => e !== 'in-incognito'), [])
+  await ctx.close()
+})
+
+test('значки: жодного чужого кольору по краях, кістка посередині й не вилазить, адреса змінюється разом із малюнком', async () => {
+  const { page: p, ctx } = await person(b)
+  await visit(p, site.url)
+  const { icons } = JSON.parse(readFileSync(join(DIST, 'manifest.webmanifest'), 'utf8'))
+  const links = await p.locator('link[rel="icon"], link[rel="apple-touch-icon"]').evaluateAll(l => l.map(x => x.getAttribute('href')))
+  assert.equal(links.length, 2)
+  for (const src of [...links, ...icons.map(i => i.src)]) {
+    const [path, mark] = src.replace('./', '').split('?v='), file = readFileSync(join(DIST, path))
+    assert.equal(mark, createHash('sha256').update(file).digest('hex').slice(0, 8), `${path}: малюнок змінено, а адреса стара; npm run icons`)
+    const see = await p.evaluate(async src => {
+      const img = new Image(); img.src = src; await img.decode()
+      const n = img.naturalWidth || 512, c = new OffscreenCanvas(n, n), x = c.getContext('2d'); x.drawImage(img, 0, 0, n, n)
+      const { data } = x.getImageData(0, 0, n, n), box = [n, n, 0, 0]
+      let edge = 0, far = 0
+      for (let i = 0; i < n * n; i++) {
+        if (data[i * 4] < 200) continue // тло й сітка темні, кістка світла
+        const px = i % n, py = Math.floor(i / n)
+        box[0] = Math.min(box[0], px); box[1] = Math.min(box[1], py); box[2] = Math.max(box[2], px + 1); box[3] = Math.max(box[3], py + 1)
+        edge = Math.max(edge, Math.abs(px + 0.5 - n / 2) / n, Math.abs(py + 0.5 - n / 2) / n); far = Math.max(far, Math.hypot(px + 0.5 - n / 2, py + 0.5 - n / 2) / n)
+      }
+      return { mid: [(box[0] + box[2]) / 2 / n, (box[1] + box[3]) / 2 / n], wide: (box[2] - box[0]) / n, edge, far }
+    }, src)
+    assert.ok(see.edge < 0.46, `${path}: світле аж біля краю (${see.edge})`)
+    assert.ok(see.mid.every(v => Math.abs(v - 0.5) < 0.012), `${path}: кістка не посередині (${see.mid})`)
+    assert.ok(see.wide > 0.65, `${path}: кістка замала (${see.wide})`)
+    if (path.includes('maskable')) assert.ok(see.far <= 0.4, `${path}: круг обріже кістку (${see.far})`)
+  }
   await ctx.close()
 })
 
