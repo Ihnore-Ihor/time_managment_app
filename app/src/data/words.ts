@@ -12,7 +12,7 @@ const APO = /(\p{L})[ʼ’‘`´′ʹ"*](?=\p{L})/gu
 const SLIP: Record<string, string> = {
   завтро: 'завтра', завра: 'завтра', звтра: 'завтра', завтрв: 'завтра', сьодні: 'сьогодні', сьгодні: 'сьогодні', сегодня: 'сьогодні', сегодні: 'сьогодні', сьогодня: 'сьогодні', седня: 'сьогодні', позавтра: 'післязавтра',
   щотиждень: 'щотижня', щотиждня: 'щотижня', щодень: 'щодня', каждий: 'кожен', кожний: 'кожен', каждого: 'кожного', каждую: 'кожну', утра: 'ранку',
-  tmrw: 'tomorrow', tmr: 'tomorrow', tmw: 'tomorrow', '2moro': 'tomorrow', tomorow: 'tomorrow', tommorrow: 'tomorrow', tommorow: 'tomorrow', wensday: 'wednesday', wendsday: 'wednesday', wendesday: 'wednesday', wednsday: 'wednesday', thrusday: 'thursday', everyday: 'every day', fortnightly: 'biweekly',
+  tmrw: 'tomorrow', tmr: 'tomorrow', tmw: 'tomorrow', '2moro': 'tomorrow', '2mrw': 'tomorrow', '2morrow': 'tomorrow', tmro: 'tomorrow', tomoz: 'tomorrow', '2day': 'today', tdy: 'today', tonite: 'tonight', '2nite': 'tonight', tomorow: 'tomorrow', tommorrow: 'tomorrow', tommorow: 'tomorrow', wensday: 'wednesday', wendsday: 'wednesday', wendesday: 'wednesday', wednsday: 'wednesday', thrusday: 'thursday', everyday: 'every day', fortnightly: 'biweekly',
 }
 
 export const WD_UK: string[][] = [
