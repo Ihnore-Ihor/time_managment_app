@@ -6,11 +6,12 @@
  * `@app/sync/world`, щоб саме сховище не залежало від правил.
  */
 import type { Card, Change, Check, TableName, World } from "../../rules/src/types.ts";
+import { roughOf } from "../../rules/src/forecast.ts";
 import { emptyDay, emptyWeek, newCard, newDirection, newGoal, newMe, emptyWorld } from "../../rules/src/world.ts";
 import { CONFLICTS } from "./protocol.ts";
 import { Store, type CollectionOptions, type Entity, type StoreChange, type StoreOptions, type Tx } from "./store.ts";
 import { t } from "../../lang/src/index.ts";
-import { hhmm, paceWords, repeatWords } from "../../lang/src/days.ts";
+import { durRange, hhmm, paceWords, repeatWords } from "../../lang/src/days.ts";
 
 type Row<T extends TableName> = Omit<World[T][string], "id">;
 type Rows = { [T in TableName]: Row<T> };
@@ -203,9 +204,9 @@ export function worldToText(world: World): string {
   /** На що чекає: назва справи чи цілі або слова людини. */
   const after = (w: NonNullable<Card["when"]>) => { const on = plain((w.id ? (world.cards[w.id] ?? world.goals[w.id])?.title : w.what) ?? ""); return on && t(`чекає на: ${on}`, `waits for: ${on}`); };
   const line = (card: Card) => {
-    const mark = card.state === "done" ? "x" : " ";
+    const mark = card.state === "done" ? "x" : " ", rough = roughOf(card);
     const extra = [
-      card.estimateMin ? t(`${card.estimateMin} хв`, `${card.estimateMin} min`) : "", card.due ? t(`до ${card.due}`, `by ${card.due}`) : "",
+      rough ? durRange(rough.from, rough.to) : card.estimateMin ? t(`${card.estimateMin} хв`, `${card.estimateMin} min`) : "", card.due ? t(`до ${card.due}`, `by ${card.due}`) : "",
       card.at ? `${card.at.day}${card.at.noHour ? "" : ` ${hhmm(card.at.min)}`}${card.at.to ? ` – ${card.at.to}` : ""}` : "",
       card.repeat ? repeatWords(card.repeat) : "", card.state !== "done" && card.pace ? paceWords(card.pace) : "", card.state !== "done" && card.left ? t(`лишилось десь ${card.left.min} хв`, `about ${card.left.min} min left`) : "",
       ...(card.state !== "done" && card.when ? [card.when.from ? t(`приблизно ${card.when.from} – ${card.when.to}`, `roughly ${card.when.from} – ${card.when.to}`) : "", after(card.when)] : []), card.state !== "done" && card.bell ? t(`нагадати ${card.bell.day} ${hhmm(card.bell.min)}`, `remind ${card.bell.day} ${hhmm(card.bell.min)}`) : "",

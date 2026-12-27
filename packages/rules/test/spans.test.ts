@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   accept, addDays, awayHits, askLeft, capacityOf, closeDay, comeBack, dayState, deadlines, endOffDays, enough, eventDays, finish, firstPace, firstTurn, forecastOf, isEventOn, keysOf, kindOf, leftOf, look, metToday,
-  morningItems, openDay, paceState, partly, place, portionOf, proposeDay, repeatOf, rhythm, ringing, setEvent, setPace, setToday, smaller, spentOn, stop, swap, takeOffDays, tellLeft, timer, todayParts, turnFrom, undo, apply, weekday,
+  morningItems, openDay, paceState, partly, place, portionOf, proposeDay, repeatOf, rhythm, ringing, setEvent, setPace, setToday, smaller, spentOn, stop, swap, takeOff, takeOffDays, tellLeft, timer, todayParts, turnFrom, undo, apply, weekday,
   type Card, type Day, type Happening, type Repeat,
 } from '../src/index.ts'
 import { Kit } from './kit.ts'
@@ -491,6 +491,19 @@ test('гості на три дні: решта справ іде як завж�
   k.do(setEvent(k.v, id, trip(TUE, THU, { along: true })))
   assert.equal(kindOf(k.v, WED), 'work')
   assert.equal(dayState(k.v, WED).loadMin, 120, 'година гостей і година звіту')
+})
+
+test('гості беруть свою годину щодня: зроблене вчора сьогоднішньої не зменшує, і пропозиція рахує так само, як день', () => {
+  const k = new Kit(MON), id = k.card('Гості', { estimateMin: 60 })
+  k.do(setEvent(k.v, id, trip(MON, TUE, { along: true })))
+  k.run(id).wait(55).do(stop(k.v))
+  k.open(TUE)
+  k.do(takeOff(k.v, id, 'back'))
+  const [pick] = proposeDay(k.v)
+  assert.equal(pick!.cardId, id)
+  assert.equal(pick!.costMin, 60)
+  k.do(accept(k.v, [pick!]))
+  assert.equal(dayState(k.v).loadMin, 60)
 })
 
 test('подію на кілька днів переносять разом із кінцем; звичайний один день не стає довгим', () => {

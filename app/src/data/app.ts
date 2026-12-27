@@ -3,9 +3,9 @@ import {
   accept, another, apply, borrow, capacityOf, closeDay, dayBroke, dayRec, dayState, endOf, finish, fixSession, forecastOf, forgotten, goalOf, laterDay, leftOf, letGo,
   look, lowPower, newCard, newDirection, newGoal, openDay, opponent, place, placementId, powerBack, reopen, restore, running, said, sleep, start, stop, stuckBecause,
   calendarDay, clockOf, eventDay, isAhead, later, morningItems, setBell, setEvent, swap, timer, tomorrowBell, undo, waitFor, weekOf, weekState, welcome, cut, addDays, placeMany, noteDone, deadlines, liveCards, scoreOf, setToday,
-  answered, around, askAbout, asks, hazeAsk, isNews, link, notYet, scout, soon, tell, waitOn,
+  answered, around, askAbout, asks, estimated, hazeAsk, isNews, link, notYet, scout, soon, tell, waitOn,
   askLeft, awayHits, comeBack, enough, firstPace, firstTurn, metToday, partly, setPace, tellLeft,
-  type Ask, type Card, type Change, type Clock, type Day, type Direction, type Finished, type Goal, type Happening, type Id, type Min, type Move, type Now, type Option, type Outcome, type Pace, type Pick, type Repeat, type Rest, type Said, type Span, type StuckWhy, type View, type World,
+  type Ask, type Card, type Change, type Clock, type Day, type Direction, type Finished, type Goal, type Happening, type Id, type Min, type Move, type Now, type Option, type Outcome, type Pace, type Pick, type Repeat, type Rest, type Rough, type Said, type Span, type StuckWhy, type View, type World,
 } from '@app/rules'
 import { newId } from '@app/sync'
 import { useSyncExternalStore } from 'react'
@@ -463,7 +463,7 @@ export class App {
       ids.push(id)
       const turn = x.repeat && !x.at ? x.due ?? firstTurn(x.repeat, now0) : null
       // До першого разу справа спить, як і після кожного наступного.
-      return newCard(world, { ...now, at: now.at - i }, id, x.title, { estimateMin: x.estimateMin, due: x.due ?? turn, repeat: x.repeat, ...(turn && turn > now0 && { state: 'sleeping', until: turn }), ...set })
+      return newCard(world, { ...now, at: now.at - i }, id, x.title, { estimateMin: x.estimateMin, estimateRange: x.rough, due: x.due ?? turn, repeat: x.repeat, ...(turn && turn > now0 && { state: 'sleeping', until: turn }), ...set })
     })
     // Дня ще немає, але щось про нього сказано: «у лютому», «після екзамену», «колись».
     let hazy = ''
@@ -611,7 +611,8 @@ export class App {
     const day = o.day ?? this.target, at = o.at ?? null
     const card = this.card(id)
     if (!card) return
-    if (card.estimateMin === null && !card.pace?.min && !o.sure && !o.portionMin && !this.asked.has(id)) { this.toDay(); this.bar({ k: 'size', id, then: 'place', at, day }); return }
+    // Питаємо один раз. Справа, що вже лежала на якомусь дні без оцінки, відповідь має: «не знаю».
+    if (card.estimateMin === null && !card.pace?.min && !o.sure && !o.portionMin && !this.asked.has(id) && !this.view.byCard.get(id)?.length) { this.toDay(); this.bar({ k: 'size', id, then: 'place', at, day }); return }
     const view = this.view
     const was = view.world.placements[placementId(id, day)]
     const r = place(view, id, { day, push: o.push, ...(o.portionMin !== undefined && { portionMin: o.portionMin }) })
@@ -638,12 +639,13 @@ export class App {
   private toDay(): void { if (this.ui.place !== 'day') Object.assign(this.ui, { place: 'day', sec: null }) }
   private landed(id: Id): void { this.ring({ t: 'landed', id }) }
 
-  /** Відповідь на «скільки забере?». null: не знаю. */
-  measureCard(id: Id, min: Min | null): void {
-    const bar = this.ui.bar
-    if (bar?.k !== 'size') return
+  /** Відповідь на «скільки забере?»: число, проміжок або null, «не знаю». */
+  measureCard(id: Id, size: Min | Rough | null): void {
+    const bar = this.ui.bar, was = this.card(id)
+    if (bar?.k !== 'size' || !was) return
     this.asked.add(id)
-    if (min !== null) this.act([{ table: 'cards', id, set: { estimateMin: min, estimateGuessed: false, left: null, touchedAt: this.now().at, touchedDay: this.view.day } }])
+    const say = estimated(size), min = say.estimateMin
+    if (min !== null || was.estimateMin !== null) this.act([{ table: 'cards', id, set: { ...say, touchedAt: this.now().at, touchedDay: this.view.day } }])
     if (bar.then === 'stay') { this.bar({ k: 'card', id }); return }
     if (bar.then === 'pace') { const c = this.card(id)!; if (min !== null && c.due) this.setPace(id, { min: null, days: c.pace?.days ?? null }); this.bar({ k: 'pace', id }); return }
     this.putOn(id, { at: bar.at, day: bar.day, sure: true })

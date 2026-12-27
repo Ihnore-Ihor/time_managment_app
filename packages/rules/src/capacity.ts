@@ -266,13 +266,18 @@ export function loadOf(
   }
 }
 
+/**
+ * Скільки ще забере ціла справа цього дня. Подія на кілька днів бере своє щодня, а не раз на всі дні, тож зроблене вчора
+ * сьогоднішнього не зменшує. Поїздка, що звільняє дні від справ, є тлом дня, а не роботою.
+ */
+export const needOn = (view: View, card: Card, day: Day = view.day): Min =>
+  isLong(view.world, card.at) ? Math.max(0, (card.at.along ? card.estimateMin ?? 0 : 0) - spentOn(view, card.id, day)) : leftOf(view, card)
+
 function row(view: View, card: Card, day: Day, portionMin: Min | null, over: boolean): OnDay {
   const w = spentOn(view, card.id, day)
   // Шматок на сьогодні зроблено, хоч сама справа ще триває.
   const done = card.state === 'done' || portionMin !== null && w > 0 && w >= portionMin - 1 && running(view.world)?.cardId !== card.id
-  const plan = done ? 0 : portionMin !== null ? portionMin
-    : isLong(view.world, card.at) ? (card.at.along ? card.estimateMin ?? 0 : 0) // поїздка є тлом дня, а не роботою
-      : leftOf(view, card) + w
+  const plan = done ? 0 : portionMin ?? needOn(view, card, day) + w
   return { cardId: card.id, costMin: r5(Math.max(w, plan)), heavyMin: 0, workedMin: w, done, portionMin, over }
 }
 

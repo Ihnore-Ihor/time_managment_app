@@ -587,6 +587,22 @@ describe("дії", () => {
     expect((await claude.call("list_tasks", { unplanned: true })).total).toBe(2);
     await mac.sync();
     expect(cards(mac).find((card) => card.id === a.id)).toMatchObject({ due: null, checks: [{ done: true }] });
+
+    // «Десь годину-три»: проміжок доходить до пристрою цілим, а нове число його заступає.
+    const { added: [essay] } = await claude.call("add_tasks", { tasks: [{ title: "Твір", estimate_range: { from_min: 60, to_min: 180 } }] });
+    await mac.sync();
+    const at = () => mac.world.world().cards[essay.id]!;
+    expect(at()).toMatchObject({ estimateMin: 105, estimateRange: { from: 60, to: 180 } });
+    const seen = (await claude.call("list_tasks", { query: "Твір" })).tasks[0];
+    expect(seen).toMatchObject({ estimate_range: { from_min: 60, to_min: 180 }, forecast_min: 150 });
+    expect(seen.estimate_min).toBeUndefined();
+    expect(await claude.call("update_task", { id: essay.id, estimate_min: 30, estimate_range: { from_min: 60, to_min: 90 } })).toContain("cannot go together");
+    expect(await claude.call("add_tasks", { tasks: [{ title: "Лист", estimate_range: { from_min: 60, to_min: 60 } }] })).toContain("greater than from_min");
+    const { task: exact } = await claude.call("update_task", { id: essay.id, estimate_min: 45 });
+    expect(exact).toMatchObject({ estimate_min: 45 });
+    expect(exact.estimate_range).toBeUndefined();
+    await mac.sync();
+    expect(at()).toMatchObject({ estimateMin: 45, estimateRange: null });
   });
 
   test("помилки в даних пояснено, і нічого не змінено", async () => {

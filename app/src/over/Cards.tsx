@@ -1,11 +1,11 @@
 /** Паперові діалоги про справи й цілі: картка докладно, розбір думок, ціль, забутий таймер. */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { canWake, firstPace, forecastOf, goalState, isLong, joinBack, keep, monthSpan, similar, type Card, type Direction, type Energy, type Goal, type Id, type WorkType } from '@app/rules'
+import { canWake, estimated, firstPace, forecastOf, goalState, isLong, joinBack, keep, monthSpan, similar, type Card, type Direction, type Energy, type Goal, type Id, type WorkType } from '@app/rules'
 import { app, dirsOf, goalsOf, HOME, HOUSE, looksHome, named, rawThoughts, useApp } from '../data/app.ts'
-import { count, dur, onDay, whenWords } from '../text.ts'
+import { count, dur, guess, onDay, whenWords } from '../text.ts'
 import { Hull } from '@app/cards'
 import { Act, Choice, Dialog } from '../ui/bits.tsx'
-import { Sizes } from '../bar/Bar.tsx'
+import { Sizes, sizeOf } from '../ui/Sizes.tsx'
 import { PaceEdit } from '../ui/Pace.tsx'
 import { Rhythm } from './Rhythm.tsx'
 import { Times } from './Times.tsx'
@@ -56,10 +56,10 @@ export function CardSheet({ id }: { id: Id }) {
       {parent && <p className="hint">{t(`Шматок від «${parent.title}».`, `A piece of “${parent.title}”.`)}{parent.state === 'split' && <button type="button" className="txt" onClick={() => { app.act(joinBack(view, parent.id), t('Складено назад', 'Back in one piece')); app.over(null) }}>{t('Скласти назад', 'Put back together')}</button>}</p>}
       {parts.length > 0 && <p className="hint">{t(`Розпиляна на ${count(parts.length, ['частину', 'частини', 'частин'], ['part', 'parts'])}.`, `Cut into ${count(parts.length, ['частину', 'частини', 'частин'], ['part', 'parts'])}.`)}</p>}
       <WherePicker value={card.directionId} onPick={d => set({ directionId: d })} />
-      {!(isLong(view.world, card.at) && !card.at.along) && <fieldset className="choice"><legend>{t(`Скільки забере${card.estimateMin ? `: ${dur(card.estimateMin)}` : ''}`, `How long it takes${card.estimateMin ? `: ${dur(card.estimateMin)}` : ''}`)}</legend>
-        <Sizes value={card.estimateMin} onPick={m => set({ estimateMin: m, estimateGuessed: false, left: null })} />
+      {!(isLong(view.world, card.at) && !card.at.along) && <fieldset className="choice"><legend>{t('Скільки забере', 'How long it takes')}{card.estimateMin ? `: ${guess(card)}` : ''}</legend>
+        <Sizes live value={sizeOf(card)} onPick={x => set(estimated(x))} />
         <label className="tick"><input type="checkbox" checked={card.timebox} disabled={!card.estimateMin} onChange={e => set({ timebox: e.target.checked })} /><span>{t('Рівно стільки й стоп, навіть якщо не закінчу', 'Exactly this long, then stop, finished or not')}</span></label>
-        {!card.timebox && !card.at && <p className="hint">{t(`Міра Майстра: ${dur(f.min)}${f.basis === 'blind' ? ', бо оцінки ще немає' : ''}.${past ? ` Схоже «${past.title}» забрало ${dur(past.actualMin!)}, а думалось ${dur(past.estimateMin!)}.` : ''}`, `Shipwright's measure: ${dur(f.min)}${f.basis === 'blind' ? `, since there's no guess yet` : ''}.${past ? ` The similar “${past.title}” took ${dur(past.actualMin!)}, though you guessed ${dur(past.estimateMin!)}.` : ''}`)}</p>}
+        {!card.timebox && !card.at && <p className="hint">{t(`Міра Майстра: ${dur(f.min)}${f.basis === 'blind' ? ', бо оцінки ще немає' : ''}.${past ? ` Схоже «${past.title}» забрало ${dur(past.actualMin!)}, а думалось ${guess(past)}.` : ''}`, `Shipwright's measure: ${dur(f.min)}${f.basis === 'blind' ? `, since there's no guess yet` : ''}.${past ? ` The similar “${past.title}” took ${dur(past.actualMin!)}, though you guessed ${guess(past)}.` : ''}`)}</p>}
       </fieldset>}
       {!card.at && (!card.repeat || card.pace) && <fieldset className="choice"><legend>{t('Робити потроху', 'Do it little by little')}</legend>
         <label className="tick"><input type="checkbox" checked={!!card.pace} onChange={e => app.setPace(id, e.target.checked ? firstPace(card) : null)} /><span>{t('Не за один раз, а частками по днях', 'Not in one go but in portions over days')}</span></label>
@@ -86,9 +86,8 @@ export function CardSheet({ id }: { id: Id }) {
 export function Sort() {
   const { view } = useApp(), [queue] = useState(() => rawThoughts(view).map(c => c.id)), [i, setI] = useState(0)
   const card = view.world.cards[queue[i] ?? '']
-  const [min, setMin] = useState<number | null | undefined>(undefined)
   const box = useRef<HTMLDivElement>(null)
-  const next = () => { setMin(undefined); setI(i + 1); box.current?.closest('.paper-body')?.scrollTo({ top: 0 }) }
+  const next = () => { setI(i + 1); box.current?.closest('.paper-body')?.scrollTo({ top: 0 }) }
   const done = !card || card.state !== 'open', home = named(view.world.goals[HOME] ?? { id: HOME, title: '' }).title
   useEffect(() => { if (card && card.state !== 'open') next() }) // відпущену чи розпиляну проминаємо
   const end = !queue[i]
@@ -111,7 +110,7 @@ export function Sort() {
         <Line label={t('Думка', 'Thought')} value={card.title} onSave={v => v && app.edit(card.id, { title: v })} />
         {!card.directionId && looksHome(view.world, card.title) && <button type="button" className="chip hintchip" onClick={() => app.edit(card.id, { directionId: HOUSE })}>{t(`Схоже на побут. Покласти в «${home}»`, `Looks like a chore. Put it under “${home}”`)}</button>}
         <WherePicker value={card.directionId} onPick={d => app.edit(card.id, { directionId: d })} />
-        <fieldset className="choice"><legend>{t('Скільки забере, на твоє око', 'How long, by your eye')}</legend><Sizes value={min === undefined ? card.estimateMin : min} onPick={m => { setMin(m); app.edit(card.id, { estimateMin: m, left: null }) }} />
+        <fieldset className="choice"><legend>{t('Скільки забере, на твоє око', 'How long, by your eye')}</legend><Sizes live value={sizeOf(card)} onPick={x => app.edit(card.id, estimated(x))} />
           {card.estimateMin !== null && <p className="hint">{t(`Майстер покладе ${dur(forecastOf(view, card).min)}.`, `The Shipwright will lay down ${dur(forecastOf(view, card).min)}.`)}</p>}</fieldset>
         <Choice<string> label={t('Коли, якщо дня ще не знаєш', `When, if you don't know the day`)} value={card.when && !card.when.from ? 'soon' : null} options={[['soon', t('Не дай загубити', `Don't let me lose it`)], ['next', t('Наступного місяця', 'Next month')], ['some', t('Колись', 'Someday')]]}
           onPick={v => (v === 'soon' ? app.soon(card.id) : v === 'next' ? app.around(card.id, monthSpan(view.day, 1)) : app.someday(card.id))} />

@@ -7,10 +7,10 @@
  * Описи англійською, бо їх читає модель; людина бачить лише `title`.
  */
 import {
-  addDays, anchorOf, apply, around, awayHits, canWaitOn, canWake, cut, dayRec, dayState, daysBetween, deadlines, energyOf, enough, eventDay, eventDays, eventEnd, finish, firstPace, firstTurn,
-  forecastOf, goalDates, goalOf, goalState, hazeAsk, instantAt, isEventOn, isLive, isLong, laterDay, leftOf, look, metToday, minuteOfDay, newCard, newDirection, newGoal, noteDone, onDays, paceState,
-  partly, perWeek, place, placementId, portionOf, proposeDay, reopen, repeatOf, restore, running, scoreOf, setEvent, setPace, sizeOn, sleep, soon, surface, takeOff, tell, tellLeft, turnDay, waitFor, waitOn, waits, weekday,
-  type AskWhy, type Card, type Change, type Clock, type Day, type Goal, type Happening, type Id, type NewId, type Option, type Repeat, type Rest, type View,
+  addDays, anchorOf, apply, around, awayHits, canWaitOn, canWake, cut, dayRec, dayState, daysBetween, deadlines, energyOf, enough, estimated, eventDay, eventDays, eventEnd, finish, firstPace, firstTurn,
+  forecastOf, goalDates, goalOf, goalState, hazeAsk, instantAt, isEventOn, isLive, isLong, laterDay, leftOf, look, metToday, minuteOfDay, needOn, newCard, newDirection, newGoal, noteDone, onDays, paceState,
+  partly, perWeek, place, placementId, portionOf, proposeDay, reopen, repeatOf, restore, roughOf, running, scoreOf, setEvent, setPace, sizeOn, sleep, soon, surface, takeOff, tell, tellLeft, turnDay, waitFor, waitOn, waits, weekday,
+  type AskWhy, type Card, type Change, type Clock, type Day, type Goal, type Happening, type Id, type Min, type NewId, type Option, type Repeat, type Rest, type Rough, type View,
 } from "../../packages/rules/src/index.ts";
 import { hhmm } from "../../packages/lang/src/days.ts";
 import type { Language } from "../../packages/sync/src/protocol.ts";
@@ -183,10 +183,10 @@ const ASKS: Record<AskWhy, string> = {
 
 function taskInfo(view: View, card: Card): object {
   const goal = goalOf(view.world, card);
-  const open = card.state !== "done" && card.state !== "split" && card.state !== "released";
+  const open = card.state !== "done" && card.state !== "split" && card.state !== "released", rough = roughOf(card);
   return tidy({
     id: card.id, title: card.title, status: statusOf(view, card),
-    estimate_min: card.estimateMin, forecast_min: open ? forecastOf(view, card).min : null,
+    ...(rough ? { estimate_range: { from_min: rough.from, to_min: rough.to } } : { estimate_min: card.estimateMin }), forecast_min: open ? forecastOf(view, card).min : null,
     spent_min: Math.round(view.spent.get(card.id) ?? 0) || null, left_min: open && (card.left || view.spent.get(card.id)) ? Math.round(leftOf(view, card)) : null,
     little_by_little: open && card.pace && paceInfo(view, card),
     due: card.due, when: open ? whenInfo(view, card) : null, event: card.at && eventInfo(card.at),
@@ -263,7 +263,7 @@ function lay(view: View, cardId: Id, day: Day, portionMin: number | undefined, n
   if (result.why === "gone") return { why: "the task is not open", options: [] };
   const { free_min } = dayInfo(view, day) as { free_min?: number };
   const card = view.world.cards[cardId]!;
-  const takes = portionMin ?? sizeOn(view, card, day) ?? Math.round(leftOf(view, card));
+  const takes = portionMin ?? sizeOn(view, card, day) ?? Math.round(needOn(view, card, day));
   return {
     why: `does not fit${result.why === "rest" ? " into a day off" : ""}: ${free_min ?? 0} min free, ${portionMin || card.pace ? "this share" : "the task"} takes ${takes} min`,
     options: ways(view, result.options),
@@ -447,6 +447,17 @@ const PACE = object({
   min_per_day: int(5, 480, "So much a day, if the person said so. Leave out to split what is left evenly over the days before the deadline."),
   weekdays: DAYS("Only on these days of the week. Leave out for any working day."),
 });
+/** Оцінка проміжком. Середину рахує програма, Claude передає лише те, що сказала людина. */
+const RANGE = object({ from_min: int(1, 6000, "At least."), to_min: int(2, 6000, "At most, more than from_min.") }, ["from_min", "to_min"]);
+const RANGE_IS = "The person's rough estimate for the whole task, instead of estimate_min, when they give a range: \"an hour or two\", \"1 to 3 hours\". Never widen a plain number into a range yourself.";
+const badRange = (args: Args, at = ""): string | null => {
+  const range = args["estimate_range"];
+  if (!range) return null;
+  if (args["estimate_min"]) return `${at}estimate_min and estimate_range cannot go together, give one. Nothing was changed.`;
+  return range["from_min"] < range["to_min"] ? null : `${at}estimate_range needs to_min greater than from_min. Nothing was changed.`;
+};
+/** Що сказано про тривалість. undefined: нічого. */
+const readEstimate = ({ estimate_min: min, estimate_range: range }: Args): Min | Rough | null | undefined => (range ? { from: range["from_min"], to: range["to_min"] } : min);
 const PACE_IS = "For a task that takes many days and not one sitting: preparing for an exam over a week, a thesis, a long book. Each day gets a share, counted anew every day from what is left, so a missed day never doubles the next one and the day's limit always holds. Give estimate_min for the whole task and due if they are known. An empty object is enough: the app then picks the share itself.";
 const REMIND_AT = object({ day: date("Calendar day, YYYY-MM-DD."), time: time("24-hour local time of the person, HH:MM.") }, ["day", "time"]);
 const REMIND_AT_IS = "One reminder about this task at an exact time. Only when the person asked to be reminded.";
@@ -539,6 +550,7 @@ export const TOOLS: readonly Tool[] = [
       tasks: list(object({
         title: text(300, "Short, starts with a verb, in the person's language."),
         estimate_min: int(1, 6000, "The person's own estimate for the whole task. The app corrects it from their history. Leave out if unknown."),
+        estimate_range: { ...RANGE, description: RANGE_IS },
         day: date("Day to work on it, YYYY-MM-DD, today or later."),
         due: date(DUE),
         event: { ...EVENT, description: EVENT_IS },
@@ -558,7 +570,7 @@ export const TOOLS: readonly Tool[] = [
     }, ["tasks"]),
     run(view, { tasks }, newId) {
       for (const [n, task] of (tasks as Args[]).entries()) {
-        const problem = badDay(view, task["day"], `tasks[${n}].day`) ?? badDay(view, task["due"], `tasks[${n}].due`) ?? badSection(view, task["section_id"])
+        const problem = badRange(task, `tasks[${n}]: `) ?? badDay(view, task["day"], `tasks[${n}].day`) ?? badDay(view, task["due"], `tasks[${n}].due`) ?? badSection(view, task["section_id"])
           ?? badEvent(view, task["event"], `tasks[${n}].event`) ?? badRepeat(task["repeat"], `tasks[${n}].repeat`) ?? badClock(view, task["remind_at"], `tasks[${n}].remind_at`)
           ?? (task["event"] && task["day"] ? `tasks[${n}]: an event has its own day, leave out day. Nothing was changed.` : null)
           ?? badWhen(view, task["when"], null, `tasks[${n}].when`) ?? badItem(tasks as Args[], n)
@@ -580,7 +592,7 @@ export const TOOLS: readonly Tool[] = [
         // «Щовівторка»: до першого разу справа спить, як і після кожного наступного.
         const turn = repeat && !task["event"] && !task["done"] && !task["due"] ? firstTurn(repeat, view.day) : null;
         const set: Partial<Card> = {
-          directionId: task["section_id"] ?? null, estimateMin: task["estimate_min"] ?? null, due: task["due"] ?? turn,
+          directionId: task["section_id"] ?? null, ...estimated(readEstimate(task) ?? null), due: task["due"] ?? turn,
           ...(turn && turn > view.day && !task["when"] && { state: "sleeping", until: turn }),
           firstStep: task["first_step"] ?? "", doneWhen: task["done_when"] ?? "", energy: task["energy"] ?? null,
           checks: (task["steps"] ?? []).map((title: string) => ({ id: newId(), title: oneLine(title), done: false })),
@@ -641,7 +653,8 @@ export const TOOLS: readonly Tool[] = [
     input: object({
       id: id("Task id."),
       title: text(300),
-      estimate_min: clearable(int(1, 6000, "The person's own estimate for the whole task.")),
+      estimate_min: clearable(int(1, 6000, "The person's own estimate for the whole task. null: they don't know.")),
+      estimate_range: { ...RANGE, description: RANGE_IS },
       left_min: clearable(int(5, 6000, "How much is still left, when the person says so about a task already begun. It replaces the estimate for the rest. null: back to the estimate.")),
       due: clearable(date(DUE)),
       event: { ...clearable(EVENT), description: `${EVENT_IS} Give all of it to move the event; null makes it an ordinary task.` },
@@ -661,12 +674,12 @@ export const TOOLS: readonly Tool[] = [
       const card = find(view, args["id"], ["open", "waiting", "sleeping", "done"]);
       if (typeof card === "string") return card;
       // Програма вчиться з пари «скільки думалось і скільки пішло»: заднім числом її не правимо.
-      if (card.state === "done" && (args["estimate_min"] !== undefined || args["energy"] !== undefined)) {
+      if (card.state === "done" && (readEstimate(args) !== undefined || args["energy"] !== undefined)) {
         return "The task is already done, and the app learns from how it was estimated: estimate_min and energy stay as they were. Nothing was changed.";
       }
       if (card.state === "done" && (args["left_min"] || args["little_by_little"])) return "The task is already done: nothing is left of it. Reopen it with set_task_status first. Nothing was changed.";
       if (args["little_by_little"] && (args["event"] || (card.at && args["event"] !== null))) return "little_by_little is for a task, not for an event with a fixed time. Nothing was changed.";
-      const problem = (args["due"] !== card.due ? badDay(view, args["due"], "due") : null) ?? badSection(view, args["section_id"]);
+      const problem = badRange(args) ?? (args["due"] !== card.due ? badDay(view, args["due"], "due") : null) ?? badSection(view, args["section_id"]);
       if (problem) return problem;
       if (card.state === "done" && (args["event"] || args["remind_at"])) return "The task is already done: there is nothing to remind about. Reopen it with set_task_status first. Nothing was changed.";
       if (args["when"] !== undefined && (card.state === "done" || args["event"])) return "when is for an open task with no exact day. Nothing was changed.";
@@ -679,7 +692,8 @@ export const TOOLS: readonly Tool[] = [
       if (args["remind_before_min"] !== undefined) set.remind = args["remind_before_min"];
       if (args["title"] !== undefined) set.title = oneLine(args["title"]);
       // Нова оцінка цілої справи скасовує сказане раніше про залишок.
-      if (args["estimate_min"] !== undefined) Object.assign(set, { estimateMin: args["estimate_min"], estimateGuessed: false, left: null });
+      const guess = readEstimate(args);
+      if (guess !== undefined) Object.assign(set, estimated(guess));
       if (args["due"] !== undefined) set.due = args["due"];
       if (args["section_id"] !== undefined) set.directionId = args["section_id"];
       if (args["first_step"] !== undefined) set.firstStep = args["first_step"] ?? "";

@@ -116,3 +116,8 @@ export function dur(min: Min): string {
   const h = Math.floor(m / 60), r = m % 60
   return r ? `${h} ${H} ${r} ${M}` : `${h} ${H}`
 }
+/** «1–3 год», «30–60 хв», «45 хв – 2 год»; "1–3 h". */
+export function durRange(from: Min, to: Min): string {
+  if (to <= 60) return `${from}–${to} ${t('хв', 'min')}`
+  return from % 60 || to % 60 ? `${dur(from)} – ${dur(to)}` : `${from / 60}–${to / 60} ${t('год', 'h')}`
+}

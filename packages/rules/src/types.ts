@@ -173,6 +173,9 @@ export interface Left {
   by: 'min' | 'share'
 }
 
+/** Оцінка проміжком: «десь 1–3 години». from менше за to. */
+export interface Rough { from: Min; to: Min }
+
 export interface Card {
   id: Id
   title: string
@@ -185,8 +188,13 @@ export interface Card {
   energy: Energy | null
   /** 1 тягне, 0 рівно, -1 відштовхує. */
   pull: -1 | 0 | 1
-  /** Перша оцінка людини. null: людина не оцінювала. */
+  /** Перша оцінка людини. null: людина не оцінювала. Для проміжку тут його середина. */
   estimateMin: Min | null
+  /**
+   * Та сама оцінка проміжком. Читати лише через roughOf: коли estimateMin змінили окремо (давніша версія програми,
+   * інший пристрій), проміжок уже нічого не означає.
+   */
+  estimateRange: Rough | null
   /** true: число є межею часу («готовий витратити»), а не оцінкою. */
   timebox: boolean
   /** true: оцінку дала програма (поділила батьківську), а не людина. */

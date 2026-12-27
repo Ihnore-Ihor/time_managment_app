@@ -1,6 +1,24 @@
 import { limitsOf, type Limits } from './limits.ts'
 import { daysBetween, today } from './time.ts'
-import type { Card, Day, Min, Now, WorkType, World } from './types.ts'
+import type { Card, Day, Min, Now, Rough, WorkType, World } from './types.ts'
+
+/** Середина проміжку: у скільки разів вона більша за низ, у стільки менша за верх. Справи затягуються в рази, а не на хвилини. */
+export const midOf = (r: Rough): Min => roundMin(Math.sqrt(r.from * r.to))
+/** Проміжок, якщо він досі чинний. Рівно відміряний час проміжку не має. */
+export function roughOf(card: Card): Rough | null {
+  const r = card.estimateRange
+  return r && !card.timebox && midOf(r) === card.estimateMin ? r : null
+}
+/** Нова оцінка: число, проміжок або «не знаю». Сказане раніше про залишок вона заступає. */
+export function estimated(x: Min | Rough | null): Pick<Card, 'estimateMin' | 'estimateRange' | 'estimateGuessed' | 'left'> {
+  const r = x === null || typeof x === 'number' || x.from === x.to ? null : { from: Math.min(x.from, x.to), to: Math.max(x.from, x.to) }
+  return { estimateMin: r ? midOf(r) : x === null || typeof x === 'number' ? x : x.from, estimateRange: r, estimateGuessed: false, left: null }
+}
+/**
+ * Розкид, який людина назвала сама. Її проміжок ловить правду приблизно в половині випадків, а не майже завжди:
+ * навіть «на 90 % певні» проміжки збуваються в 60–70 % (research/rough.md). Удвічі ширший верх дає рівно звичайний розкид.
+ */
+const spreadIn = (r: Rough): number => Math.log(r.to / r.from) / (2 * 0.674)
 
 /** Одна закрита картка: у скільки разів (логарифм) вийшло довше за оцінку. */
 interface Point { x: number; w: number; type: WorkType | null }
@@ -82,7 +100,7 @@ export function historyOf(world: World, now: Now): History {
   for (const c of done) {
     if (c.timebox || c.at) continue // межа часу й тривалість чужої події не є оцінкою
     if (c.pace && !c.estimateMin) continue // «по годині щодня», скільки вийшло разом, не каже нічого про справу на один раз
-    const w = weightOf(c, L)
+    const rough = roughOf(c), w = weightOf(c, L) * (rough ? Math.min(1, (L.spreadStart / spreadIn(rough)) ** 2) : 1) // що ширший проміжок, то менше він каже про око людини
     if (c.estimateMin) {
       (c.estimateMin <= L.smallMin ? little : points).push({
         x: clamp(Math.log(c.actualMin! / c.estimateMin), Math.log(L.kMin), Math.log(L.kMax)),
@@ -129,7 +147,8 @@ export function roundMin(min: Min): Min {
 /** Наскільки можна помилитись. «Не знаю, скільки це» чесно означає більший запас, а не вигадану оцінку. */
 const spreadFor = (card: Card, h: History): number => {
   const s = (card.type && h.spreadByType[card.type]) ?? h.spread
-  return card.estimateMin ? s : Math.max(s, h.limits.blindSpread)
+  const rough = roughOf(card) // широкий проміжок наближається до «не знаю», але далі за нього не йде
+  return rough ? Math.max(s, Math.min(spreadIn(rough), h.limits.blindSpread)) : card.estimateMin ? s : Math.max(s, h.limits.blindSpread)
 }
 
 /** Прогноз усієї картки, без урахування вже зробленого. */

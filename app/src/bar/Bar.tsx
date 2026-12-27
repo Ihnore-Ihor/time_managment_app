@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  addDays, anchorOf, canSetToday, capacityOf, canWaitOn, clockOf, dayBroke, dayRec, dayState, daysBetween, eventDay, forecastOf, freeToday, isLive, isLong, isOpen, kindOf, leftOf, loadOf, metToday, monthSpan, morningItems, noticePrefs, paceState, placementId, pressing, proposeDay, returnsOf, rhythm, seasonOf, seasonSpan, sizeOn, spentOn, tomorrowBell, usualFree, waiting, waits, weekHours, weekday,
+  addDays, anchorOf, canSetToday, capacityOf, canWaitOn, clockOf, dayBroke, dayRec, dayState, daysBetween, estimated, eventDay, forecastOf, freeToday, isLive, isLong, isOpen, kindOf, leftOf, loadOf, metToday, monthSpan, morningItems, noticePrefs, paceState, placementId, pressing, proposeDay, returnsOf, rhythm, seasonOf, seasonSpan, sizeOn, spentOn, tomorrowBell, usualFree, waiting, waits, weekHours, weekday,
   type Ask, type Card, type Day, type Id, type Option, type Pick, type Rest, type Span,
 } from '@app/rules'
 import { app, isToday, placeOf, shownDay, useApp, type Bar as BarState } from '../data/app.ts'
-import { about, after, askWords, atTime, cap, capReason, count, date, dueWord, dur, eventWhen, lower, master, nextDays, onDay, paceWords, plainDay, repeatWords, shortDay, spanWords, tillDay, toDay, whenWords, where, whichDay, whyOf } from '../text.ts'
+import { about, after, askWords, atTime, cap, capReason, count, date, dueWord, dur, eventWhen, guess, lower, master, nextDays, onDay, paceWords, plainDay, repeatWords, shortDay, spanWords, tillDay, toDay, whenWords, where, whichDay, whyOf } from '../text.ts'
 import { ActionBar } from '@app/cards'
 import { Act, cx, Master } from '../ui/bits.tsx'
 import { SPRING, anim, calm } from '../ui/motion.ts'
 import { PaceEdit, Strip } from '../ui/Pace.tsx'
 import { HourPick } from '../ui/Hours.tsx'
+import { Sizes, sizeOf } from '../ui/Sizes.tsx'
 import { sound } from '../ui/sound.ts'
 import { t } from '@app/lang'
 import { itemLine, noticeText } from '@app/lang/notice'
@@ -49,7 +50,7 @@ function Body({ bar }: { bar: BarState }) {
   const card = 'id' in bar && bar.id ? view.world.cards[bar.id] : undefined
   switch (bar.k) {
     case 'card': return card ? <CardBar card={card} /> : null
-    case 'size': return card ? <Size id={card.id} title={card.title} /> : null
+    case 'size': return card ? <Size key={card.id} card={card} stay={bar.then === 'stay'} /> : null
     case 'over': return card ? <Over bar={bar} card={card} /> : null
     case 'cut': return card ? <CutBar card={card} put={bar.place} /> : null
     case 'first': return card ? <First card={card} put={bar.place} /> : null
@@ -81,7 +82,7 @@ function Body({ bar }: { bar: BarState }) {
       if (!card || !card.estimateMin) return null
       const f = forecastOf(view, card)
       return <>
-        <Master>{bar.move ? master(bar.move, view.day) : f.unsure ? t(`Думалось ${dur(card.estimateMin)}. Я ще тебе не знаю, тож кладу із запасом: ${dur(f.min)}.`, `You guessed ${dur(card.estimateMin)}. I don't know you yet, so I'm leaving a margin: ${dur(f.min)}.`) : t(`Думалось ${dur(card.estimateMin)}. Зазвичай у тебе таке забирає від ${dur(f.low)} до ${dur(f.high)}, кладу ${dur(f.min)}.`, `You guessed ${dur(card.estimateMin)}. This kind of thing usually takes you ${dur(f.low)} to ${dur(f.high)}, so I'm laying down ${dur(f.min)}.`)}</Master>
+        <Master>{bar.move ? master(bar.move, view.day) : f.unsure ? t(`Думалось ${guess(card)}. Я ще тебе не знаю, тож кладу із запасом: ${dur(f.min)}.`, `You guessed ${guess(card)}. I don't know you yet, so I'm leaving a margin: ${dur(f.min)}.`) : t(`Думалось ${guess(card)}. Зазвичай у тебе таке забирає від ${dur(f.low)} до ${dur(f.high)}, кладу ${dur(f.min)}.`, `You guessed ${guess(card)}. This kind of thing usually takes you ${dur(f.low)} to ${dur(f.high)}, so I'm laying down ${dur(f.min)}.`)}</Master>
         <Acts><Act onClick={shut}>{t('Гаразд', 'OK')}</Act><Act onClick={() => app.box(card.id)}>{t(`Рівно ${dur(card.estimateMin)} і стоп`, `Exactly ${dur(card.estimateMin)}, then stop`)}</Act></Acts>
       </>
     }
@@ -106,7 +107,7 @@ function CardBar({ card }: { card: Card }) {
   const facts = [card.at ? eventWhen(card.at, today0) : '', where(view.world, card), late, card.due ? lower(tillDay(card.due, view.day)) : '', card.repeat ? repeatWords(card.repeat) : '', card.pace ? card.pace.min || card.pace.days ? paceWords(card.pace) : t('потроху', 'little by little') : '', card.bell ? t(`нагадаю ${eventWhen(card.bell, today0)}`, `reminder ${eventWhen(card.bell, today0)}`) : ''].filter(Boolean).join(', ')
   if (at === 'done') return <>
     <T>{card.title}</T>
-    <S>{[facts, card.estimateMin ? t(`думалось ${dur(card.estimateMin)}`, `guessed ${dur(card.estimateMin)}`) : '', card.actualMin ? t(`вийшло ${dur(card.actualMin)}`, `took ${dur(card.actualMin)}`) : ''].filter(Boolean).join(', ')}</S>
+    <S>{[facts, card.estimateMin ? t(`думалось ${guess(card)}`, `guessed ${guess(card)}`) : '', card.actualMin ? t(`вийшло ${dur(card.actualMin)}`, `took ${dur(card.actualMin)}`) : ''].filter(Boolean).join(', ')}</S>
     <Acts><Act onClick={() => app.openAgain(card.id)}>{t('Ще не зроблено', 'Not done yet')}</Act><Act onClick={() => app.over({ k: 'card', id: card.id })}>{t('Докладніше', 'Details')}</Act></Acts>
   </>
   const f = forecastOf(view, card), back = returnsOf(view, card) >= view.limits.returnsToAsk, r = rhythm(view, card.id)
@@ -139,6 +140,7 @@ function CardBar({ card }: { card: Card }) {
     </Acts>
     {more && <Acts>
       <Act onClick={() => app.over({ k: 'card', id: card.id })}>{t('Докладніше', 'Details')}</Act>
+      {!begun && !card.pace && !isLong(view.world, card.at) && <Act onClick={() => app.bar({ k: 'size', id: card.id, then: 'stay', at: null, day })}>{t('Скільки забере', 'How long')}</Act>}
       {on && today && (part && !met ? whole : !part && !begun && !card.at ? partly : null)}
       {on && today && !part && begun && water}
       {begun && !met && <Act onClick={() => app.bar({ k: 'left', id: card.id, today: false })}>{t('Скільки ще?', 'How much left?')}</Act>}
@@ -183,7 +185,7 @@ function LeftBar({ card, today }: { card: Card; today: boolean }) {
     {spent >= 1 && <S>{t(`Уже зроблено ${dur(spent)}.`, `${dur(spent)} done so far.`)}</S>}
     <Acts><Act onClick={say('almost')}>{t('Майже готово', 'Almost done')}</Act><Act onClick={say('half')}>{t('Десь половина', 'About half')}</Act><Act onClick={say('begun')}>{t('Лише почато', 'Just begun')}</Act></Acts>
     <S>{t('Або ще стільки:', 'Or this much more:')}</S>
-    <Sizes unknown={false} onPick={m => m && say(m)()} />
+    <Sizes unknown={false} rough={false} onPick={m => typeof m === 'number' && say(m)()} />
     <Acts><Act onClick={() => (today ? app.enough(card.id, false) : shut())}>{t('Не знаю', 'Not sure')}</Act><Act onClick={() => app.finishCard(card.id)}>{t('Уже все', `It's all done`)}</Act></Acts>
   </>
 }
@@ -243,14 +245,13 @@ function Today() {
 
 /* ---------- скільки забере ---------- */
 
-const SIZES = [15, 30, 60, 120, 240, 480]
-export function Sizes({ value, onPick, unknown = true }: { value?: number | null; onPick: (m: number | null) => void; unknown?: boolean }) {
-  return <div className="sizes">
-    {SIZES.map(m => <button key={m} type="button" aria-pressed={value === m} style={{ '--w': Math.sqrt(Math.min(m, 240) / 240) }} onClick={() => { sound.play('count', { step: SIZES.indexOf(m) }); onPick(m) }}>{m === 480 ? t('Більше', 'Longer') : dur(m)}</button>)}
-    {unknown && <button type="button" className="unknown" onClick={() => onPick(null)}>{t('Не знаю', 'Not sure')}</button>}
-  </div>
+function Size({ card, stay }: { card: Card; stay: boolean }) {
+  const { view } = useApp()
+  return <>
+    <T>{t(`Скільки забере «${card.title}»?`, `How long will “${card.title}” take?`)}</T>
+    <Sizes value={stay || card.estimateMin ? sizeOf(card) : undefined} blind={forecastOf(view, { ...card, ...estimated(null) }).min} onPick={x => app.measureCard(card.id, x)} />
+  </>
 }
-const Size = ({ id, title }: { id: Id; title: string }) => <><T>{t(`Скільки забере «${title}»?`, `How long will “${title}” take?`)}</T><Sizes onPick={m => app.measureCard(id, m)} /></>
 
 /* ---------- не влазить ---------- */
 
@@ -547,7 +548,7 @@ function Done({ bar, card }: { bar: Extract<BarState, { k: 'done' }>; card: Card
     <T>{card.title}</T>
     {parent && <S>{t(`Останній шматок. «${parent.title}» зроблено цілком.`, `That was the last piece. “${parent.title}” is completely done.`)}</S>}
     <ol className="chain" ref={chain}>
-      {card.estimateMin && <li><small>{t('думалось', 'you guessed')}</small><b>{dur(card.estimateMin)}</b></li>}
+      {card.estimateMin && <li><small>{t('думалось', 'you guessed')}</small><b>{guess(card)}</b></li>}
       {!card.timebox && !card.at && <li><small>{t('міра Майстра', `Shipwright's`)}</small><b>{dur(r.shownMin)}</b></li>}
       {r.actualMin !== null && <li className="fact"><small>{t('вийшло', 'it took')}</small><b>{dur(r.actualMin)}</b></li>}
     </ol>
