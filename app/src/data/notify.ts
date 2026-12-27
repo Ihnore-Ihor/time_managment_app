@@ -5,7 +5,7 @@
  * рядок у самій програмі: завжди, без жодного дозволу.
  * Що й коли казати, вирішують правила (packages/rules/src/notices.ts), тут лише доставка.
  */
-import { fromApp, instantAt, keysOf, look, nextRing, noticePrefs, ringing, saidToday, type Notice, type World } from '@app/rules'
+import { dayRec, fromApp, instantAt, keysOf, look, nextRing, noticePrefs, ringing, saidToday, type Notice, type View, type World } from '@app/rules'
 import { noticeText, tryText } from '@app/lang/notice'
 import { lang, onLang, t } from '@app/lang'
 import { app, local } from './app.ts'
@@ -149,13 +149,17 @@ let clock: ReturnType<typeof setTimeout> | null = null
 let world: World | null = null
 let waiting: Notice[] = []
 
+/** Програму сьогодні вже відкривали: у ранковому сповіщенні лишилися тільки завтрашні строки. */
+const opened = (view: View): boolean => dayRec(view.world, view.day).seen
+
 /** Рядок у програмі не перебиває того, що людина саме робить. */
 function speak(): void {
   if (!waiting.length || document.hidden || app.isDemo || app.ui.lesson || app.ui.over || app.ui.bar && !['say', 'note', 'done', 'card', 'measure'].includes(app.ui.bar.k)) return
   const n = waiting.shift()!
   if (Date.now() >= n.till) return
   mark(n)
-  app.bar({ k: 'notice', id: n.cardId!, kind: n.kind as 'event' | 'bell' })
+  if (n.kind === 'day') app.bar({ k: 'today', eve: true })
+  else app.bar({ k: 'notice', id: n.cardId!, kind: n.kind as 'event' | 'bell' })
 }
 
 export function plan(): void {
@@ -165,20 +169,22 @@ export function plan(): void {
   waiting = []
   world = app.own.world()
   const view = look(world, app.now()), known = (k: string) => heard.has(k)
+  const w = way(), far = w === 'push' && navigator.onLine // сервер скаже сам
   for (const n of ringing(view, known, saidToday(view, heard))) {
-    if (!document.hidden) { if (!fromApp(n)) waiting.push(n); continue } // решту людина бачить на аркуші й біля таймера
-    const w = way()
+    // Решту людина бачить на аркуші й біля таймера. Завтрашнього строку на аркуші немає.
+    if (!document.hidden) { if (!fromApp(n) || n.kind === 'day' && opened(view) && !far) waiting.push(n); continue }
     if (w === 'open' || w === 'push' && !navigator.onLine) { mark(n); void show(noticeText(view, n, wish().names), n.id).catch(() => {}) }
   }
   speak()
   clock = setTimeout(plan, Math.min(6 * 3600_000, Math.max(1000, nextRing(view, known) - view.now.at + 200)))
 }
 
-/** Service worker питає: чи людина вже бачить це просто в програмі? Межу дня, таймер і ранкове видно на екрані й так. */
+/** Service worker питає: чи людина вже бачить це просто в програмі? Межу дня, таймер і ранкове видно на екрані й так, завтрашній строк ні. */
 function sees(ring: string): boolean {
   if (document.hidden || !document.hasFocus() || app.isDemo) return false
   plan()
   const [kind, id] = ring.split(':'), b = app.ui.bar
+  if (kind === 'day') return !opened(app.view)
   return kind !== 'event' && kind !== 'bell' || b?.k === 'notice' && b.kind === kind && b.id === id
 }
 

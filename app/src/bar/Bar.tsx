@@ -95,7 +95,7 @@ function Body({ bar }: { bar: BarState }) {
     </> : null
     case 'notice': return card ? <Ring card={card} kind={bar.kind} /> : null
     case 'bell': return card ? <Bell card={card} /> : null
-    case 'today': return <Today />
+    case 'today': return <Today eve={bar.eve} />
     case 'note': return <><Master>{bar.title}</Master>{bar.text && <S>{bar.text}</S>}<Acts><Act onClick={shut}>{t('Гаразд', 'OK')}</Act></Acts></>
   }
 }
@@ -239,8 +239,8 @@ function Bell({ card }: { card: Card }) {
   </>
 }
 /** Те, що було в ранковому сповіщенні, тепер із дотиком до кожної справи. */
-function Today() {
-  const { view } = useApp(), items = morningItems(view)
+function Today({ eve }: { eve?: true }) {
+  const { view } = useApp(), items = morningItems(view).filter(i => !eve || i.why === 'eve' && !i.own)
   return <>
     <T>{t('На сьогодні', 'For today')}</T>
     <div className="sug">{items.map(i => <button key={i.key} type="button" onClick={() => (i.why === 'ask' ? app.askCard(i.cardId!) : i.cardId ? app.bar({ k: 'card', id: i.cardId }) : app.over({ k: 'goal', id: i.goalId }))}><span>{itemLine(view, i)}</span></button>)}</div>

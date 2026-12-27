@@ -47,4 +47,6 @@ test('подія без години й строк: календар дзвон�
   expect(alarms({ due: '2026-03-12', remind: [0, 7 * 1440] })).toEqual(['TRIGGER:PT540M', `TRIGGER:-PT${7 * 1440 - 540}M`])
   // Поїздка на кілька днів має годину виїзду: за дві години до сьомої ранку є п'ята.
   expect(alarms({ at: { day: '2026-03-12', min: 420, roadMin: 0, to: '2026-03-14' }, remind: [120] })).toEqual(['TRIGGER:PT300M'])
+  // «За день» додається до звичного нагадування.
+  expect(alarms({ at: { day: '2026-03-12', min: 600, roadMin: 0 }, remind: [1440] })).toEqual(['TRIGGER:-PT15M', 'TRIGGER:-PT1440M'])
 })

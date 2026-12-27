@@ -70,6 +70,44 @@ test('у картці: подія, дорога, коли нагадати, вл
   await ctx.close()
 })
 
+test('«За 1 день» додається до звичного нагадування, а хвилини його замінюють', async () => {
+  const { page: p, ctx } = await person(b)
+  await visit(p, site.url); await own(p)
+  await write(p, 'Огляд завтра о 14:00')
+  const id = (await cardOf(p, 'Огляд')).id
+  await data(p, (a, id) => a.over({ k: 'card', id }), id)
+  const lead = p.getByRole('group', { name: 'Коли нагадати про подію' }), chip = name => lead.getByRole('button', { name, exact: true })
+  const on = () => lead.getByRole('button', { pressed: true }).allInnerTexts(), remind = async () => (await cardOf(p, 'Огляд')).remind
+  assert.deepEqual(await on(), ['Як завжди, за 15 хв'])
+  await hit(p, chip('За 1 день'))
+  assert.deepEqual([await on(), await remind()], [['Як завжди, за 15 хв', 'За 1 день'], [1440]])
+  await hit(p, chip('За 1 год'))
+  assert.deepEqual([await on(), await remind()], [['За 1 год', 'За 1 день'], [60, 1440]])
+  await hit(p, chip('Як завжди, за 15 хв'))
+  assert.deepEqual(await remind(), [1440], 'повернути звичне можна, не втративши «за день»')
+  await hit(p, chip('За 1 день'))
+  assert.deepEqual([await on(), await remind()], [['Як завжди, за 15 хв'], null])
+  assert.deepEqual(p.errors, [])
+  await ctx.close()
+})
+
+test('строк завтра: рядок нагадує о дев’ятій, хоч програму вже відкрили; сьогоднішнього не повторює', async () => {
+  const { page: p, ctx } = await person(b)
+  await visit(p, site.url); await own(p)
+  await write(p, 'Заява до середи'); await write(p, 'Лист до завтра')
+  await data(p, a => { a.bar(null); globalThis.jump(23 * 3600_000); a.here = false; a.tick(); a.present(); a.over(null); a.bar(null) }) // вівторок, восьма
+  await later(p, 1)
+  assert.equal(await bar(p).getByText('Строк завтра: Заява').count(), 0, 'рано')
+  await later(p, 60)
+  await bar(p).getByText('Строк завтра: Заява').waitFor()
+  assert.equal(await bar(p).getByText('Лист').count(), 0)
+  await press(p, 'Зрозуміло', '.tc-bar')
+  await later(p, 5); await p.waitForTimeout(600)
+  assert.equal(await p.locator('.tc-bar[data-open]').getByText('Заява').count(), 0, 'двічі не каже')
+  assert.deepEqual(p.errors, [])
+  await ctx.close()
+})
+
 test('налаштування: дозвіл лише з дотику, приклад без назв, вибір лишається', async () => {
   const { page: p, ctx } = await person(b, 'desk', { ctx: allowed })
   await visit(p, site.url); await own(p)

@@ -20,7 +20,7 @@ export function dateAhead(view: View, card: Card): Day | null {
 }
 
 const open = (c: Card): boolean => c.state === 'open' || c.state === 'waiting' || c.state === 'sleeping'
-/** Лежить у приспаній цілі, а про свою дату все одно скаже. */
+/** Лежить у приспаній чи завершеній цілі, а про свою дату все одно скаже. */
 export const wakeful = (view: View, card: Card): boolean => open(card) && speaks(view.world, card) && dateAhead(view, card) !== null
 
 /** Що не засне разом із ціллю, найближче перше. Це людина має побачити до того, як приспить. */
