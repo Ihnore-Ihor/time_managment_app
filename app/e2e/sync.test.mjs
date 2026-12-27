@@ -61,6 +61,21 @@ test('власник, другий пристрій, друг і загубле�
     await Promise.all([until(p, 'У літаку'), until(q, 'Тим часом удома')])
   })
 
+  await t.test('той самий текст змінено на двох пристроях: видно обидві версії, людина обирає', async () => {
+    const step = (d, text) => data(d, (a, text) => { const c = Object.values(a.db.world().cards).find(c => c.title === 'Записано на Mac'); a.edit(c.id, { firstStep: text }) }, text)
+    await phone.ctx.setOffline(true)
+    await step(q, 'Знайти папку'); await q.waitForTimeout(50); await step(p, 'Відкрити пошту'); await p.waitForTimeout(50); await ask(p); await p.waitForTimeout(600)
+    await phone.ctx.setOffline(false); await ask(q)
+    await q.waitForFunction(() => window.plavnyk.db.live.store.conflicts().length === 1, null, { timeout: 12_000 })
+    await data(q, a => a.over({ k: 'card', id: Object.values(a.db.world().cards).find(c => c.title === 'Записано на Mac').id }))
+    await q.getByText('На іншому пристрої записано інакше: «Знайти папку».').waitFor()
+    await press(q, 'Взяти цю версію')
+    await q.getByText(/записано інакше/).waitFor({ state: 'detached' })
+    assert.equal((await cardOf(q, 'Записано на Mac')).firstStep, 'Знайти папку')
+    await data(q, a => a.over(null)); await ask(q); await q.waitForTimeout(600); await ask(p)
+    await p.waitForFunction(() => window.plavnyk.db.live.store.conflicts().length === 0 && Object.values(window.plavnyk.db.world().cards).some(c => c.firstStep === 'Знайти папку'), null, { timeout: 12_000 })
+  })
+
   await t.test('друг за запрошенням має свій порожній простір', async () => {
     await press(p, 'Запросити'); await press(p, 'Створити код')
     await p.locator('.code-box').getByText(/^Запрошення/).waitFor()
