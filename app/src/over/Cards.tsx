@@ -1,7 +1,7 @@
 /** Паперові діалоги про справи й цілі: картка докладно, розбір думок, ціль, забутий таймер. */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { canWake, estimated, firstPace, forecastOf, goalState, isLive, isLong, joinBack, keep, monthSpan, similar, type Card, type Direction, type Energy, type Goal, type Id, type WorkType } from '@app/rules'
-import { app, awakeIn, dirsOf, goalsOf, HOME, HOUSE, looksHome, named, rawThoughts, useApp } from '../data/app.ts'
+import { aboardIn, app, awakeIn, dirsOf, type Dated, goalsOf, HOME, HOUSE, looksHome, named, rawThoughts, useApp } from '../data/app.ts'
 import { count, dur, guess, onDay, whenWords } from '../text.ts'
 import { Hull } from '@app/cards'
 import { Act, Choice, Dialog } from '../ui/bits.tsx'
@@ -144,7 +144,25 @@ export function Sort() {
 /** Що не засне разом із ціллю. Людина бачить це до того, як приспить. */
 function Awake({ id }: { id: Id }) {
   const { view } = useApp(), list = awakeIn(view, id)
-  return list.length ? <><p className="but">{t('Не засне те, що має свою дату. Про це нагадаю, як завжди:', `What has its own date won't fall asleep. I'll still remind you as usual:`)}</p><ul className="awake">{list.map(x => <li key={x.key}><b>{x.name}</b><span>{x.when}</span></li>)}</ul></> : null
+  return list.length ? <><p className="but">{t('Не засне те, що має свою дату. Про це нагадаю, як завжди:', `What has its own date won't fall asleep. I'll still remind you as usual:`)}</p><DateList list={list} /></> : null
+}
+const DateList = ({ list }: { list: Dated[] }) => <ul className="awake">{list.map(x => <li key={x.key}><b>{x.name}</b><span>{x.when}</span></li>)}</ul>
+
+/** Перед спуском. Спершу позначено все: відпускає справу людина, а не програма. */
+export function Aboard({ id }: { id: Id }) {
+  const { view } = useApp(), goal = view.world.goals[id], { ahead, rest } = aboardIn(view, id), [drop, setDrop] = useState<ReadonlySet<Id>>(new Set())
+  if (!goal) return null
+  const keep = rest.filter(x => !drop.has(x.key)).map(x => x.key), gone = rest.length - keep.length
+  const flip = (k: Id) => setDrop(s => { const n = new Set(s); if (!n.delete(k)) n.add(k); return n })
+  const note = !gone ? t('позначене лишиться у воді', 'checked tasks stay in the water') : !keep.length ? t('незроблене відпущу', `I'll let the unfinished ones go`) : t(`${keep.length} у воду, ${gone} відпущу`, `${keep.length} to the water, ${gone} let go`)
+  return (
+    <Dialog title={t(`Спустити «${named(goal).title}»?`, `Launch “${named(goal).title}”?`)} onClose={() => app.over(null)} foot={<><Act main note={note} onClick={() => app.launchWith(id, new Set(keep))}>{t('Спустити на воду', 'Launch')}</Act><Act onClick={() => app.over(null)}>{t('Ще не час', 'Not yet')}</Act></>}>
+      <p>{t(`${count(rest.length, ['справа ще не зроблена', 'справи ще не зроблені', 'справ ще не зроблено'], ['task is not done yet', 'tasks are not done yet'])}. Позначене лишиться у воді само по собі. З непотрібного зніми позначку, і я його відпущу.`, `${count(rest.length, ['справа ще не зроблена', 'справи ще не зроблені', 'справ ще не зроблено'], ['task is not done yet', 'tasks are not done yet'])}. What stays checked lives on in the water on its own. Uncheck what you no longer need and I'll let it go.`)}</p>
+      <ul className="aboard">{rest.map(x => <li key={x.key}><label className="tick"><input type="checkbox" checked={!drop.has(x.key)} onChange={() => flip(x.key)} /><span>{x.name}{x.when && <small>{x.when}</small>}</span></label></li>)}</ul>
+      {rest.length > 3 && <button type="button" className="txt" onClick={() => setDrop(keep.length ? new Set(rest.map(x => x.key)) : new Set())}>{keep.length ? t('Зняти всі позначки', 'Uncheck all') : t('Позначити всі', 'Check all')}</button>}
+      {ahead.length > 0 && <><p className="but">{ahead.length === 1 ? t('Подія ще попереду. Про неї нагадаю й далі:', `This event is still ahead. I'll keep reminding you:`) : t('Події ще попереду. Про них нагадаю й далі:', `These events are still ahead. I'll keep reminding you:`)}</p><DateList list={ahead} /></>}
+    </Dialog>
+  )
 }
 
 export function Nap({ id }: { id: Id }) {
@@ -176,13 +194,14 @@ export function GoalSheet({ id }: { id: Id | null }) {
   }
   const filled = dirs.filter(d => d.title.trim()).length
   const swap = full && <fieldset className="choice"><legend>{goal ? t('Три цілі вже на стапелях. Яку приспати замість цієї?', 'Three goals are already on the slipways. Which one should sleep instead?') : t('Три цілі вже на стапелях. Яку приспати, щоб закласти цю?', 'Three goals are already on the slipways. Which one should sleep to make room?')}</legend><div>{wake.active.map(g => <button key={g} type="button" className="chip" aria-pressed={sleepId === g} onClick={() => setSleep(g)}>{world.goals[g]!.title}</button>)}</div>{sleepId && <Awake id={sleepId} />}</fieldset>
-  const rouse = goal && goal.state !== 'active' && <Act main={goal.state === 'asleep'} disabled={full && !sleepId} note={full && !sleepId ? t('вибери, яку приспати', 'pick one to let sleep') : undefined} onClick={() => app.wakeGoal(goal.id, full ? sleepId : null)}>{goal.state === 'done' ? t('Ще не завершено', 'Not finished yet') : t('Розбудити', 'Wake up')}</Act>
+  const still = goal?.state === 'asleep' || goal?.state === 'released'
+  const rouse = goal && goal.state !== 'active' && <Act main={still} disabled={full && !sleepId} note={full && !sleepId ? t('вибери, яку приспати', 'pick one to let sleep') : undefined} onClick={() => app.wakeGoal(goal.id, full ? sleepId : null)}>{goal.state === 'done' ? t('Ще не завершено', 'Not finished yet') : goal.state === 'released' ? t('Повернути ціль', 'Bring it back') : t('Розбудити', 'Wake up')}</Act>
   return (
-    <Dialog title={goal ? t('Ціль', 'Goal') : t('Закласти кіль', 'Lay the keel')} onClose={() => app.over(null)} wide foot={<>{goal?.state === 'asleep' && rouse}<Act main={goal?.state !== 'asleep'} onClick={save} disabled={!title.trim() || (full && !goal && !sleepId)}>{goal ? t('Зберегти', 'Save') : t('Закласти', 'Lay it')}</Act>
+    <Dialog title={goal ? t('Ціль', 'Goal') : t('Закласти кіль', 'Lay the keel')} onClose={() => app.over(null)} wide foot={<>{still && rouse}<Act main={!still} onClick={save} disabled={!title.trim() || (full && !goal && !sleepId)}>{goal ? t('Зберегти', 'Save') : t('Закласти', 'Lay it')}</Act>
       {goal?.state === 'active' && <Act onClick={() => app.nap(goal.id)}>{t('Приспати', 'Let it sleep')}</Act>}
       {goal?.state === 'done' && rouse}
       {goal?.state === 'active' && goal.kind === 'goal' && st && st.done > 0 && <Act onClick={() => app.launch(goal.id)}>{t('Спустити на воду', 'Launch')}</Act>}
-      {goal && goal.state !== 'done' && <Act onClick={() => app.goalState(goal.id, 'released')}>{t('Відпустити', 'Let go')}</Act>}</>}>
+      {(goal?.state === 'active' || goal?.state === 'asleep') && <Act onClick={() => app.letGoalGo(goal.id)}>{t('Відпустити', 'Let go')}</Act>}</>}>
       {goal && swap}
       {!goal && <Choice label={t('Що це', 'What is it')} value={kind} options={[['goal', t('Ціль, має кінець', 'A goal, it has an end')], ['base', t('Опора, триває завжди', 'A mainstay, it never ends')]]} onPick={setKind} />}
       <label className="line-field"><span>{t('Назва', 'Name')}</span><input type="text" value={title} onChange={e => setTitle(e.target.value)} placeholder={kind === 'base' ? t('Наприклад: Дім і здоровʼя', 'For example: Home and health') : t('Наприклад: Диплом', 'For example: Thesis')} /></label>

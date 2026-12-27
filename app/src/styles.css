@@ -170,7 +170,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 .free-now { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 17px; color: var(--ink-2); } .free-now span { flex: 1 1 200px; } .free-now select { flex: 0 1 190px; }
 .sizes.spans button { flex-basis: 30%; padding: 4px 8px; line-height: 1.15; border-bottom-width: 3px; }
 .sizes.even { display: grid; grid-template-columns: repeat(3, 1fr); } .sizes.even .unknown { grid-column: 1 / -1; }
-.but { margin-top: 10px; } .awake { display: grid; gap: 8px; margin: 10px 0 6px; } .awake li { display: grid; padding-left: 12px; box-shadow: inset 4px 0 0 var(--brass-lo); }
+.but { margin-top: 10px; } .awake { display: grid; gap: 8px; margin: 10px 0 6px; } .awake li { display: grid; padding-left: 12px; box-shadow: inset 4px 0 0 var(--brass-lo); } .aboard { display: grid; gap: 2px; margin: 10px 0 6px; }
 .parts { display: grid; gap: 4px; font-size: 17px; }
 .parts li { padding-left: 16px; position: relative; } .parts li::before { content: ''; position: absolute; left: 0; top: .52em; width: 8px; height: 4px; background: var(--brass-lo); }
 .days-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(44px, 1fr); gap: 5px; overflow-x: auto; scrollbar-width: none; }
