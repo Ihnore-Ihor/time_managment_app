@@ -8,7 +8,7 @@ import { about, after, askWords, atTime, cap, capReason, count, date, dueWord, d
 import { ActionBar } from '@app/cards'
 import { Act, cx, Master } from '../ui/bits.tsx'
 import { SPRING, anim, calm } from '../ui/motion.ts'
-import { LinkLine, Links, OpenedList, Tie } from './Links.tsx'
+import { LinkLine, linkRows, Links, OpenedList, Tie } from './Links.tsx'
 import { PaceEdit, Strip } from '../ui/Pace.tsx'
 import { HourPick } from '../ui/Hours.tsx'
 import { Sizes, sizeOf } from '../ui/Sizes.tsx'
@@ -106,7 +106,7 @@ function CardBar({ card }: { card: Card }) {
   const s = useApp(), { view, ui } = s, day = shownDay(s), today = isToday(s), [more, setMore] = useState(false)
   const at = placeOf(view, card), on = view.world.placements[placementId(card.id, day)]?.offAt === null
   const today0 = clockOf(view.now.at, view.now.zone).day
-  const late = card.when?.id ? card.when.from ? spanWords(card.when.from, card.when.to!, view.day) : '' : whenWords(view.world, card, view.day), open = card.when && waits(card.when) ? anchorOf(view.world, card.when, view.day, card) : null, linked = !!card.when?.id || !!card.before
+  const late = card.when?.id ? card.when.from ? spanWords(card.when.from, card.when.to!, view.day) : '' : whenWords(view.world, card, view.day), open = card.when && waits(card.when) ? anchorOf(view.world, card.when, view.day, card) : null, linked = linkRows(view, card).length > 0
   const facts = [card.at ? eventWhen(card.at, today0) : '', where(view.world, card), late, card.due ? lower(tillDay(card.due, view.day)) : '', card.repeat ? repeatWords(card.repeat) : '', card.pace ? card.pace.min || card.pace.days ? paceWords(card.pace) : t('потроху', 'little by little') : '', card.bell ? t(`нагадаю ${eventWhen(card.bell, today0)}`, `reminder ${eventWhen(card.bell, today0)}`) : ''].filter(Boolean).join(', ')
   if (at === 'done') return <>
     <T>{card.title}</T>

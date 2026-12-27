@@ -12,15 +12,20 @@ const over = (view: View, id: Id) => (view.world.cards[id] ?? view.world.goals[i
 const firsts = (view: View, card: Card): Id[] => (card.at ? readyFor(view.world, card.id).map(c => c.id) : linksOf(card.when).filter(id => (view.world.cards[id] ?? view.world.goals[id]) && (view.world.cards[id] ?? view.world.goals[id])!.state !== 'released'))
 const nexts = (view: View, card: Card): Card[] => waiting(view.world, card.id)
 
-/** Рядок у справі. Порожньо, доки вона ні з чим не зв'язана: хто ланцюжків не робить, той їх і не бачить. */
-export function LinkLine({ card }: { card: Card }) {
-  const { view } = useApp(), { world, day } = view, w = card.when, first = firsts(view, card), left = card.at ? first : first.filter(id => !over(view, id)), next = nexts(view, card)
+/** Що сказати про зв'язки справи. Порожньо, доки вона ні з чим не зв'язана: хто ланцюжків не робить, той їх і не бачить. */
+export function linkRows(view: View, card: Card): [string, string][] {
+  const { world, day } = view, w = card.when, first = firsts(view, card), left = card.at ? first : first.filter(id => !over(view, id)), next = nexts(view, card)
   const a = w?.id && !card.at ? anchorOf(world, w, day, card) : null, line = chained(world, card)
   const rows: [string, string][] = []
   if (left.length && !(a && ripe(world, card, day))) rows.push([card.at ? t('Готуємо', 'To prepare') : t('Спершу', 'First'), [someOf(world, left), w?.gap && !card.at ? t(`і ${gapWords(w.gap)}`, `then ${gapWords(w.gap)}`) : '', !line && a ? a.day ? onDay(a.day, day) : t('дата ще не відома', 'date not known yet') : ''].filter(Boolean).join(', ')])
   else if (a?.day && a.day > day) rows.push([t('Відкриється', 'Opens'), onDay(a.day, day)])
   if (next.length) rows.push([t('Далі', 'Next'), [someOf(world, next.map(c => c.id)), next.length === 1 && next[0]!.due ? lower(tillDay(next[0]!.due, day)) : ''].filter(Boolean).join(', ')])
   if (card.before) rows.push([t('Строк', 'Due'), t(`${beforeWords(card.before.days)} до «${titleOf(world, card.before.id)}»`, `${beforeWords(card.before.days)} “${titleOf(world, card.before.id)}”`)])
+  return rows
+}
+
+export function LinkLine({ card }: { card: Card }) {
+  const { view } = useApp(), rows = linkRows(view, card)
   if (!rows.length) return null
   return <button type="button" className="ties-line" onClick={() => { if (app.ui.over) app.over(null); app.bar({ k: 'links', id: card.id }) }}>{rows.map(([head, text]) => <span key={head}><b>{head}:</b> {text}</span>)}</button>
 }
