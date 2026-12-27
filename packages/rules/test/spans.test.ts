@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   accept, addDays, awayHits, askLeft, capacityOf, closeDay, comeBack, dayState, deadlines, endOffDays, enough, eventDays, finish, firstPace, firstTurn, forecastOf, isEventOn, keysOf, kindOf, leftOf, look, metToday,
-  morningItems, openDay, paceState, partly, place, portionOf, proposeDay, repeatOf, rhythm, ringing, setEvent, setPace, setToday, smaller, spentOn, stop, swap, takeOff, takeOffDays, tellLeft, timer, todayParts, turnFrom, undo, apply, weekday,
+  morningItems, openDay, paceState, partly, place, portionOf, proposeDay, repeatOf, rhythm, ringing, setEvent, setPace, setToday, sleep, smaller, spentOn, stop, swap, takeOff, takeOffDays, tellLeft, timer, todayParts, turnFrom, undo, apply, weekday,
   type Card, type Day, type Happening, type Repeat,
 } from '../src/index.ts'
 import { Kit } from './kit.ts'
@@ -360,6 +360,22 @@ test('поїздку продовжили, а інший пристрій зак
   assert.equal(k.c(id).state, 'done', 'людина закінчила раніше')
   k.open(THU); k.do(openDay(k.v))
   assert.equal(k.c(id).state, 'done')
+})
+
+test('подія, відкладена до дня перед нею, свого дня стоїть на аркуші; відкладена на потім не стоїть', () => {
+  const k = new Kit(MON), id = k.card('Майстер вікон')
+  const at: Happening = { day: THU, min: 600, roadMin: 0 }, there = () => (k.v.byDay.get(THU) ?? []).some(p => p.cardId === id && p.offAt === null)
+  k.do(setEvent(k.v, id, at)); k.do(sleep(k.v, id, WED))
+  assert.equal(k.c(id).state, 'sleeping')
+  k.open(THU); k.do(openDay(k.v))
+  assert.ok(there())
+  const n = new Kit(MON), late = n.card('Лекція')
+  n.do(setEvent(n.v, late, at)); n.do(sleep(n.v, late, FRI))
+  assert.ok(!(n.v.byDay.get(THU) ?? []).some(p => p.offAt === null))
+  // Поїздка: сон закінчується посередині, і з аркушів сходять лише дні до того.
+  const t = new Kit(MON), away = t.card('Відрядження')
+  t.do(setEvent(t.v, away, trip(TUE, FRI))); t.do(sleep(t.v, away, THU))
+  assert.deepEqual([...t.v.byDay].filter(([, l]) => l.some(p => p.offAt === null)).map(([d]) => d).sort(), [THU, FRI])
 })
 
 /* ---------- ритми ---------- */
