@@ -12,7 +12,7 @@ import { apply, dayRec, energyOf, goalOf, isHome, isLive, repeatRoot, speaks, we
 import {
   dueMatters, forecastOf, leftOf, liveCards, look, returnsOf, running, spentOn, spokenCards, stageOf, workedOn, type View,
 } from './view.ts'
-import type { Card, Change, Day, Happening, Id, Min, Ms, OffWhy, Placement } from './types.ts'
+import type { Card, Change, Day, Happening, Id, Min, Ms, OffWhy, Placement, World } from './types.ts'
 
 /** Вихід, який можна натиснути одразу. Відмови без жодного виходу не буває. */
 export type Option =
@@ -706,6 +706,9 @@ function whyNight(view: View, day: Day): OffWhy {
   return 'night'
 }
 
+/** Що змінюється саме від того, що настав цей день: уроки й ритми переходять на наступний раз, минулі поїздки закриваються. */
+export const rollDay = (world: World, day: Day, now: Ms): Change[] => [...rollEvents(world, day), ...endTrips(world, day, now), ...rollRepeats(world, day)]
+
 /**
  * Прибрати після минулих днів. Викликати щоразу, коли програму відкрили; повторний виклик нічого не міняє.
  * Незакриті картки тихо повертаються на свої місця.
@@ -724,7 +727,7 @@ export function openDay(view: View): Change[] {
     }
   }
   // Подія цього дня лягає на аркуш сама. Знята рукою вдруге не вертається.
-  const moved = [...rollEvents(view.world, view.day), ...endTrips(view.world, view.day, view.now.at), ...rollRepeats(view.world, view.day)]
+  const moved = rollDay(view.world, view.day, view.now.at)
   changes.push(...moved)
   const world = apply(view.world, moved)
   for (const { id } of spokenCards(view)) {

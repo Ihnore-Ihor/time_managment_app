@@ -212,7 +212,8 @@ function Ring({ card, kind }: { card: Card; kind: 'event' | 'bell' }) {
   return <>
     <T>{text.title}</T><S>{text.body}.</S>
     <Acts>
-      {kind === 'event' ? <><Act main onClick={a('ok')}>{t('Зрозуміло', 'Got it')}</Act><Act onClick={a('start')}>{t('Почати', 'Start')}</Act><Act onClick={a(10)}>{t('Ще раз за 10 хв', 'Again in 10 min')}</Act></>
+      {kind === 'bell' && card.at && !card.bell ? <><Act main onClick={a('ok')}>{t('Зрозуміло', 'Got it')}</Act><Act onClick={a(60)}>{t('За годину', 'In an hour')}</Act>{next && <Act onClick={a('tomorrow')}>{cap(onDay(next.day, clockOf(view.now.at, view.now.zone).day))}</Act>}</>
+        : kind === 'event' ? <><Act main onClick={a('ok')}>{t('Зрозуміло', 'Got it')}</Act><Act onClick={a('start')}>{t('Почати', 'Start')}</Act><Act onClick={a(10)}>{t('Ще раз за 10 хв', 'Again in 10 min')}</Act></>
         : <><Act main onClick={a('start')}>{t('Почати', 'Start')}</Act><Act onClick={a(10)}>{t('За 10 хв', 'In 10 min')}</Act><Act onClick={a(60)}>{t('За годину', 'In an hour')}</Act>{next && <Act onClick={a('tomorrow')}>{cap(onDay(next.day, clockOf(view.now.at, view.now.zone).day))}</Act>}<Act onClick={a('ok')}>{t('Зрозуміло', 'Got it')}</Act></>}
     </Acts>
   </>

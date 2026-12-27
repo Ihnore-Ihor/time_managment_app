@@ -2,7 +2,7 @@ export * from './types.ts'
 export { LIMITS, limitsOf, STRICT, type Limits, type Strict } from './limits.ts'
 export { addDays, dayAt, daysBetween, instantOf, minuteOfDay, today, weekday, weekOf } from './time.ts'
 export {
-  apply, dayRec, emptyWorld, energyOf, goalAwake, goalOf, isHome, isLive, newCard, newDirection, newGoal, newMe, speaks, undo, weekRec,
+  apply, repeatRoot, dayRec, emptyWorld, energyOf, goalAwake, goalOf, isHome, isLive, newCard, newDirection, newGoal, newMe, speaks, undo, weekRec,
 } from './world.ts'
 export { estimated, forecast, midOf, roughOf, roundMin, similar, sumForecast, type Forecast, type History } from './forecast.ts'
 export {
@@ -15,7 +15,7 @@ export {
 } from './capacity.ts'
 export { eveningOf, guessOf, guessOn, isAuto, isGuess, mostFree, savedFree, tillEvening, type Guess } from './guess.ts'
 export {
-  accept, another, awayHits, borrow, borrowDays, canFire, closeDay, coldStart, dayBroke, doneInWeek, endOf, isEasy, laterDay, lowPower, openDay, pickOne, place, placeMany, placementId,
+  accept, another, awayHits, borrow, borrowDays, canFire, closeDay, coldStart, dayBroke, doneInWeek, endOf, isEasy, laterDay, lowPower, openDay, rollDay, pickOne, place, placeMany, placementId,
   canSetOutside, canSetToday, freeToday, powerBack, pressing, proposeDay, scoreOf, setEvent, setOutside, setToday, swap, takeOff, todayParts, type DayEnd, type Option, type Outcome, type Pick, type PlaceAsk, type Reason,
 } from './day.ts'
 export {
