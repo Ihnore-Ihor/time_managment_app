@@ -54,6 +54,34 @@ test('«колись» із ритмом: у свій день справа є',
   expect(isLive(app.view.world, app.card(id)!, '2026-12-29')).toBe(false)
   expect(isLive(app.view.world, app.card(id)!, '2026-12-30')).toBe(true)
 })
+test('прибрали відсік: зроблені дошки лишаються в човні', () => {
+  const app = open(), id = boat(app, 'Човник'), [a, b] = dirsOf(app.view.world, id)
+  app.capture('Зашпаклювати', { directionId: b!.id })
+  const card = named(app, 'Зашпаклювати').id
+  app.finishCard(card)
+  app.saveGoal(id, { title: 'Човник' }, dirsOf(app.view.world, id).map(d => ({ id: d.id, title: d.id === b!.id ? '' : d.title })))
+  expect(app.card(card)!.directionId).toBe(a!.id)
+})
+test('день закрили, справу відпустили, день відкрили знов: повернута вона у воді, як і сказано', () => {
+  const app = open(), id = named(app, 'Перша думка').id
+  app.putOn(id, { day: app.view.day, sure: true }); app.capture('Друга думка')
+  const two = named(app, 'Друга думка').id
+  app.putOn(two, { day: app.view.day, sure: true })
+  app.endDay(); app.letGo(id); app.reopenDay(); app.restore(id)
+  expect(rowsOf(app.view).map(r => r.cardId)).toEqual([two])
+})
+test('справу, на якій іде годинник, відклали: годинник спиняється, а «Повернути» пускає його знов', () => {
+  const ways: ((app: Program, id: string) => void)[] = [(a, id) => a.letGo(id), (a, id) => a.wait(id, addDays(a.view.day, 3)), (a, id) => a.someday(id), (a, id) => a.toWater(id)]
+  for (const put of ways) {
+    const app = open(), id = named(app, 'Перша думка').id
+    app.startCard(id)
+    expect(running(app.view.world)?.cardId).toBe(id)
+    put(app, id)
+    expect(running(app.view.world)).toBe(null)
+    app.undoLast()
+    expect(running(app.view.world)?.cardId).toBe(id)
+  }
+})
 test('ціль завершили, а справа лишилась: вода не каже, ніби вона спить', () => {
   const app = open(), id = boat(app, 'Човник'), dir = dirsOf(app.view.world, id)[0]!.id
   app.capture('Підписати борт', { directionId: dir })

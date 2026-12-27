@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   addDays, calendarDay, clockOf, dayState, finish, instantAt, keysOf, later, letGo, nextRing, noticePrefs, openDay, place, placementId, proposeDay,
-  deadlines, isLive, pickOne, reviewList, ringing, surface, waitOn, rollEvents, setBell, setEvent, stop, tomorrowBell, undo, waitFor, apply, lowPower, dayBroke,
+  deadlines, isLive, pickOne, repeatOf, reviewList, ringing, surface, waitOn, rollEvents, setBell, setEvent, stop, tomorrowBell, undo, waitFor, apply, lowPower, dayBroke,
   type Notice, type NoticePrefs,
 } from '../src/index.ts'
 import { Kit } from './kit.ts'
@@ -447,4 +447,38 @@ test('справа «після уроку» дочікується його, х
   assert.equal(k.c(lesson).at!.day, '2026-03-10')
   assert.equal(isLive(k.world, k.c(after), WED), true)
   assert.deepEqual(openDay(k.v), [], 'повторний виклик нічого не міняє')
+})
+
+test('хто сів готуватися до події зранку, про вихід усе одно почує', () => {
+  const k = new Kit(MON), id = k.card('Виступ', { estimateMin: 60 })
+  event(k, id, at(MON, 14 * H, 30))
+  k.to(MON, 11 * H).run(id)
+  assert.deepEqual(names(k, what(k.to(MON, 13 * H + 15))).filter(n => n.startsWith('event')), ['event Виступ'])
+})
+
+test('забутий на ніч таймер не будить сервер щохвилини, а після тиші питає сам', () => {
+  const k = new Kit(MON, 20 * H), id = k.card('Текст', { estimateMin: 60 })
+  k.run(id)
+  let wakes = 0
+  const heard = new Set<string>(), said: string[] = []
+  for (const end = k.now.at + 40 * H * 60_000; k.now.at < end; wakes++) {
+    for (const n of what(k, heard)) { keysOf(n).forEach(x => heard.add(x)); said.push(`${n.signal} ${clockOf(k.now.at, k.now.zone).min}`) }
+    k.now = { ...k.now, at: nextRing(k.v, x => heard.has(x)) }
+  }
+  assert.deepEqual(said, [`forgot ${8 * H}`])
+  assert.ok(wakes < 15, `прокинувся ${wakes} разів`)
+})
+
+test('щомісячний строк нагадує про новий місяць, навіть якщо минулий забули відмітити', () => {
+  const k = new Kit(MON)
+  k.card('Внесок', { due: MON, repeat: repeatOf({ date: 2 }) })
+  const on = (day: string) => what(closed(k, day)).flatMap(n => n.items.map(i => `${i.why} ${i.day}`))
+  assert.deepEqual(on('2026-03-31'), [])
+  assert.deepEqual(on('2026-04-01'), ['eve 2026-04-02'])
+  assert.deepEqual(on('2026-04-02'), ['last 2026-04-02'])
+})
+
+test('справа, що чекає на когось, теж має встигнути до свого строку', () => {
+  const k = new Kit(MON), id = k.card('Звіт', { estimateMin: 3000, due: FRI, state: 'waiting', until: WED })
+  assert.deepEqual(deadlines(k.v).map(r => [r.cardIds[0], r.state]), [[id, 'short']])
 })

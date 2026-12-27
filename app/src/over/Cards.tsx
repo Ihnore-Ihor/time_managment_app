@@ -43,6 +43,18 @@ function Line({ label, value, onSave, placeholder }: { label: string; value: str
   return <label className="line-field"><span>{label}</span><textarea ref={box} className="long" rows={1} value={v} placeholder={placeholder} enterKeyHint="done" onChange={e => setV(e.target.value.replace(/\n/g, ' '))} onBlur={save} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }} /></label>
 }
 
+/** Той самий текст змінили на двох пристроях, що не бачили одне одного. Перемогла пізніша версія, друга чекає тут на вибір. */
+function Other({ table, id, field, onTake }: { table: 'cards' | 'goals'; id: Id; field: string; onTake?: (text: string) => void }) {
+  useApp()
+  const store = app.db.live?.store
+  return store?.conflicts().filter(c => c.of.coll === table && c.of.id === id && c.of.field === field).map(c => (
+    <div key={c.id}>
+      <p className="hint">{t(`На іншому пристрої записано інакше: «${String(c.value)}».`, `Written differently on another device: “${String(c.value)}”.`)}</p>
+      <div className="acts"><Act onClick={() => { void store.resolveConflict(c.id, 'saved'); onTake?.(String(c.value)) }}>{t('Взяти цю версію', 'Use this version')}</Act><Act onClick={() => void store.resolveConflict(c.id, 'current')}>{t('Прибрати її', 'Discard it')}</Act></div>
+    </div>
+  ))
+}
+
 /* ---------- справа докладно ---------- */
 
 export function CardSheet({ id }: { id: Id }) {
@@ -66,7 +78,9 @@ export function CardSheet({ id }: { id: Id }) {
         <PaceEdit card={card} wide />
       </fieldset>}
       <Line label={t('Перший крок', 'First step')} value={card.firstStep} placeholder={t('Рух, який можна почати за дві хвилини', 'A move you can start within two minutes')} onSave={v => set({ firstStep: v })} />
+      <Other table="cards" id={id} field="firstStep" />
       <Line label={t('Готово, коли', 'Done when')} value={card.doneWhen} placeholder={t('Як ти це побачиш', `How you'll know`)} onSave={v => set({ doneWhen: v })} />
+      <Other table="cards" id={id} field="doneWhen" />
       <fieldset className="choice"><legend>{t('Дрібні кроки всередині', 'Small steps inside')}</legend>
         <ul className="checks">{card.checks.map(c => <li key={c.id}><label><input type="checkbox" checked={c.done} onChange={e => set({ checks: card.checks.map(x => (x.id === c.id ? { ...x, done: e.target.checked } : x)) })} /><span>{c.title}</span></label><button type="button" className="x" aria-label={t(`Прибрати «${c.title}»`, `Remove “${c.title}”`)} onClick={() => set({ checks: card.checks.filter(x => x.id !== c.id) })}>{t('Прибрати', 'Remove')}</button></li>)}</ul>
         <form className="add-line" onSubmit={e => { e.preventDefault(); if (check.trim()) { set({ checks: [...card.checks, { id: crypto.randomUUID().slice(0, 8), title: check.trim(), done: false }] }); setCheck('') } }}><input type="text" value={check} onChange={e => setCheck(e.target.value)} placeholder={t('Ще крок', 'One more step')} aria-label={t('Ще крок', 'One more step')} />{check.trim() && <button type="submit" className="x">{t('Додати', 'Add')}</button>}</form>
@@ -168,12 +182,14 @@ export function GoalSheet({ id }: { id: Id | null }) {
       {!goal && <Choice label={t('Що це', 'What is it')} value={kind} options={[['goal', t('Ціль, має кінець', 'A goal, it has an end')], ['base', t('Опора, триває завжди', 'A mainstay, it never ends')]]} onPick={setKind} />}
       <label className="line-field"><span>{t('Назва', 'Name')}</span><input type="text" value={title} onChange={e => setTitle(e.target.value)} placeholder={kind === 'base' ? t('Наприклад: Дім і здоровʼя', 'For example: Home and health') : t('Наприклад: Диплом', 'For example: Thesis')} /></label>
       {kind === 'goal' && <label className="line-field"><span>{t('Готово, коли', 'Done when')}</span><input type="text" value={doneWhen} onChange={e => setDoneWhen(e.target.value)} placeholder={t('захищено перед комісією', 'defended before the committee')} /></label>}
+      {id && <Other table="goals" id={id} field="doneWhen" onTake={setDoneWhen} />}
       <fieldset className="choice"><legend>{kind === 'base' ? t('З чого вона складається', `What it's made of`) : t('Відсіки: що має бути на місці', 'Sections: what has to be in place')}</legend>
         <div className="dirs-edit"><Hull className="hull big" of={Math.max(1, filled)} fill={Array(Math.max(1, filled)).fill(0.5)} />
           <ol>{dirs.map((d, i) => <li key={d.id ?? `n${i}`}><input type="text" value={d.title} onChange={e => setDir(i, e.target.value)} placeholder={[t('Перший відсік', 'First section'), t('Другий', 'Second'), t('Третій', 'Third')][i] ?? t('Ще один', 'One more')} aria-label={t(`Відсік ${i + 1}`, `Section ${i + 1}`)} />{d.title && i > 0 && <button type="button" className="x" aria-label={t(`Вище: ${d.title}`, `Move up: ${d.title}`)} onClick={() => move(i, -1)}>{t('Вище', 'Up')}</button>}</li>)}</ol></div>
         <p className="hint">{t('Вистачить двох-пʼяти. Їх можна міняти будь-коли, справи не зникнуть.', `Two to five is plenty. Change them any time, the tasks won't disappear.`)}</p>
       </fieldset>
       <label className="line-field"><span>{t('Навіщо це тобі', 'Why it matters to you')}</span><textarea rows={2} value={why} onChange={e => setWhy(e.target.value)} placeholder={t('Необовʼязково. Допоможе в сірий день', 'Optional. Helps on a grey day')} /></label>
+      {id && <Other table="goals" id={id} field="why" onTake={setWhy} />}
       {kind === 'goal' && <label className="line-field"><span>{t('Строк, якщо він справжній', `Deadline, if it's a real one`)}</span><input type="date" value={due} onChange={e => setDue(e.target.value)} /></label>}
       {!goal && swap}
     </Dialog>

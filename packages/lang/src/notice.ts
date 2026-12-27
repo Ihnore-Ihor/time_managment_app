@@ -1,6 +1,6 @@
 /** Слова сповіщень. Одні для програми й для сервера. Жодного докору, оклику й лічби невиконаного. */
 import { morningItems, type Notice, type NoticeItem } from '../../rules/src/notices.ts'
-import { eventDay, eventEnd, instantAt, isLong } from '../../rules/src/event.ts'
+import { calendarDay, clockOf, eventEnd, instantAt, isLong } from '../../rules/src/event.ts'
 import type { View } from '../../rules/src/view.ts'
 import { atTime, cap, date, dur, hhmm, onDay, plainDay, spanWords } from './days.ts'
 import { t } from './index.ts'
@@ -13,6 +13,10 @@ const q = (s: string) => t(`«${s}»`, `“${s}”`)
 /** Довга назва на екрані годинника чи телефона однаково обірветься, лише негарно. */
 const short = (s: string) => (s.length > 80 ? `${s.slice(0, 78).trimEnd()}…` : s)
 
+/** Подія о першій ночі належить іще цьому дню, але «завтра» людина рахує за календарем: потяг у ніч на четвер у вівторок ще не «завтра». */
+const today = (view: View) => clockOf(view.now.at, view.now.zone).day
+const starts = (view: View, i: NoticeItem, min: number) => onDay(calendarDay(view.world, i.day, min), today(view))
+
 export function itemLine(view: View, i: NoticeItem): string {
   const { world, day } = view
   const card = i.cardId ? world.cards[i.cardId] : undefined
@@ -21,7 +25,7 @@ export function itemLine(view: View, i: NoticeItem): string {
     case 'event': {
       const { min, noHour } = card!.at!, end = isLong(world, card!.at) ? `, ${t('до', 'until')} ${date(eventEnd(world, card!.at))}` : ''
       if (noHour) return i.day === day ? t(`Сьогодні: ${name}${end}`, `Today: ${name}${end}`) : `${cap(onDay(i.day, day))}: ${name}${end}`
-      return i.day === day ? `${hhmm(min)} ${name}${end}` : `${cap(onDay(i.day, day))} ${atTime(min)}: ${name}${end}`
+      return calendarDay(world, i.day, min) === today(view) ? `${hhmm(min)} ${name}${end}` : `${cap(starts(view, i, min))} ${atTime(min)}: ${name}${end}`
     }
     case 'last': return t(`Строк сьогодні: ${name}`, `Due today: ${name}`)
     case 'eve': return t(`Строк ${onDay(i.day, day)}: ${name}`, `Due ${plainDay(i.day, day)}: ${name}`)
@@ -56,7 +60,7 @@ function askLine(view: View, i: NoticeItem, name: string): string {
 function ownLine(view: View, n: Pick<Notice, 'cardId' | 'items'>): string {
   const card = view.world.cards[n.cardId!]!, i = n.items[0] ?? (card.bell ? undefined : morningItems(view).find(x => x.own && x.cardId === n.cardId))
   if (!i) return ''
-  if (i.why === 'event') return `${cap(onDay(i.day, view.day))}${card.at!.noHour ? '' : ` ${atTime(card.at!.min)}`}`
+  if (i.why === 'event') return card.at!.noHour ? cap(onDay(i.day, view.day)) : `${cap(starts(view, i, card.at!.min))} ${atTime(card.at!.min)}`
   return i.day === view.day ? t('Строк сьогодні', 'Due today') : t(`Строк ${onDay(i.day, view.day)}`, `Due ${plainDay(i.day, view.day)}`)
 }
 
@@ -82,7 +86,7 @@ export function noticeText(view: View, n: Pick<Notice, 'kind' | 'cardId' | 'item
       const body = at.roadMin
         ? `${when(go, t('Виходити', 'Leave'), t('Час виходити', 'Time to leave'))}. ${t(`Дорога ${dur(at.roadMin)}`, `The trip takes ${dur(at.roadMin)}`)}`
         : cap(when(start, '', t('Починається зараз', 'Starting now')))
-      const far = eventDay(world, at) !== view.day ? `${onDay(eventDay(world, at), view.day)} ` : ''
+      const far = at.day !== today(view) ? `${onDay(at.day, today(view))} ` : ''
       const head = names ? `${title}, ${far}${atTime(at.min)}` : t(`Подія ${far}${atTime(at.min)}`, `Event ${far}${atTime(at.min)}`)
       return { title: head, body: names && card!.firstStep ? `${body}. ${short(card!.firstStep)}` : body }
     }

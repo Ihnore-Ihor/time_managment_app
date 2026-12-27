@@ -122,7 +122,7 @@ export function deadlines(view: View, within = 28): DueRisk[] {
     const c = view.world.cards[id]!
     if (c.state === 'done' || c.state === 'released' || c.state === 'split') continue
     // Те, що ще чекає свого часу, теж доведеться зробити до строку. «Колись» і без дати строку не мають.
-    if (!isLive(view.world, c, view.day) && !(c.state === 'sleeping' && c.until && c.due || c.when)) continue
+    if (!isLive(view.world, c, view.day) && !(c.until && c.due || c.when)) continue
     if (!goalAwake(view.world, c)) continue
     if (c.at && !c.due) continue // подію наперед не зробиш, а минулу робити вже пізно
     const goal = c.directionId ? view.world.goals[view.world.directions[c.directionId]?.goalId ?? ''] : undefined

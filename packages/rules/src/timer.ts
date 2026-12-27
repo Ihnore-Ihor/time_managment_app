@@ -1,5 +1,5 @@
 import { capacityOf, countedOn, homeOn } from './capacity.ts'
-import { borrowDays, canFire, doneInWeek, laterFor, moreFor, place, placementId, setEvent, type Option } from './day.ts'
+import { borrowGain, canFire, doneInWeek, laterFor, moreFor, place, placementId, setEvent, type Option } from './day.ts'
 import { mostFree } from './guess.ts'
 import { eventDay, moveEvent, nextTurn } from './event.ts'
 import { PIECE, sizeOn, tellLeft, type Rest } from './pace.ts'
@@ -9,9 +9,11 @@ import { byDate, every, nextInWeek, onDays, perWeek, turnFrom } from './turns.ts
 import { chained, freed, newWhen, taken, waits } from './when.ts'
 import { apply, dayRec, goalOf, isHome, isLive, newCard, repeatRoot } from './world.ts'
 import {
-  forecastOf, isForgotten, leftOf, liveCards, look, running, sessionMin, spentOn, type View,
+  forecastOf, isForgotten, leftOf, liveCards, look, running, stop, stopFor, sessionMin, spentOn, type View,
 } from './view.ts'
 import type { ActualFrom, Card, Change, Day, Id, Min, Ms, NewId, Session, StuckWhy } from './types.ts'
+
+export { stop }
 
 const touch = (view: View, id: Id, set: Partial<Card>): Change =>
   ({ table: 'cards', id, set: { touchedAt: view.now.at, touchedDay: view.day, ...set } })
@@ -75,7 +77,7 @@ function shutOptions(view: View, card: Card): Option[] {
   const more = moreFor(view, view.day, countedOn(view, view.day) + Math.min(leftOf(view, card), 60))
   if (more?.kind === 'more') out.push({ kind: 'more', freeMin: mostFree(view, view.day) })
   if (canFire(view)) out.push({ kind: 'fire' })
-  const pay = borrowDays(view)
+  const pay = borrowGain(view, view.day, countedOn(view, view.day))
   if (pay.length) out.push({ kind: 'borrow', payDays: pay })
   if (!out.length) out.push({ kind: 'later', day: addDays(view.day, 1) })
   return out
@@ -91,18 +93,6 @@ function wipHint(view: View, cardId: Id): Id | null {
   const list = started(view).filter(c => c.id !== cardId && !c.pace) // те, що роблять потроху, і має бути розпочатим
   if (list.length < view.limits.wip) return null
   return list.sort((a, b) => a.touchedAt - b.touchedAt)[0]!.id
-}
-
-export function stop(view: View): Change[] {
-  const out: Change[] = []
-  const live = running(view.world)
-  for (const id in view.world.sessions) {
-    const s = view.world.sessions[id]!
-    if (s.end !== null || s.fixedMin !== null) continue
-    // Зайвий таймер з іншого пристрою закінчився тоді, коли почався наступний.
-    out.push({ table: 'sessions', id, set: { end: Math.max(s.start, s.id === live!.id ? view.now.at : live!.start) } })
-  }
-  return out
 }
 
 /**
@@ -427,6 +417,7 @@ export function joinBack(view: View, cardId: Id): Change[] {
 export function letGo(view: View, cardId: Id): Change[] {
   return [
     touch(view, cardId, { state: 'released' }),
+    ...stopFor(view, cardId),
     ...(view.byCard.get(cardId) ?? []).filter(p => p.offAt === null && p.day >= view.day)
       .map(p => ({ table: 'placements', id: p.id, set: { offAt: view.now.at, offWhy: 'back' } }) as Change),
   ]
