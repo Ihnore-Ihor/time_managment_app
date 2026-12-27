@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { DaySheet, fitLine, useDrag, useDropStrip, useStage, useTarget } from '@app/cards'
-import { borrowDays, leftOf, liveCards, pressing, proposeDay, todayParts, type Card, type Day, type Id, type Pick, type World } from '@app/rules'
+import { borrowDays, dayBroke, isGuess, leftOf, liveCards, pressing, proposeDay, tillEvening, todayParts, type Card, type Day, type Id, type Pick, type World } from '@app/rules'
 import { app, isToday, local, pileOf, reviewWeek, useApp, type Snap } from '../data/screen.ts'
 import { sheetOf, useSteady } from '../data/cards.ts'
 import { dayHead, dayTitle, dueWord, dur, onDay, plainDay, where, whyOf } from '../text.ts'
@@ -64,8 +64,10 @@ export function Sheet({ inert }: { inert: boolean }) {
   const hot = !rows.length && cap.kind !== 'work' ? pressing(view, day) : []
   // Аркуш уже складено, а сьогоднішня частка довгої справи лишилась у воді: сказати один раз, без наполягань.
   const parts = today && rows.length > 0 && !ui.lesson && local.get('parts') !== day ? todayParts(view) : []
+  // Час на цей день рахувала програма, а вечір уже ближче, ніж треба справам: зайве вертається у воду одним дотиком.
+  const late = today && !pend && !ui.lesson && load.loadMin - cap.min > 5 && isGuess(view, day) && cap.parts.some(p => p.why === 'evening') && local.get('late') !== day && dayBroke(view, Infinity).back.length > 0
   const full = Math.max(cap.min, cap.parts[0]!.min)
-  const { ppm, evening } = scale(ui, full, ((s.demo && !ui.lesson) || review ? 66 : 0) + (parts.length ? 66 : 0), picks.length ? 116 + picks.length * 72 : hot.length ? 110 + Math.min(3, hot.length) * 72 : 0)
+  const { ppm, evening } = scale(ui, full, ((s.demo && !ui.lesson) || review ? 66 : 0) + (parts.length || late ? 66 : 0), picks.length ? 116 + picks.length * 72 : hot.length ? 110 + Math.min(3, hot.length) * 72 : 0)
   const over = load.loadMin - cap.min, free = cap.min - load.loadMin
   const words = pend ? t(`Не влазить ${dur(Math.max(5, over))}`, `${dur(Math.max(5, over))} too much`)
     : over > 5 ? t(`Понад метр на ${dur(over)}`, `${dur(over)} past the ruler`)
@@ -94,7 +96,7 @@ export function Sheet({ inert }: { inert: boolean }) {
         <div className="scroll">
           {s.demo && !ui.lesson && <div className="nudge"><p>{t('Це приклад. Твої справи лежать окремо.', 'This is an example. Your own tasks are kept apart.')}</p><button type="button" onClick={() => app.demo(false)}>{t('Вийти з прикладу', 'Leave the example')}</button></div>}
           {review && <div className="nudge"><p>{t('Минулий тиждень готовий до огляду. Хвилин пʼять.', 'Last week is ready to review. About five minutes.')}</p><button type="button" onClick={() => app.over({ k: 'review' })}>{t('Оглянути', 'Review')}</button></div>}
-          {parts.length > 0 && <Parts picks={parts} day={day} />}
+          {late ? <Late day={day} /> : parts.length > 0 && <Parts picks={parts} day={day} />}
           <DaySheet
             label={dayTitle(day)} cards={cards} limitMin={cap.min} debtMin={full - cap.min} homeMin={home} ppm={ppm} openId={ui.sel ?? pend?.id} quick={c => (c.id === pend?.id || day > view.day ? null : 'done')}
             onToggle={id => { if (id === pend?.id) return; if (id === running && today) app.set({ small: false, bar: null, sel: null }); else app.select(id) }} onAction={onAction}
@@ -138,6 +140,14 @@ function Parts({ picks, day }: { picks: Pick[]; day: Day }) {
   return <div className="nudge parts-now"><p>{t('На сьогодні є ще: ', 'Also for today: ')}{names.join('; ')}</p><div>
     <button type="button" onClick={() => (picks.length > 1 ? app.acceptPicks(picks) : app.putOn(picks[0]!.cardId, { day, sure: true }))}>{t('Покласти', 'Add it')}</button>
     <button type="button" onClick={() => { local.set('parts', day); app.set({}) }}>{t('Не сьогодні', 'Not today')}</button></div></div>
+}
+
+/** Половина дня пішла на інше: лишити те, що ще влізе. */
+function Late({ day }: { day: Day }) {
+  const left = Math.round(tillEvening(useApp().view) / 30) * 30
+  return <div className="nudge parts-now"><p>{left >= 30 ? t(`До вечора лишилось близько ${dur(left)}, усе вже не влізе.`, `About ${dur(left)} left until evening, so not everything will fit.`) : t('Уже вечір, усе не влізе.', `It's evening already, so not everything will fit.`)}</p><div>
+    <button type="button" onClick={() => app.broke(Infinity)}>{t('Лишити, що влізе', 'Keep what fits')}</button>
+    <button type="button" onClick={() => { local.set('late', day); app.set({}) }}>{t('Не чіпати', 'Leave it all')}</button></div></div>
 }
 
 /** Готовий день на вибір: зайве прибрати, решту взяти одним дотиком. */

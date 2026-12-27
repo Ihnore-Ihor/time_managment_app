@@ -1,5 +1,6 @@
 import { capacityOf, countedOn, kindOf, loadOf } from './capacity.ts'
 import { sumForecast } from './forecast.ts'
+import { hereShare, isAuto } from './guess.ts'
 import { eventEnd } from './event.ts'
 import { addDays, daysBetween } from './time.ts'
 import { goalAwake, isLive } from './world.ts'
@@ -139,14 +140,14 @@ export function deadlines(view: View, within = 28): DueRisk[] {
     // Сам день строку не рахуємо, якщо він не сьогодні: здають зазвичай зранку.
     for (let d = view.day; d < due || d === view.day; d = addDays(d, 1)) {
       const cap = capacityOf(view, d)
-      if (cap.kind === 'work') have += Math.max(0, cap.min - (d === view.day ? countedOn(view, d) : 0))
+      if (cap.kind === 'work') have += Math.max(0, cap.min - (d === view.day ? countedOn(view, d) : 0)) * (d > view.day && isAuto(view, d) ? hereShare(view, d) : 1)
     }
     const goals = new Set(mine.map(i => i.card.directionId ? view.world.directions[i.card.directionId]?.goalId : null))
     out.push({
       due, cardIds: mine.map(i => i.card.id), goalId: goals.size === 1 ? [...goals][0] ?? null : null,
-      needMin: need.likely, safeMin: need.safe, haveMin: have,
+      needMin: need.likely, safeMin: need.safe, haveMin: Math.round(have),
       state: need.safe <= have ? 'ok' : need.likely <= have ? 'tight' : 'short',
-      shortMin: Math.max(0, need.likely - have),
+      shortMin: Math.max(0, need.likely - Math.round(have)),
     })
   }
   return out

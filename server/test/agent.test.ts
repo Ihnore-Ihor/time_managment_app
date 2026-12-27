@@ -504,6 +504,12 @@ describe("дії", () => {
     expect(await claude.call("set_task_status", { id: essay.id, status: "partly_done" })).toContain("how much is left");
     expect(await claude.call("set_task_status", { id: essay.id, status: "done", left: "about_half" })).toContain("partly_done");
     expect((await claude.call("set_task_status", { id: essay.id, status: "partly_done", left: "about_half" })).task).toMatchObject({ status: "open", spent_min: expect.any(Number) });
+
+    // Часу на день людина не знає, рахує програма: Claude має знати, що це здогад. Сказане людиною вже ні.
+    await mac.put([{ table: "me", id: "me", set: { free: null, auto: [0, 1, 2, 3, 4, 5, 6] } }]);
+    expect((await claude.call("get_plan", { days: 2 })).days).toMatchObject([{ limit_is_a_guess: true }, { limit_is_a_guess: true }]);
+    await mac.put([{ table: "days", id: today, set: { free: 300 } }]);
+    expect((await claude.call("get_plan")).days[0].limit_is_a_guess).toBeUndefined();
   });
 
   test("ритми й поїздка: до свого дня справа спить, поїздка звільняє свої дні", async () => {

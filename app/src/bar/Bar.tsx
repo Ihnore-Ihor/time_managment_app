@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  addDays, anchorOf, canSetToday, capacityOf, canWaitOn, clockOf, dayBroke, dayRec, dayState, daysBetween, estimated, eventDay, forecastOf, freeToday, isLive, isLong, isOpen, kindOf, leftOf, loadOf, metToday, monthSpan, morningItems, noticePrefs, paceState, placementId, pressing, proposeDay, returnsOf, rhythm, seasonOf, seasonSpan, sizeOn, spentOn, tomorrowBell, usualFree, waiting, waits, weekHours, weekday,
+  addDays, anchorOf, canSetOutside, canSetToday, capacityOf, canWaitOn, clockOf, dayBroke, dayRec, dayState, daysBetween, estimated, eventDay, forecastOf, freeOn, freeToday, guessOf, isAuto, isGuess, isLive, isLong, isOpen, kindOf, leftOf, loadOf, metToday, monthSpan, morningItems, noticePrefs, outsideOf, paceState, placementId, pressing, proposeDay, returnsOf, rhythm, seasonOf, seasonSpan, sizeOn, spentOn, tomorrowBell, unsaidFree, usualFree, waiting, waits, weekHours, weekday,
   type Ask, type Card, type Day, type Id, type Option, type Pick, type Rest, type Span,
 } from '@app/rules'
 import { app, isToday, placeOf, shownDay, useApp, type Bar as BarState } from '../data/app.ts'
@@ -262,6 +262,7 @@ function OptionAct({ o, card, day, main }: { o: Option; card: Card; day: Day; ma
     case 'bite': return <Act main={main} onClick={go} note={t('решта лишиться у воді', 'the rest stays in the water')}>{t(`Шматок на ${dur(o.portionMin)}`, `A ${dur(o.portionMin)} piece`)}</Act>
     case 'pace': return <Act main={main} onClick={go} note={t(`решта на ${count(Math.max(1, o.days - 1), ['день', 'дні', 'днів'], ['day', 'days'])}`, `the rest over ${count(Math.max(1, o.days - 1), ['день', 'дні', 'днів'], ['day', 'days'])}`)}>{t(`Потроху, ${dur(o.portionMin)}`, `Little by little, ${dur(o.portionMin)}`)}</Act>
     case 'cut': return <Act main={main} onClick={go} note={t(`${onDay(day, view.day)} лише перша частина`, `only the first part ${onDay(day, view.day)}`)}>{t('Розпиляти', 'Cut up')}</Act>
+    case 'more': return <Act main={main} onClick={go} note={t(`близько ${dur(o.freeMin)} на справи`, `about ${dur(o.freeMin)} for tasks`)}>{cap(t(`${onDay(day, view.day)} часу більше`, `there's more time ${onDay(day, view.day)}`))}</Act>
     case 'push': return <Act main={main} onClick={go} note={t(`завтра метр коротший на ${dur(o.tomorrowLessMin)}`, `tomorrow's ruler is ${dur(o.tomorrowLessMin)} shorter`)}>{t('Усе одно взяти', 'Take it anyway')}</Act>
     case 'later': return <Act main={main} onClick={go} note={o.portionMin ? t(`шматок на ${dur(o.portionMin)}`, `a ${dur(o.portionMin)} piece`) : card.due && daysBetween(o.day, card.due) >= 0 && daysBetween(o.day, card.due) < 7 ? dueWord(card.due, view.day) : t('там є місце', `there's room`)}>{cap(toDay(o.day, view.day))}</Act>
     case 'borrow': return <Act main={main} onClick={go} note={t('інший день стане вихідним', 'another day becomes a day off')}>{t('Позичити день', 'Borrow a day')}</Act>
@@ -272,7 +273,7 @@ function OptionAct({ o, card, day, main }: { o: Option; card: Card; day: Day; ma
 function Over({ bar, card }: { bar: Extract<BarState, { k: 'over' }>; card: Card }) {
   const { view } = useApp(), st = dayState(view, bar.day), need = loadOf(view, bar.day, { card, portionMin: sizeOn(view, card, bar.day) }).loadMin - st.capacity.min
   // Найлегша відмова перша: перенести мусить бути простіше, ніж перебрати.
-  const rank: Record<Option['kind'], number> = { later: 0, pace: 1, swap: 2, bite: 3, cut: 4, push: 5, borrow: 6, fire: 7 }
+  const rank: Record<Option['kind'], number> = { later: 0, pace: 1, more: 1.5, swap: 2, bite: 3, cut: 4, push: 5, borrow: 6, fire: 7 }
   // Справа, більша за день, на жоден день цілою й не ляже: тоді «потроху» перше.
   if (leftOf(view, card) > st.capacity.min) rank.pace = -1
   const options = [...bar.options].sort((a, b) => rank[a.kind] - rank[b.kind])
@@ -470,18 +471,22 @@ function Days() {
 function Why() {
   const s = useApp(), { view } = s, day = shownDay(s), c = capacityOf(view, day), st = dayState(view, day), w = weekHours(view), today = day === view.day
   // Хворобу, поїздку чи відпрацьований відпочинок години не скасовують, тож там і не питаємо.
-  const kind = dayRec(view.world, day).kind, ask = today && (kind === null || kind === 'work')
+  const { kind, outside } = dayRec(view.world, day), ask = day >= view.day && (kind === null || kind === 'work'), when = onDay(day, view.day)
+  const auto = isAuto(view, day), past = guessOf(view, weekday(day)), busy = outsideOf(view, day)
   const worked = Math.round(st.workedMin), trip = view.world.cards[view.away.get(day) ?? '']
   return <>
     <T>{today ? t('Сьогоднішній метр', `Today's ruler`) : t('Метр цього дня', `This day's ruler`)}: {dur(c.min)}</T>
-    <ul className="parts">{c.parts.map((p, i) => <li key={i}>{p.why === 'off' && trip ? t(`Ці дні забирає «${trip.title}». До ${dur(p.min)} можна без питань`, `“${trip.title}” takes these days. Up to ${dur(p.min)} is fine, no questions asked`) : capReason(p.why, p.min)}</li>)}
+    <ul className="parts">{c.parts.map((p, i) => <li key={i}>{p.why === 'off' && trip ? t(`Ці дні забирає «${trip.title}». До ${dur(p.min)} можна без питань`, `“${trip.title}” takes these days. Up to ${dur(p.min)} is fine, no questions asked`) : capReason(p.why, p.min, freeOn(view, day), freeOn(view, day) > usualFree(view, day))}</li>)}
+      {c.parts[0]!.why === 'guess' && <li>{past.days ? t(`Програма рахує це з того, як минули схожі дні. Поки їх ${past.days}`, `The app works this out from how similar days went, ${past.days} so far`) : t('Поки що це початкове число. Програма підправить його, коли побачить кілька твоїх днів', `For now it's just a starting number. The app will adjust it after seeing a few of your days`)}</li>}
       {st.cards.some(x => x.heavyMin > 0) && <li>{t('Третя важка справа займає в півтора раза більше місця', 'A third heavy task takes up one and a half times the space')}</li>}
       {worked > 0 && <li>{t(`Уже зроблено ${dur(worked)}`, `${dur(worked)} already done`)}</li>}
       {c.homeMin > 0 && <li>{t(`І окремо ${dur(c.homeMin)} для дому: побут метра не займає`, `Plus a separate ${dur(c.homeMin)} for home: chores don't use up the ruler`)}</li>}
       {w.level === 'red' && <li>{t(`За сім днів разом вийшло ${dur(w.min)}. Понад 55 годин на тиждень зроблене вже не додається, а помилок більшає`, `That's ${dur(w.min)} in seven days. Past 55 hours a week the work stops adding up, and mistakes start to`)}</li>}</ul>
-    {ask && <><label className="free-now"><span>{t('Скільки вільного часу сьогодні насправді?', 'How much free time do you really have today?')}</span>
-      <HourPick value={freeToday(view)} own={[usualFree(view, day)]} zero={t('вихідний', 'day off')} can={m => canSetToday(view, m)} onPick={m => app.setFreeToday(m)} /></label>
-      {worked > 0 && <S>{t('Після початку роботи метр можна лише вкоротити.', 'Once work has started, the ruler can only get shorter.')}</S>}</>}
+    {ask && <><label className="free-now"><span>{t(`Скільки часу на справи ${when}?`, `How much time for tasks ${when}?`)}</span>
+      <HourPick value={freeToday(view, day)} own={[usualFree(view, day)]} zero={t('вихідний', 'day off')} auto={auto ? { on: isGuess(view, day), min: unsaidFree(view, day), can: canSetToday(view, unsaidFree(view, day), day), pick: () => app.setFree(null, day) } : undefined} can={m => canSetToday(view, m, day)} onPick={m => app.setFree(m, day)} /></label>
+      {(busy > 0 || outside !== null) && <label className="free-now"><span>{t(`Скільки ${when} забирають пари чи робота?`, `How much do classes or your job take ${when}?`)}</span>
+        <HourPick value={busy} zero={t('нічого', 'none')} can={m => canSetOutside(view, m, day)} onPick={m => app.setOutside(m, day)} /></label>}
+      {today && worked > 0 && <S>{auto && view.limits.pushesPer7 > 0 ? t('Додати можна не більше, ніж лишилось до кінця дня.', `You can add no more than what's left of the day.`) : t('Після початку роботи метр можна лише вкоротити.', 'Once work has started, the ruler can only get shorter.')}</S>}</>}
     <Acts><Act onClick={() => app.over({ k: 'settings' })}>{t('Звичні години', 'Usual hours')}</Act><Act onClick={shut}>{t('Зрозуміло', 'Got it')}</Act></Acts>
   </>
 }

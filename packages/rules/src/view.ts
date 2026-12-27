@@ -26,6 +26,8 @@ export interface View {
   seen: Day[]
   /** Накопичений «вік присутності» до кожного з цих днів. */
   presence: number[]
+  /** Те, що рахується раз на показ і лише тоді, коли знадобилось. Числа тут залежать тільки від минулих днів. */
+  memo: { guess: Map<number, { min: Min; days: number }>; here: Map<boolean, number>; evening: Min | null }
 }
 
 const push = <K, V>(m: Map<K, V[]>, k: K, v: V) => { const a = m.get(k); if (a) a.push(v); else m.set(k, [v]) }
@@ -43,7 +45,7 @@ export function look(world: World, now: Now): View {
   const view: View = {
     world, now, day, limits, history: historyOf(world, now),
     spent: new Map(), spentDay: new Map(), worked: new Map(), byDay: new Map(), byCard: new Map(), away: new Map(),
-    seen: [], presence: [],
+    seen: [], presence: [], memo: { guess: new Map(), here: new Map(), evening: null },
   }
   for (const id in world.placements) {
     const p = world.placements[id]!

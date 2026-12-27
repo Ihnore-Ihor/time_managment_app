@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import {
   accept, addDays, another, answered, around, askLeft, asks, apply, awayHits, borrow, borrowDays, cleanStart, closeDay, comeBack, cut, dayBroke, dayState, deadlines, emptyWorld, endOffDays, enough, finish, fixSession,
   forgotten, goalDates, hazeAsk, instantOf, joinBack, keep, later, letGo, link, look, lowPower, newCard, newDirection, newGoal, nextRing, noteDone, notYet, openDay, opponent, paceState, pickOne, place, placeMany,
-  powerBack, estimated, proposeDay, reopen, restore, reviewList, ringing, running, said, scout, setEvent, setFree, setGoal, setPace, setStrict, setToday, sleep, sleepGoal, smaller, soon, start, stop, stuckBecause, stuckMap, stuckToAsk,
+  powerBack, estimated, proposeDay, reopen, restore, reviewList, ringing, running, said, scout, setEvent, setFree, setGoal, setHours, setOutside, setPace, setStrict, setToday, sleep, sleepGoal, smaller, soon, start, stop, stuckBecause, stuckMap, stuckToAsk,
   suggestTune, swap, takeOffDays, tell, tellLeft, timer, todayParts, undo, waitFor, waitOn, weekHours, weekState, welcome,
   type Change, type StuckWhy, type World,
 } from '../src/index.ts'
@@ -71,7 +71,7 @@ test('200 випадкових життів по 60 дій: жодна обіц�
     const id = () => `f${++ids}`
     let zone = any(ZONES)
     let at = instantOf('2026-03-23', 540, zone, 240) // поруч перехід на літній час
-    let w = emptyWorld(r() < 0.3 ? { free: [0, 60, 300, 960, 0, 480, 30], outside: [480, 480, 0, 720, 480, 0, 0] } : r() < 0.2 ? { shifts: { from: '2026-03-20', days: [{ free: 60, outside: 720 }, { free: 300, outside: 0 }, { free: 0, outside: 0 }] } } : {})
+    let w = emptyWorld(r() < 0.3 ? { free: [0, 60, 300, 960, 0, 480, 30], outside: [480, 480, 0, 720, 480, 0, 0] } : r() < 0.2 ? { shifts: { from: '2026-03-20', days: [{ free: 60, outside: 720 }, { free: 300, outside: 0 }, { free: 0, outside: 0 }] } } : seed % 3 === 0 ? { auto: seed % 2 ? [0, 1, 2, 3, 4, 5, 6] : [1, 5], outside: [0, 360, 0, 480, 0, 0, 0] } : {})
     const v0 = look(w, { at, zone })
     w = apply(w, [newGoal(v0.now, 'g', 'Ціль', { due: '2026-04-10' }), newDirection(v0.now, 'd', 'g', 'Напрямок'), newGoal(v0.now, 'b', 'Дім', { kind: 'base' }), newDirection(v0.now, 'h', 'b', 'Побут')])
     for (let step = 0; step < 60; step++) {
@@ -101,7 +101,7 @@ test('200 випадкових життів по 60 дій: жодна обіц�
         case 21: ch = w.cards[c] ? any([waitFor(v, c, addDays(v.day, 2)), sleep(v, c), smaller(v, c)]) : []; break
         case 22: ch = w.cards[c] ? stuckBecause(v, c, any(WHY)).changes : []; break
         case 23: { const p = borrowDays(v); ch = p.length ? borrow(v, any([null, 60, 900]), p[0]!) : []; break }
-        case 24: ch = any([setToday(v, any([0, 60, 1400])), setFree(v, any([60, 900])), setStrict(v, any(['soft', 'normal', 'hard'] as const))]); break
+        case 24: ch = any([setToday(v, any([0, 60, 1400]), addDays(v.day, any([0, 0, 1]))), setOutside(v, any([0, 180, 600]), addDays(v.day, any([0, 0, 2]))), setHours(v, { auto: any([null, [0, 5], [0, 1, 2, 3, 4, 5, 6]]) }), setFree(v, any([60, 900])), setStrict(v, any(['soft', 'normal', 'hard'] as const))]); break
         case 25: ch = accept(v, proposeDay(v)); break
         case 26: { const m = opponent(v, { at: 'idle' }); ch = m ? said(v, m) : []; break }
         case 27: ch = r() < 0.2 ? takeOffDays(v, v.day, addDays(v.day, 2)).changes : r() < 0.2 ? cleanStart(v) : another(v, c).changes; break

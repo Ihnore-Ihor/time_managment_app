@@ -95,7 +95,7 @@ export const CHAPTERS: Chapter[] = [
         auto: a => a.putOn(L('tent'), { sure: true }),
       },
       { enter: a => a.bar(null), hint: s => atSheet(s, { say: t('Це твій день. Що довша справа, то вища її картка, а метр ліворуч показує, скільки дня вже зайнято.', 'This is your day. The longer the task, the taller its card, and the ruler on the left shows how much of the day is taken.'), aim: ['.sheet .tc-ruler'] }) },
-      { hint: s => atSheet(s, { say: t('А тут видно, скільки ще вільно. Програма бере лише 70 % твого часу, решту лишає на несподіване.', 'And here is how much is still free. The app plans only 70% of your time and leaves the rest for surprises.'), aim: ['.left button'] }) },
+      { hint: s => atSheet(s, { say: t('А тут видно, скільки ще вільно. Програма бере 70 % твого часу на справи, решту лишає на несподіване. Коли часу сьогодні більше чи менше, торкнись і скажи.', 'And here is how much is still free. The app plans 70% of your time for tasks and leaves the rest for surprises. If you have more or less time today, tap here and say so.'), aim: ['.left button'] }) },
     ],
   },
   {

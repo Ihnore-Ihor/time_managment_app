@@ -1,6 +1,6 @@
 /** Налаштування: вигляд, час, сповіщення, Майстер, пристрої, копія. */
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { addDays, daysBetween, setCare, setHours, setStrict, weekday, workedOn, LIMITS, STRICT, type Me, type Strict, type View } from '@app/rules'
+import { addDays, daysBetween, guessOf, setCare, setHours, setStrict, weekday, workedOn, LIMITS, STRICT, type Me, type Strict, type View } from '@app/rules'
 import { BackupError, exportBackup, formatCode, importBackup, type DeviceInfo, type InviteInfo, type PersonInfo } from '@app/sync'
 import { worldToText } from '@app/sync/world'
 import { app, local, useApp } from '../data/app.ts'
@@ -51,30 +51,40 @@ export function Settings() {
 /* ---------- час ---------- */
 
 type Shift = { free: number; outside: number }
+type Row = { name: string; now: Shift; set: (v: Shift) => void; /** Число рахує програма, або може рахувати. */ auto?: { on: boolean; min: number; pick: () => void } }
+const EVERY = [0, 1, 2, 3, 4, 5, 6]
 const ON: Shift = { free: 60, outside: 600 }, OFF: Shift = { free: 300, outside: 0 }
 type Cycle = 'two' | 'day' | 'week'
 const CYCLES: Record<Cycle, Shift[]> = { two: [ON, ON, OFF, OFF], day: [{ free: 0, outside: 600 }, OFF, OFF, OFF], week: [...Array<Shift>(5).fill(ON), OFF, OFF, ...Array<Shift>(7).fill(OFF)] }
 const cycles = (): [Cycle, string][] => [['two', t('Два через два', 'Two on, two off')], ['day', t('Доба через три', 'A day on, three off')], ['week', t('Тиждень через тиждень', 'A week on, a week off')]]
 
 function Hours({ view, me, started }: { view: View; me: Me; started: boolean }) {
-  const work = view.limits.freeWork, free = me.free ?? [work, work, work, work, work, 0, 0], out = me.outside ?? [0, 0, 0, 0, 0, 0, 0], n = me.shifts?.days.length ?? 0
+  const work = view.limits.freeWork, free = me.free ?? [work, work, work, work, work, 0, 0], out = me.outside ?? [0, 0, 0, 0, 0, 0, 0], n = me.shifts?.days.length ?? 0, auto = me.auto ?? []
   // Цикл показуємо від сьогодні: тоді не треба питати, котрий це день.
   const turn = me.shifts && n ? ((daysBetween(me.shifts.from, view.day) % n) + n) % n : 0, days = me.shifts ? me.shifts.days.map((_, i) => me.shifts!.days[(turn + i) % n]!) : null
   const put = (list: Shift[] | null) => app.act(setHours(view, { shifts: list && { from: view.day, days: list } }))
-  const rows: { name: string; now: Shift; set: (v: Shift) => void }[] = days
+  const byApp = (list: number[]) => app.act(setHours(view, { auto: list.length ? list : null }))
+  const rows: Row[] = days
     ? days.map((d, i) => ({ name: i === 0 ? t('Сьогодні', 'Today') : i === 1 ? t('Завтра', 'Tomorrow') : `${shortDay(weekday(addDays(view.day, i)))}${t(',', '')} ${Number(addDays(view.day, i).slice(8))}`, now: d, set: v => put(days.map((x, k) => (k === i ? v : x))) }))
-    : free.map((f, i) => ({ name: shortDay(i), now: { free: f, outside: out[i] ?? 0 }, set: v => app.act(setHours(view, { free: free.map((x, k) => (k === i ? v.free : x)), outside: out.map((x, k) => (k === i ? v.outside : x)) })) }))
+    : free.map((f, i) => ({
+      name: shortDay(i), now: { free: f, outside: out[i] ?? 0 }, ...(auto.length > 0 && { auto: { on: auto.includes(i), min: guessOf(view, i).min, pick: () => byApp([...auto, i].sort()) } }),
+      // Своє число головніше за пораховане, тож вибраний день програма більше не рахує.
+      set: v => app.act(setHours(view, { free: free.map((x, k) => (k === i ? v.free : x)), outside: out.map((x, k) => (k === i ? v.outside : x)), ...(auto.includes(i) && v.outside === (out[i] ?? 0) && { auto: rest(auto, i) }) })),
+    }))
   // Що стояло, коли налаштування відкрили, лишається у списках, хоч би що вибрали потім.
   const [was] = useState(() => rows.map(r => r.now))
-  const pick = (r: typeof rows[number], key: keyof Shift) => <HourPick value={r.now[key]} own={[...was, ...rows.map(x => x.now)].map(x => x[key])} label={`${r.name}, ${key === 'free' ? t('вільний час', 'free time') : t('інша робота', 'other work')}`} zero={key === 'free' ? t('вихідний', 'day off') : t('немає', 'none')} onPick={m => r.set({ ...r.now, [key]: m })} />
+  const pick = (r: typeof rows[number], key: keyof Shift) => <HourPick value={r.now[key]} own={[...was, ...rows.map(x => x.now)].map(x => x[key])} label={`${r.name}, ${key === 'free' ? t('час на справи', 'time for tasks') : t('пари, робота', 'classes, job')}`} auto={key === 'free' ? r.auto : undefined} zero={key === 'free' ? t('вихідний', 'day off') : t('немає', 'none')} onPick={m => r.set({ ...r.now, [key]: m })} />
   const ends = me.endsAt === null ? '' : `${String(Math.floor(me.endsAt / 60)).padStart(2, '0')}:${String(me.endsAt % 60).padStart(2, '0')}`
   return (
     <Part title={t('Мій час', 'My time')}>
-      <p className="hint">{t(`Метр дня бере 70 % вільного часу. Разом з іншою роботою виходить не більше десяти годин на день.${started ? ' Сьогодні вже почато, тож довшим метр стане із завтра.' : ''}`, `The day's ruler takes 70% of your free time. Together with other work it's never more than ten hours a day.${started ? ' Today is already under way, so a longer ruler starts tomorrow.' : ''}`)}</p>
       <Choice<string> label={t('Графік', 'Schedule')} value={days ? 'shift' : 'week'} options={[['week', t('Щотижня однаковий', 'Same every week')], ['shift', t('Зміни', 'Shifts')]]} onPick={v => { if (v === 'week') put(null); else if (!days) put(CYCLES.two) }} />
       {days && <Choice label={t('Готовий цикл', 'Ready-made cycle')} value={cycles().find(([k]) => days.some((_, by) => same(CYCLES[k], days, by)))?.[0] ?? null} options={cycles()} onPick={k => put(CYCLES[k])} />}
-      <table className="hours"><thead><tr><th scope="col">{t('День', 'Day')}</th><th scope="col">{t('Вільний час', 'Free time')}</th><th scope="col">{t('Інша робота', 'Other work')}</th></tr></thead>
+      {!days && <Choice<string> label={t('Скільки часу є на справи?', 'How much time is there for tasks?')} value={auto.length ? 'auto' : 'mine'} options={[['mine', t('Кажу я', 'I say')], ['auto', t('Рахує програма', 'The app counts')]]} onPick={v => byApp(v === 'auto' ? (auto.length ? auto : EVERY) : [])} />}
+      <p className="hint">{!days && auto.length ? t('Програма дивиться, як минули схожі дні, скільки лишилось до вечора й скільки забирають пари чи робота. Її числа мають «≈». Вибереш своє число, вона його не чіпатиме.', 'The app looks at how similar days went, how much is left until evening, and what classes or your job take. Its numbers are marked “≈”. Pick your own number, and the app leaves it alone.')
+        : t('Те, що лишається після пар, роботи, дороги, їжі й дому. План бере 70 %, решта лишається на несподіване.', `What's left after classes, work, travel, meals and home. The plan takes 70%, and the rest is left for surprises.`)}{started ? t(' Сьогодні вже почато, тож довшим метр стане із завтра.', ' Today is already under way, so a longer ruler starts tomorrow.') : ''}</p>
+      <table className="hours"><thead><tr><th scope="col">{t('День', 'Day')}</th><th scope="col">{t('Час на справи', 'Time for tasks')}</th><th scope="col">{t('Пари, робота', 'Classes, job')}</th></tr></thead>
         <tbody>{rows.map((r, i) => <tr key={i}><th scope="row">{r.name}</th><td>{pick(r, 'free')}</td><td>{pick(r, 'outside')}</td></tr>)}</tbody></table>
+      <p className="hint">{t('«Пари, робота» це зайняті години, яких немає серед справ. Вони тут, щоб разом виходило не більше десяти годин на день.', `“Classes, job” are busy hours that aren't among your tasks. They're here so the whole day never goes past ten hours.`)}</p>
       {days && <>
         <p className="hint">{t('Після останнього рядка все починається спочатку.', 'After the last row it all starts over.')}</p>
         <div className="acts"><Act onClick={() => put([...days.slice(1), days[0]!])}>{t('Зсунути на день', 'Shift by a day')}</Act>{n < 28 && <Act onClick={() => put([...days, OFF])}>{t('Додати день', 'Add a day')}</Act>}{n > 2 && <Act onClick={() => put(days.slice(0, -1))}>{t('Прибрати останній', 'Remove the last')}</Act>}</div>
@@ -83,6 +93,7 @@ function Hours({ view, me, started }: { view: View; me: Me; started: boolean }) 
     </Part>
   )
 }
+const rest = (auto: number[], i: number): number[] | null => { const left = auto.filter(d => d !== i); return left.length ? left : null }
 const same = (a: Shift[], b: Shift[], by: number) => a.length === b.length && a.every((x, i) => x.free === b[(i + by) % b.length]!.free && x.outside === b[(i + by) % b.length]!.outside)
 
 /* ---------- межа ---------- */

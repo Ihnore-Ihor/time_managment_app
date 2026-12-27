@@ -1,5 +1,6 @@
-import { capacityOf, kindOf, outsideOf, overOf, usualFree } from './capacity.ts'
+import { capacityOf, freeOn, kindOf, outsideOf, overOf, usualFree } from './capacity.ts'
 import { activeOn, doneInWeek, isEasy, proposeDay, scoreOf, takeOff, type Pick } from './day.ts'
+import { isAuto, savedFree } from './guess.ts'
 import { deadlines, goalState, sharesOf } from './goals.ts'
 import { eventDay, eventEnd, isEventOn } from './event.ts'
 import { byDate, every, onDays, perWeek } from './turns.ts'
@@ -176,7 +177,7 @@ export function suggestTune(view: View): Tune | null {
   for (let i = 1; i <= L.tuneEveryDays * 2 && days.length < 10; i++) {
     const day = addDays(view.day, -i)
     const rec = dayRec(view.world, day)
-    if (kindOf(view, day) !== 'work' || rec.borrowed || rec.low || rec.free !== null) continue
+    if (kindOf(view, day) !== 'work' || isAuto(view, day) || rec.borrowed || rec.low || rec.free !== null) continue // пораховане саме підлаштується
     const worked = workedOn(view, day)
     if (worked < 15) continue
     free = Math.max(free, usualFree(view, day))
@@ -255,17 +256,17 @@ export const setCare = (view: View, much: boolean): Change[] =>
  * Змінити графік: вільний час, роботу поза програмою, змінний цикл.
  * Якщо сьогодні вже почато, довшим сьогоднішній метр не стане: день лишається, як був, нове діє із завтра.
  */
-export function setHours(view: View, set: { free?: Me['free']; outside?: Me['outside']; shifts?: Me['shifts'] }): Change[] {
+export function setHours(view: View, set: { free?: Me['free']; outside?: Me['outside']; auto?: Me['auto']; shifts?: Me['shifts'] }): Change[] {
   const me: Change = { table: 'me', id: 'me', set }
   if (workedOn(view, view.day) <= 0 || dayRec(view.world, view.day).free !== null) return [me]
   const next = look(apply(view.world, [me]), view.now)
   if (capacityOf(next).ceil <= capacityOf(view).ceil) return [me]
-  return [{ table: 'days', id: view.day, set: { free: usualFree(view, view.day), outside: outsideOf(view, view.day) } }, me]
+  return [{ table: 'days', id: view.day, set: { free: usualFree(view, view.day) && freeOn(view, view.day), outside: outsideOf(view, view.day) } }, me]
 }
 
 /** Прийняти пораду про місткість. */
 export function setFree(view: View, workFree: Min): Change[] {
-  const free = Array.from({ length: 7 }, (_, i) => (usualFree(view, addDays(weekOf(view.day), i)) > 0 ? workFree : 0))
+  const free = Array.from({ length: 7 }, (_, i) => { const d = addDays(weekOf(view.day), i); return isAuto(view, d) ? savedFree(view, i) : usualFree(view, d) > 0 ? workFree : 0 })
   const now = usualFree(view, view.day)
   return [
     // Послабити межу можна з наступного дня: сьогодні лишається, як було.
