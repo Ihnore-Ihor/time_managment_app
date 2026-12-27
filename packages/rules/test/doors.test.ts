@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  addDays, apply, capacityOf, dayState, kindOf, letGo, lowPower, noteDone, place, powerBack, setFree, setHours, setOutside, setToday, sleep, smaller, stop, takeOff, tellLeft, leftOf, undo, type Id,
+  addDays, apply, capacityOf, dayState, guessOf, freeOn, kindOf, letGo, lowPower, openDay, setEnd, setStrict, start, timer, noteDone, place, powerBack, setFree, setHours, setOutside, setToday, sleep, smaller, stop, takeOff, tellLeft, leftOf, undo, type Id,
 } from '../src/index.ts'
 import { Kit } from './kit.ts'
 
@@ -96,3 +96,49 @@ test('порада про метр зсуває кожен день на сті�
   s.do(setFree(s.v, 240)); assert.deepEqual(s.world.me.shifts!.days.map(d => d.free), [60, 240], 'у змін порада теж діє')
 })
 
+
+test('названа година кінчає день: чверть понад метр не росте разом із зробленим', () => {
+  const k = new Kit(MON, 540, { endsAt: 20 * 60 }), id = k.card('Курс', { estimateMin: 600 })
+  k.run(id).wait(100); k.do(stop(k.v)).to(MON, 20 * 60 + 5)
+  const r = start(k.v, id, k.id)
+  assert.ok(!r.ok && r.why === 'shut' && r.options.length > 0)
+  // Без зробленого так само, а «лише сказати» не зупиняє ні там, ні там.
+  const z = new Kit(MON, 20 * 60 + 5, { endsAt: 20 * 60 }), c = z.card('Курс', { estimateMin: 60 })
+  assert.equal(start(z.v, c, z.id).ok, false)
+  z.do(setStrict(z.v, 'soft')); assert.equal(start(z.v, c, z.id).ok, true)
+  // До кінця дня стеля не обіцяє більше, ніж лишилось годинника; таймер каже «досить» саме о цій порі.
+  const t = new Kit(MON, 19 * 60, { endsAt: 20 * 60 }), x = t.card('Курс', { estimateMin: 600 })
+  assert.ok(capacityOf(t.v).ceil <= 60)
+  t.run(x).wait(50); assert.notEqual(timer(t.v)!.signal, 'shut')
+  t.wait(11); assert.equal(timer(t.v)!.signal, 'shut')
+})
+
+test('пізніший кінець дня, названий після початку роботи, діє із завтра, а раніший одразу', () => {
+  const end = (endsAt: number | null) => { const k = new Kit(MON, 540, { endsAt: 20 * 60 }); k.do(noteDone(k.v, 'Ранок', 30, k.id)).do(setEnd(k.v, endsAt)); return k }
+  const min = (k: Kit) => { k.to(MON, 19 * 60); return capacityOf(k.v).min }
+  assert.equal(min(end(23 * 60)), min(end(20 * 60))); assert.equal(min(end(null)), min(end(20 * 60))); assert.equal(min(end(60)), min(end(20 * 60)), 'перша ночі пізніша за восьму вечора')
+  assert.ok(min(end(19 * 60 + 15)) < min(end(20 * 60)))
+  const k = end(23 * 60); k.open(TUE, 21 * 60)
+  assert.ok(capacityOf(k.v).min > 0, 'завтра вже нова година')
+  const early = new Kit(MON, 540, { endsAt: 20 * 60 }); early.do(setEnd(early.v, 23 * 60)); early.to(MON, 21 * 60)
+  assert.ok(capacityOf(early.v).min > 0, 'до початку роботи діє одразу')
+})
+
+test('скасовані пари звичайного дня не подовжують і не вкорочують', () => {
+  const guess = (cancel: boolean, part: number) => {
+    const k = new Kit(MON, 540, { free: [240, 240, 240, 240, 240, 0, 0], auto: [0, 1, 2, 3, 4], outside: [240, 240, 240, 240, 240, 0, 0] })
+    for (let w = 0; w < 5; w++) { k.open(addDays(MON, w * 7)); k.do(openDay(k.v)); if (cancel) k.do(setOutside(k.v, 0)); k.do(noteDone(k.v, 'Робота', Math.round(freeOn(k.v, k.v.day) * 0.7 * part), k.id)) }
+    k.open(addDays(MON, 35)); return guessOf(k.v, 0).min
+  }
+  assert.equal(guess(true, 1), guess(false, 1)); assert.equal(guess(true, 0.5), guess(false, 0.5))
+})
+
+test('пари «туди й назад» вертають той самий час на справи', () => {
+  for (const [free, outside, other] of [[420, 240, 0], [60, 0, 600], [300, 480, 120]] as const) {
+    const k = new Kit(MON, 540, { outside: Array(7).fill(outside) })
+    k.do(setToday(k.v, free)).do(setOutside(k.v, other)).do(setOutside(k.v, 180)).do(setOutside(k.v, outside))
+    assert.equal(freeOn(k.v, MON), free, `${free} при ${outside}`)
+    k.do(setToday(k.v, 90)).do(setOutside(k.v, 0))
+    assert.equal(freeOn(k.v, MON), Math.min(90 + outside, 480), 'сказане наново головніше за давнє')
+  }
+})

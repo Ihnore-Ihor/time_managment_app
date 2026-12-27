@@ -71,7 +71,7 @@ export function wordOf(view: View, card: Card): string | null {
   const live = isLive(view.world, card, view.day), tag = whenTag(view.world, card, view.day), planned = plannedAfter(view, card.id), waiting = card.state === 'waiting'
   if (!live) return tag && !(card.until && !card.when!.from) ? tag : card.until ? `${waiting ? t('чекає', 'waiting') : t('спить', 'asleep')} ${untilDay(card.until, view.day)}` : waiting ? t('чекає', 'waiting') : ''
   if (planned) return card.at ? '' : plainDay(planned, view.day)
-  if (!goalAwake(view.world, card)) return t('ціль спить', 'goal is asleep')
+  if (!goalAwake(view.world, card)) { const state = goalOf(view.world, card)?.state; return state === 'done' ? t('ціль завершено', 'goal is complete') : state === 'released' ? t('ціль відпущено', 'goal was let go') : t('ціль спить', 'goal is asleep') }
   if (tag && !(card.when && waits(card.when))) return tag
   if (card.pace) return isOpen(card) ? t('на день', 'a day') : t('потроху', 'little by little')
   if (card.repeat?.times) { const n = doneInWeek(view, card, weekOf(view.day)); return t(`${n} з ${card.repeat.times} цього тижня`, `${n} of ${card.repeat.times} this week`) }
@@ -111,10 +111,13 @@ export function drift(view: View, onSheet: ReadonlySet<Id>): Drift {
     if (!ready.length && !rest.length) continue
     folds.push({ id: goal.id, kind: 'boat', title: goal.title, note: ready.length ? t('є що взяти ще', 'more to pick from') : nextWord(view, world.cards[rest[0]!.view.id]!), cards: [...ready.map(at => ({ head: t('Можна взяти вже', 'Ready to pick up'), at })), ...later(rest, t('Чекають своєї черги', 'Waiting their turn'))] })
   }
-  const ready = get(s.loose.ready), rest = get(s.loose.later), asleep = get(s.asleep)
+  const ended = (id: Id) => ['done', 'released'].includes(goalOf(world, world.cards[id]!)?.state ?? '')
+  const ready = get(s.loose.ready), rest = get(s.loose.later), asleep = get(s.asleep.filter(id => !ended(id))), over = get(s.asleep.filter(ended))
   if (ready.length) folds.push({ id: 'more', kind: 'logs', title: t('Ще думки', 'More thoughts'), note: t('глибше', 'a bit deeper'), cards: ready.map(at => ({ head: '', at })) })
   if (rest.length) folds.push({ id: 'days', kind: 'buoy', title: t('Чекають свого дня', 'Waiting for their day'), note: nextWord(view, world.cards[rest[0]!.view.id]!), cards: later(rest, '') })
   if (asleep.length) folds.push({ id: 'asleep', kind: 'sleep', title: t('Сплять разом із ціллю', 'Asleep with their goal'), note: t('не турбують', `won't bother you`), cards: goalsAsleep(world, asleep).map(at => ({ head: at.view.goal?.name ?? '', at })) })
+  // Ціль завершили чи відпустили, а справа лишилась: вона вже не спить, бо будити її нема кому. Вирішує людина.
+  if (over.length) folds.push({ id: 'over', kind: 'logs', title: t('Лишились від закритих цілей', 'Left over from closed goals'), note: t('візьми або відпусти', 'take them or let go'), cards: goalsAsleep(world, over).map(at => ({ head: at.view.goal?.name ?? '', at })) })
   return { up: get(s.up), folds, few: all.size <= view.limits.surface }
 }
 /** Коли з рядка щось випливе. Без дати: чекає на щось інше. */

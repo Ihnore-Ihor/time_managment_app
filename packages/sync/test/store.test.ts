@@ -192,10 +192,10 @@ describe("копія у файл", () => {
     const file = exportBackup(store);
     expect(file).not.toContain("НЕ-ДЛЯ-ФАЙЛА");
     const empty = await make(new IndexedDbStorage(`backup${++unique}`));
-    expect(await importBackup(empty, file)).toEqual({ total: 3, added: 3, changed: 0 });
+    expect(await importBackup(empty, file)).toEqual({ total: 3, added: 3, changed: 0, kept: 0 });
     expect(fields(empty)).toEqual(fields(store));
     expect(empty.unsent).toBe(3);
-    expect(await importBackup(empty, file)).toEqual({ total: 3, added: 0, changed: 0 });
+    expect(await importBackup(empty, file)).toEqual({ total: 3, added: 0, changed: 0, kept: 0 });
   });
 
   test("повернення зливає: новіше на пристрої лишається", async () => {
@@ -204,8 +204,11 @@ describe("копія у файл", () => {
     await store.mutate((tx) => {
       tx.set("cards", "a", { title: "Нова назва" });
       tx.create("cards", { title: "Після копії" }, "c");
+      tx.remove("notes", "n");
     });
-    expect(await importBackup(store, file)).toMatchObject({ added: 0, changed: 0 });
+    // Змінене й видалене після копії лишається, і програма може про це сказати.
+    expect(await importBackup(store, file)).toEqual({ total: 3, added: 0, changed: 0, kept: 2 });
+    expect(store.get("notes", "n")).toBeUndefined();
     expect(store.get("cards", "a")?.title).toBe("Нова назва");
     expect(store.get("cards", "c")).toBeDefined();
   });
@@ -219,7 +222,7 @@ describe("копія у файл", () => {
       tx.set("cards", "b", { title: "Інша" });
       tx.create("cards", { title: "Після копії" }, "c");
     });
-    await importBackup(store, file, "restore");
+    expect(await importBackup(store, file, "restore")).toMatchObject({ kept: 0 });
     expect(store.get("cards", "a")).toMatchObject({ title: "Їжак «у тумані» 🦔", minutes: 25 });
     expect(store.get("notes", "n")?.text).toBe("рядок\nдругий");
     expect(store.get("cards", "b")).toBeUndefined();

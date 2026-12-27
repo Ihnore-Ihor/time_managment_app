@@ -9,7 +9,7 @@
 import {
   addDays, anchorOf, apply, around, awayHits, canWaitOn, canWake, cut, dayRec, dayState, daysBetween, deadlines, energyOf, enough, estimated, eventDay, eventDays, eventEnd, finish, firstPace, firstTurn,
   forecastOf, goalDates, goalOf, goalState, hazeAsk, instantAt, isEventOn, isGuess, isLive, isLong, laterDay, leftOf, look, metToday, minuteOfDay, needOn, newCard, newDirection, newGoal, noteDone, onDays, paceState,
-  partly, perWeek, place, placementId, portionOf, proposeDay, reopen, repeatOf, repeatRoot, restore, roughOf, running, scoreOf, setEvent, setPace, sizeOn, sleep, sleepGoal, soon, staysAwake, surface, takeOff, tell, tellLeft, turnDay, waitFor, waitOn, waits, weekday,
+  partly, perWeek, place, placementId, portionOf, proposeDay, reopen, repeatOf, repeatRoot, restore, roughOf, running, scoreOf, setEvent, setPace, sizeOn, sleep, sleepGoal, soon, staysAwake, surface, takeOff, tell, tellLeft, turnDay, waitFor, waitOn, waits, weekday, woken,
   type AskWhy, type Card, type Change, type Clock, type Day, type Goal, type Happening, type Id, type Min, type NewId, type Option, type Repeat, type Rest, type Rough, type View,
 } from "../../packages/rules/src/index.ts";
 import { hhmm } from "../../packages/lang/src/days.ts";
@@ -707,6 +707,7 @@ export const TOOLS: readonly Tool[] = [
         if (turn) set.due = turn;
         else if (set.repeat && args["due"] === undefined && card.repeat && onDays(card.repeat)) set.due = null; // строком був день старого ритму
       }
+      Object.assign(set, woken(view, card, set)); // «колись» зі строком чи ритмом уже не «колись»
       if (args["add_steps"] || args["mark_steps"]) {
         const marks = new Map((args["mark_steps"] ?? []).map((mark: Args) => [mark["id"], mark["done"]]));
         const lost = [...marks.keys()].find((stepId) => !card.checks.some((step) => step.id === stepId));

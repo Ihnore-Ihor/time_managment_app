@@ -1,5 +1,6 @@
 import { eventEnd } from './event.ts'
 import { addDays } from './time.ts'
+import { goalOf } from './world.ts'
 import type { Card, Day, Id, When, World } from './types.ts'
 
 /**
@@ -22,7 +23,7 @@ export interface Anchor {
   day: Day | null
   /** Уже позаду. */
   over: boolean
-  /** Справу, на яку чекали, відпустили або її немає. */
+  /** Справу, на яку чекали, відпустили (саму чи разом із ціллю) або її немає. */
   gone: boolean
 }
 
@@ -31,13 +32,23 @@ export function anchorOf(world: World, w: When, today: Day): Anchor {
   const card = w.id ? world.cards[w.id] : undefined
   const goal = w.id && !card ? world.goals[w.id] : undefined
   if (!w.id) return { title: w.what ?? '', day: w.day, over: w.day !== null && w.day < today, gone: false }
+  if (card?.state === 'split') {
+    // Розпиляна справа сталась тоді, коли зроблено всі її частини. Відпущені частини більше нікого не тримають.
+    const parts = partsOf(world, card.id), left = parts.filter(c => c.state !== 'done'), days = parts.map(c => anchorOf(world, newWhen({ id: c.id }), today).day)
+    const day = days.length && days.every(d => d !== null) ? days.sort().at(-1)! : null
+    return { title: card.title, day, over: parts.length > 0 && !left.length || day !== null && day < today, gone: !parts.length }
+  }
   if (card) {
     const day = card.doneDay ?? (card.at ? eventEnd(world, card.at) : card.due) ?? plannedDay(world, card.id, today)
-    return { title: card.title, day, over: card.doneDay !== null || day !== null && day < today, gone: card.state === 'released' }
+    return { title: card.title, day, over: card.doneDay !== null || day !== null && day < today, gone: card.state === 'released' || card.state !== 'done' && goalOf(world, card)?.state === 'released' }
   }
   if (goal) return { title: goal.title, day: goal.due, over: goal.state === 'done', gone: goal.state === 'released' }
   return { title: w.what ?? '', day: null, over: false, gone: true }
 }
+
+/** Частини розпиляної справи, які ще щось значать. Розпиляна частина відповідає своїми частинами. */
+const partsOf = (world: World, id: Id, deep = 0): Card[] => Object.values(world.cards).filter(c => c.parentId === id && c.state !== 'released')
+  .flatMap(c => (c.state === 'split' && deep < 9 ? partsOf(world, c.id, deep + 1) : [c]))
 
 /** Останній день, на якому справа стоїть цілою. План теж є датою, доки його не зняли. */
 function plannedDay(world: World, id: Id, today: Day): Day | null {

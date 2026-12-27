@@ -16,7 +16,7 @@ export function emptyWorld(me: Partial<Me> = {}): World {
 }
 
 export const emptyDay = (id: Day): DayRec => ({
-  id, seen: false, free: null, guess: null, kind: null, low: false, outside: null, fireId: null, endsAt: null, borrowed: false, paidOn: null, closedAt: null,
+  id, seen: false, free: null, freeWas: null, guess: null, kind: null, low: false, outside: null, fireId: null, endsAt: null, borrowed: false, paidOn: null, closedAt: null,
 })
 export const emptyWeek = (id: Day): Week => ({ id, focusIds: [], quiet: false, reviewed: false })
 
@@ -83,7 +83,7 @@ export function undo(before: World, changes: readonly Change[]): Change[] {
     const old = (c.table === 'me' ? before.me : before[c.table][c.id]) as unknown as Record<string, unknown> | undefined
     if (old) {
       const set: Record<string, unknown> = {}
-      for (const key of Object.keys(c.set)) set[key] = old[key]
+      for (const key of Object.keys(c.set)) set[key] = old[key] ?? null // поля, якого давніший запис не має, теж нема
       out.push({ table: c.table, id: c.id, set } as Change)
     } else if (c.table === 'cards') {
       out.push({ table: 'cards', id: c.id, set: { state: 'released' } })
@@ -129,12 +129,15 @@ export function energyOf(card: Card): 'light' | 'heavy' | null {
   return card.type === 'routine' || card.type === 'talk' ? 'light' : 'heavy'
 }
 
-/** Дати, що насправді оживають: ціль спить, тож і її картки мовчать. */
+/**
+ * Дати, що насправді оживають: ціль спить, тож і її картки мовчать. Прибраний відсік справ не присипляє: людина змінила
+ * будову човна, а не відмовилась від роботи.
+ */
 export function goalAwake(world: World, card: Card): boolean {
   if (!card.directionId) return true
   const dir = world.directions[card.directionId]
   if (!dir) return true
-  if (dir.state !== 'active') return false
+  if (dir.state === 'paused') return false
   const goal = world.goals[dir.goalId]
   return !goal || goal.state === 'active'
 }
