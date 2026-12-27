@@ -1090,6 +1090,84 @@ move out in late autumn => Move out | span 11-01..11-30
 купити подарунок до Нового 2027 року => Купити подарунок | due 12-31
 зустріч завтра на 11 => Зустріч | at 12-25 11:00
 `,
+  'третя збірка: розбір бачив її вперше, хибного дня чи години не було жодного': `
+забрати дитину з садка о 17:30 щодня => Забрати дитину з садка | at 12-24 17:30 rep 1d
+віддати книжку в бібліотеку до 11 січня включно => Віддати книжку в бібліотеку | due 01-11
+списати показники газу 1-го числа щомісяця => Списати показники газу | rep m1
+о восьмій вечора онлайн лекція годину => Онлайн лекція | at 12-24 20:00 est 60
+онлайн лекція сьогодні 20:00-21:00 => Онлайн лекція | at 12-24 20:00 est 60
+пара з філософії щочетверга о 8:30 => Пара з філософії | at 12-31 08:30 rep 3
+пара з філософії четвер 8:30 щотижня => Пара з філософії | at 12-31 08:30 rep 7d
+консультація в понеділок після пар => Консультація після пар | on 12-28
+консультація в понеділок о 15:20, ауд 7 => Консультація, ауд 7 | at 12-28 15:20
+здати лабу 4 до наступного вівторка => Здати лабу 4 | due 12-29
+розібрати пошту зранку 15 хв => Розібрати пошту зранку | est 15
+погуляти з собакою об 11 вечора => Погуляти з собакою | at 12-24 23:00
+подарунок сестрі до 14 лютого => Подарунок сестрі | due 02-14
+зібрати валізу 30 грудня ввечері => Зібрати валізу ввечері | on 12-30
+рейс 31 грудня о 5:40 => Рейс | at 12-31 05:40
+рейс 31.12 5:40 => Рейс | at 12-31 05:40
+вийти о 3 ночі => Вийти | at 12-25 03:00
+купити 2 банки фарби в суботу => Купити 2 банки фарби | on 12-26
+шиномонтаж завтра зранку о 9-й => Шиномонтаж | at 12-25 09:00
+сходити в спортзал тричі на тиждень по півтори години => Сходити в спортзал | est 90 rep 3x
+читати перед сном по 15 хвилин => Читати перед сном | pace 15
+медитація 5 хв щоранку о 6:45 => Медитація | at 12-25 06:45 est 5 rep 1d
+відпочинок 2-8 січня => Відпочинок | trip 01-02..01-08
+сесія з 11 по 24 січня => Сесія | trip 01-11..01-24
+поїхати до Львова 2 січня на 3 дні => Поїхати до Львова на 3 дні | on 01-02
+зустріч випускників 6 лютого 2027 18:00 => Зустріч випускників | at 02-06 18:00
+перевірити духовку за 20 хв => Перевірити духовку | est 20
+перевірити духовку через 20 хв => Перевірити духовку | at 12-24 12:20
+продовжити абонемент через місяць => Продовжити абонемент | on 01-24
+продовжити абонемент раз на пів року => Продовжити абонемент | rep 183d
+повторити неправильні дієслова щодня до 20 січня по 10 хв => Повторити неправильні дієслова | due 01-20 pace 10
+заповнити анкету сьогодні до кінця дня => Заповнити анкету | on 12-24 due 12-24
+подивитись фільм «Опівночі в Парижі» в п'ятницю => Подивитись фільм «Опівночі в Парижі» | on 12-25
+подивитись другий сезон на вихідних => Подивитись другий сезон | span 12-26..12-27
+у грудні підбити підсумки => Підбити підсумки | span 12-01..12-31
+коли потепліє, помити балкон => Помити балкон | after коли потепліє
+завтра в 7:15 автобус => Автобус | at 12-25 07:15
+автобус 7:15 завтра => Автобус | at 12-25 07:15
+автобус о 7 15 завтра => Автобус | at 12-25 07:15
+завтра автобус 7.15 => Автобус 7.15 | on 12-25
+вечеря 20:30 завтра на двох => Вечеря на двох | at 12-25 20:30
+pick up the parcel tomorrow between 2 and 4 pm => Pick up the parcel | at 12-25 14:00 est 120
+water the garden every evening => Water the garden every evening | rep 1d
+submit form before Jan 11 => Submit form | due 01-10
+call grandma on Sunday afternoon => Call grandma in the afternoon | on 12-27
+call grandma Sunday 4pm for 30 min => Call grandma | at 12-27 16:00 est 30
+yoga Mon/Wed/Fri 7:30am => Yoga | at 12-25 07:30 rep 0,2,4
+yoga every Mon, Wed and Fri at 7:30 => Yoga | at 12-25 07:30 rep 0,2,4
+yoga daily at 6 => Yoga | at 12-24 18:00 rep 1d
+lecture Tue 10:15-11:45 => Lecture | at 12-29 10:15 est 90
+lecture on Tuesdays from 10:15 to 11:45 => Lecture | at 12-29 10:15 est 90 rep 1
+finish chapter 4 by Thursday night => Finish chapter 4 | due 12-31
+finish chapter 4 tonight => Finish chapter 4 | on 12-24
+finish chapter 4, 90 min, tomorrow => Finish chapter 4 | on 12-25 est 90
+practice piano 20 minutes a day => Practice piano | pace 20
+practice piano 3x/week => Practice piano | rep 3x
+trip to Vienna January 8-12 => Trip to Vienna | trip 01-08..01-12
+trip to Vienna from January 8th to 12th => Trip to Vienna | trip 01-08..01-12
+flight home Jan 12, 6:05pm => Flight home | at 01-12 18:05
+renew passport by end of February => Renew passport | due 02-28
+check oven in ten minutes => Check oven | at 12-24 12:10
+check the oven in half an hour => Check the oven | at 12-24 12:30
+remind me to stretch every day at 3pm => Stretch | at 12-24 15:00 rep 1d
+remind me tonight to pack => Pack | on 12-24
+dentist on the 14th at half past two => Dentist | at 01-14 14:30
+dentist 14.01 at 14:30 => Dentist | at 01-14 14:30
+dentist 1/14 2:30pm => Dentist | at 01-14 14:30
+order pizza at 7 tonight => Order pizza | at 12-24 19:00
+order pizza tonight 7 => Order pizza 7 | on 12-24
+fix issue 24 by Monday => Fix issue 24 | due 12-28
+review PR 12 today => Review PR 12 | on 12-24
+gym today 6pm => Gym | at 12-24 18:00
+gym at 6 today => Gym | at 12-24 18:00
+lunch tomorrow => Lunch | on 12-25
+brunch on Sunday at 11 => Brunch | at 12-27 11:00
+standup 9:30 weekdays => Standup | at 12-25 09:30 rep 0,1,2,3,4
+`,
 }
 
 /* ---------- що має лишитись як є ---------- */
@@ -1598,12 +1676,33 @@ Area 51
 Studio 54 history
 Вівторок або субота 19:00 тренування
 `,
+  'третя збірка': `
+Помити посуд
+Помити вікна до великодня
+Вийти з дому за годину до рейсу
+Купити фарбу 2 банки
+Зателефонувати майстру з 9 до 18
+Сходити в басейн у середу чи четвер
+Підготувати доповідь: 2 год сьогодні, 1 год завтра
+Читати 30 сторінок на день
+Скласти список покупок на тиждень
+Submit form by midnight
+Buy 6 eggs and 2 l of milk
+Read "Ten Minutes to Bedtime"
+Season 2 episode 5
+Brunch Sunday 11
+`,
 }
 
 const md = (day: string) => day.slice(5), hm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
 const rep = (r: Repeat) => (r.days ? r.days.join() : r.times ? `${r.times}x` : r.date ? (r.month === undefined ? `m${r.date}` : `y${String(r.month + 1).padStart(2, '0')}-${String(r.date).padStart(2, '0')}`) : `${r.everyDays}d`)
 /** Сказано неясно: у назві лишається все, а здогад програма лише пропонує. Праворуч вид і слова здогаду. */
 export const MAYBE = `
+вранці 15 хв розібрати пошту => size | 15 хв
+погуляти годинку ввечері => size | годинку
+шиномонтаж на завтра 9:00 => day | на завтра
+плавання вівторок четвер 18:00 => repeat | вівторок четвер
+buy tickets for the 14th => day | for the 14th
 англійська пн чт 18:30 => repeat | пн чт
 прибирання 2г => size | 2г
 записатись до лікаря на 15 січня => day | на 15 січня

@@ -74,7 +74,7 @@ export const CHAPTERS: Chapter[] = [
         done: s => s.ui.place === 'sea',
         auto: a => a.go('sea'),
       },
-      { hint: s => ({ say: t('Ось вона. Кидай сюди все підряд, розбереш потім. Слова «2 год», «завтра» чи «до пʼятниці» програма зрозуміє сама.', 'There it is. Toss in everything and sort it later. The app understands words like “2 h”, “tomorrow” or “by Friday”.'), aim: [water(last(s)), '.folds'] }) },
+      { hint: s => ({ say: t('Ось вона. Кидай сюди все підряд, розбереш потім. Слова «о 7 ранку», «щосуботи» чи «до пʼятниці» програма зрозуміє сама й покаже біля рядка.', 'There it is. Toss in everything and sort it later. The app understands words like “at 7 am”, “every Saturday” or “by Friday” and shows them next to the line.'), aim: [water(last(s)), '.folds'] }) },
     ],
   },
   {

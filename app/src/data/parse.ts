@@ -627,6 +627,7 @@ export function parseThought(line: string, today: Day, now: Clock = { day: today
     const day = either ? null : agree(said)
     if (!day) { for (const f of said) r.lit(f.from, f.to); strange = true } else for (const f of said) if (r.take('day', f.from, f.to, { day })) on = day; else other = true
   }
+  for (const f of due) if (r.free(f.to) && /^(включно|inclusive)$/.test(r.at(f.to)!.w)) f.to++
   if (due.length) { const day = agree(due); if (!day) { for (const f of due) r.lit(f.from, f.to); strange = true } else for (const f of due) if (r.take('due', f.from, f.to, { day })) till = day; else other = true }
   if (since) { const f: Found = since; if (beatOf && !on && r.take('day', f.from, f.to, { day: f.day })) on = f.day; else { r.lit(f.from, f.to); other = true } }
   for (const f of offers) if (on || trip || till || offers.length > 1) r.lit(f.from, f.to); else if (r.take('day', f.from, f.to, { day: f.day }, true)) on = f.day
@@ -636,10 +637,13 @@ export function parseThought(line: string, today: Day, now: Clock = { day: today
     const h = each(CLOCKS.filter(c => c.weak), i, false)
     if (!h || r.tied(i) || r.tied(i, NUMBERED) || !r.ends(h.to) && !(h.v.long && /^(з|із|від|from) /.test(h.m[0]) && r.kindAt(i - 1) === 'day') || r.words.some((w, k) => k >= i && k < h.to && /^\d+-$/.test(w.w))) continue
     const close = [r.kindAt(i - 1), r.kindAt(h.to)].some(k => k === 'day' || k === 'repeat')
-    if (!close && (h.v.long || !r.tail(h.to) || /^на |[nyд]$|\.| (00|15|30|45)$/.test(h.m[0]))) continue
+    if (!close && (h.v.long || !r.tail(h.to) || /^на |[nyд]$| (00|15|30|45)$/.test(h.m[0]) || /\./.test(h.m[0]) && on === null)) continue
     if (r.take('clock', i, h.to, { min: h.v.min }, !close)) clock = h.v
     break
   }
+
+  // «Перукар у суботу 11», "pizza tonight 7": голе число після дня лише пропонуємо.
+  if (!clock && !soon && !hours.length && r.kindAt(N - 2) === 'day' && r.free(N - 1) && /^\d{1,2}$/.test(r.at(N - 1)!.raw)) { const v = word(+r.at(N - 1)!.w, undefined); if (v && r.take('clock', N - 1, N, { min: v.min }, true)) clock = v }
 
   /* потроху, скільки забере, приблизний час, умова */
   for (let i = 1; i < N - 1; i++) if (/^\d+$/.test(r.at(i)!.raw) && /^(Minutes|Hours|Seconds|Days|Weeks)$/.test(r.at(i + 1)!.raw)) r.lit(i, i + 2) // "Watch 60 Minutes"
@@ -696,7 +700,7 @@ export function parseThought(line: string, today: Day, now: Clock = { day: today
   // «Розтяжка 10 хв перед сном», "draft 90m", «прибирання 2г»: схоже на тривалість, але певності немає.
   if (!size) for (let i = 1; i < N; i++) {
     const h = r.try(SIZE, i, false), v = h && sizeOf(h.m), short = r.free(i) && r.tail(i + 1) ? r.at(i)!.w.match(/^(?:([1-9]?[05]|120)m|([1-9])г)$/) : null
-    if (h && v && !v.each && !r.tied(i) && !r.tied(i, NUMBERED) && r.ends(h.to) && !/^(до|після|before|after)$/.test(r.at(h.to)?.w ?? '')) { if (r.take('size', i, h.to, {}, true)) size = v; break }
+    if (h && v && !v.each && !r.tied(i) && !r.tied(i, NUMBERED) && (r.ends(h.to) || VERB.test(r.at(h.to)!.w)) && !/^(до|після|before|after)$/.test(r.at(h.to)?.w ?? '')) { if (r.take('size', i, h.to, {}, true)) size = v; break }
     if (short) { if (r.take('size', i, i + 1, {}, true)) size = { min: short[1] ? +short[1] : +short[2]! * 60, rough: null, each: false }; break }
   }
 
@@ -706,13 +710,13 @@ export function parseThought(line: string, today: Day, now: Clock = { day: today
   let half = 0
   for (let i = 0; i < N; i++) if (PARTWORD.test(r.at(i)!.w) && !r.at(i)!.lit && !r.at(i)!.took) {
     const by = [r.kindAt(i - 1), r.kindAt(i + 1)], eng = LEAVES[r.at(i)!.w]
-    if (clock && (eng ? by.slice(0, 1) : by).some(k => k === 'day' || k === 'clock')) { half = /^(ран|вран|зран|уран|morn)/.test(r.at(i)!.w) ? 1 : /ночі$/.test(r.at(i)!.w) ? 3 : 2; r.at(i)!.took = r.at(by[0] ? i - 1 : i + 1)!.took } else if (eng && by[0] === 'day') { r.at(i)!.took = -1; leave.set(i, eng) }
+    if (clock && (eng ? by.slice(0, 1) : by).some(k => k === 'day' || k === 'clock')) { half = /^(ран|вран|зран|уран|morn)/.test(r.at(i)!.w) ? 1 : /ночі$/.test(r.at(i)!.w) ? 3 : 2; r.at(i)!.took = r.at(by[0] ? i - 1 : i + 1)!.took } else if (eng && by[0] === 'day') { r.at(i)!.took = -1; leave.set(i, eng) } else if (eng && by[0] === 'due') r.at(i)!.took = -1 // "by Thursday night"
   }
   if (!clock) for (const m of r.marks) { const part = m.kind === 'day' && m.on && m.words.toLowerCase().match(/^(?:this|цього) (\S+)/)?.[1]; if (part && LEAVES[part]) leave.set(m.from, LEAVES[part]) }
   // Поруч із годиною є день, якого ми не прочитали: краще година в назві, ніж чужий день.
   const unread = strange || other || r.words.some((w, i) => !w.took && w.w !== '\u0001' && (/^\d{1,2}[./]\d{1,2}([./]\d{2,4})?$|^\d{1,4}[-./]\d{1,2}[-./]\d{1,4}$|^\d{1,2}-?го$|^числа$/.test(w.w) || Object.hasOwn(NEAR, w.w) || formOf(w.w, 'nom') || formOf(w.w, 'acc') || formOf(w.w, 'gen') || formOf(w.w, 'en') || monthOf(w.w) >= 0 && w.w.length > 3 && /^\d{1,2}/.test(r.words[i - 1]?.w ?? '')))
   const mark = () => r.marks.find(m => m.kind === 'clock' && m.on)
-  if (clock && (!on && !trip && (till !== null || beatOf === null && unread) || on && other && r.at(mark()!.from - 1)?.lit && r.kindAt(mark()!.to) !== 'day')) { r.drop(['clock']); clock = null }
+  if (clock && (!on && !trip && beatOf === null && (till !== null || unread) || on && other && r.at(mark()!.from - 1)?.lit && r.kindAt(mark()!.to) !== 'day')) { r.drop(['clock']); clock = null }
   if (clock && beatOf?.stay) half ||= beatOf.part ?? 0
   let alt: Min | null = null
   if (clock?.soft) {

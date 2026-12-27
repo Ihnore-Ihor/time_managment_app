@@ -11,7 +11,8 @@ import { newId } from '@app/sync'
 import { useSyncExternalStore } from 'react'
 import { memoryDb, openDb, type Db } from './db.ts'
 import { demoWorld } from './demo.ts'
-import { parseThoughts } from './parse.ts'
+import { heard, type Heard } from './heard.ts'
+import { parseThoughts, type Choice } from './parse.ts'
 import { HOME, HOME_NAMES, HOUSE, named } from './home.ts'
 import { atFor, rowsOf } from './sheet.ts'
 import { CHAPTERS, stepsOf } from '../lesson/chapters.ts'
@@ -115,9 +116,11 @@ export interface Ui {
 }
 
 export interface Snap { world: World; view: View; ui: Ui; demo: boolean; ready: boolean; trouble: Error | null; volatile: boolean; canUndo: boolean }
-interface Undo { before: World; changes: Change[]; label: string; ui?: Partial<Ui> }
+/** draft: рядок, з якого взялась думка. «Повернути» кладе його назад у поле, щоб виправити, а не писати наново. */
+interface Undo { before: World; changes: Change[]; label: string; ui?: Partial<Ui>; draft?: Draft }
+export interface Draft { text: string; choice?: Choice; dir: Id | null }
 /** Події для показу. nailed, gone, sawn звучать до зміни даних: сцена ще бачить картку на старому місці. */
-type Event = { t: 'caught' } | { t: 'landed'; id: Id } | { t: 'nailed'; id: Id; goal: boolean } | { t: 'gone'; id: Id } | { t: 'sawn'; id: Id; into: Id[] } | { t: 'refused'; id: Id } | { t: 'undo' } | { t: 'focus-input' } | { t: 'say'; text: string }
+type Event = { t: 'caught' } | { t: 'landed'; id: Id } | { t: 'nailed'; id: Id; goal: boolean } | { t: 'gone'; id: Id } | { t: 'sawn'; id: Id; into: Id[] } | { t: 'refused'; id: Id } | { t: 'undo' } | { t: 'focus-input' } | { t: 'draft'; draft: Draft } | { t: 'say'; text: string }
 
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 /** Стільки видно рядок знизу. */
@@ -427,6 +430,7 @@ export class App {
     this.db.apply(undo(u.before, u.changes))
     this.seen = null
     this.set({ slip: null, bar: null, sel: null, ...u.ui })
+    if (u.draft) this.ring({ t: 'draft', draft: u.draft })
     this.slip(t('Повернуто', 'Undone'), false)
     sound.play('turn')
   }
@@ -463,8 +467,10 @@ export class App {
 
   /* ---------- думки ---------- */
 
-  capture(text: string, set: Partial<Card> = {}): Id[] {
-    const now = this.now(), now0 = this.view.day, list = parseThoughts(text, now0, clockOf(now.at, now.zone)).slice(0, 60)
+  /** Що зрозуміло з рядка, доки його ще пишуть. */
+  hear(text: string, choice: Choice): Heard[] { const now = this.now(); return heard(text, this.view.day, clockOf(now.at, now.zone), choice) }
+  capture(text: string, set: Partial<Card> = {}, choice?: Choice): Id[] {
+    const now = this.now(), now0 = this.view.day, list = parseThoughts(text, now0, clockOf(now.at, now.zone), choice).slice(0, 60)
     if (!list.length) return []
     const world = this.db.world(), ids: Id[] = []
     const changes: Change[] = list.map((x, i) => {
@@ -490,6 +496,7 @@ export class App {
         const view = look(apply(world, changes), now), at = { ...x.at, day: (x.repeat && firstTurn(x.repeat, x.at.day)) || x.at.day, roadMin: 0 }, hits = awayHits(view, ids[i]!, at)
         changes.push(...setEvent(view, ids[i]!, at)); event = this.eventWords(at) + this.backWords(hits.back.length); hit = hits.due
       }
+      if (x.bell) { changes.push(...setBell(look(apply(world, changes), now), ids[i]!, x.bell)); event = t(`Нагадаю ${eventWhen(x.bell, clockOf(now.at, now.zone).day)}`, `Reminder ${eventWhen(x.bell, clockOf(now.at, now.zone).day)}`) }
       if (x.pace) {
         const view = look(apply(world, changes), now), c = setPace(view, ids[i]!, { ...x.pace, min: x.pace.min ?? firstPace(view.world.cards[ids[i]!]!).min })
         changes.push(...c); part = cap(paceWords(apply(view.world, c).cards[ids[i]!]!.pace!))
@@ -500,6 +507,7 @@ export class App {
       if (r.ok) { changes.push(...r.changes); laid = x.on } else if (x.on > view.day) changes.push(...sleep(view, ids[i]!, x.on))
     })
     this.act(changes, list.length > 1 ? t(`${count(list.length, ['думка', 'думки', 'думок'], ['thought', 'thoughts'])} у воді`, `${count(list.length, ['думка', 'думки', 'думок'], ['thought', 'thoughts'])} in the water`) : event ? event : part && !laid ? part : laid ? t(`Покладено ${toDay(laid, this.view.day)}`, `Planned ${toDay(laid, this.view.day)}`) : hazy || t('Думка у воді', 'Thought tossed in'))
+    if (list.length === 1) this.undos.at(-1)!.draft = { text, choice, dir: set.directionId ?? null }
     // Розбір на вимогу: спершу людина бачить аркуш, а не ще одне запитання.
     if (list.length > 1 && !set.directionId && rawThoughts(this.view).length) this.slip(this.ui.slip!.text, true, { label: t('Розібрати', 'Sort'), run: () => this.over({ k: 'sort' }) })
     sound.play('splash')

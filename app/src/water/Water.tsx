@@ -2,7 +2,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useDropStrip, useStage } from '@app/cards'
 import { app, rawThoughts, useApp } from '../data/app.ts'
 import { drift, sheetOf } from '../data/cards.ts'
+import { NO_CHOICE } from '../data/heard.ts'
 import { useSeaClock } from '../ui/alive.ts'
+import { HeardRow, useHeard } from '../ui/Heard.tsx'
 import { tops } from '../sheet/Sheet.tsx'
 import { sides } from '../yard/Yard.tsx'
 import { Logs } from './Logs.tsx'
@@ -11,7 +13,7 @@ import { t } from '@app/lang'
 
 export function Water({ inert, alive }: { inert: boolean; alive: boolean | null }) {
   const s = useApp(), { view, ui } = s, stage = useStage(), desk = ui.mode === 'desk', open = ui.place === 'sea' || desk
-  const [text, setText] = useState(''), [find, setFind] = useState(false)
+  const [text, setText] = useState(''), [find, setFind] = useState(false), heard = useHeard(find ? '' : text)
   const canvas = useRef<HTMLCanvasElement>(null), body = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null), pix = useRef<PixelSea>(null)
   // Порядок у воді вирішують правила, тож уся вода приймає картку, а місця не питає.
   const whole = useDropStrip<HTMLElement>('water', 'idea')
@@ -38,9 +40,11 @@ export function Water({ inert, alive }: { inert: boolean; alive: boolean | null 
   useEffect(() => app.on(e => {
     if (e.t === 'caught') { const r = input.current?.getBoundingClientRect(); if (r) stage.splash(r.left + Math.min(r.width, 700) / 2, r.top - 6, 16, 'water') }
     if (e.t === 'focus-input') input.current?.focus()
+    // Повернута думка знов у полі, але лише коли там порожньо: нове важливіше.
+    if (e.t === 'draft' && !e.draft.dir && !input.current?.value.trim()) { setFind(false); setText(e.draft.text); heard.setChoice(e.draft.choice ?? NO_CHOICE) }
   }), [stage])
 
-  const send = () => { if (find || !text.trim()) return; app.capture(text); setText(''); body.current?.scrollTo({ top: 0 }) }
+  const send = () => { if (find || !text.trim()) return; app.capture(text, {}, heard.choice); setText(''); body.current?.scrollTo({ top: 0 }) }
   return (
     <section ref={whole} className="water" aria-label={t('Вода: думки', 'Water: thoughts')} inert={inert}>
       <canvas ref={canvas} className="pix" aria-hidden="true" />
@@ -61,6 +65,7 @@ export function Water({ inert, alive }: { inert: boolean; alive: boolean | null 
         {!find && text.trim() ? <button type="submit" className="pix-btn">{t('Кинути', 'Toss')}</button>
           : open && (deep || find) ? <button type="button" className="pix-btn" aria-pressed={find} onClick={() => { setFind(!find); setText(''); input.current?.focus() }}>{find ? t('Не шукати', 'Stop') : t('Знайти', 'Find')}</button> : null}
         {!desk && !text.trim() && !find && <button type="button" className="pix-btn" onClick={() => app.go(ui.place === 'sea' ? 'day' : 'sea')}>{ui.place === 'sea' ? (ui.w < 360 ? t('Аркуш', 'Sheet') : t('До аркуша', 'To the sheet')) : t('До води', 'To the water')}</button>}
+        <HeardRow of={heard} pixel />
       </form>
     </section>
   )

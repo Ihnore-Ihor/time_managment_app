@@ -4,8 +4,10 @@ import { Sea, preloadVolume, type Beat, type Goal as Boat, type Hit, type Label,
 import { Hull, useStage, useTarget } from '@app/cards'
 import { app, dirsOf, goalsOf, named, placeOf, useApp } from '../data/app.ts'
 import { sectionOf, wordOf } from '../data/cards.ts'
+import { NO_CHOICE } from '../data/heard.ts'
 import { boatOf, currentBoat, harbourOf } from '../data/sea.ts'
 import { count, date, dur } from '../text.ts'
+import { HeardRow, useHeard } from '../ui/Heard.tsx'
 import { calm } from '../ui/motion.ts'
 import { sound } from '../ui/sound.ts'
 import { useTheme } from '../ui/theme.ts'
@@ -160,16 +162,18 @@ function looseFor(view: View, title: string, goal: string): Card[] {
 }
 
 function SectionPanel({ dirId, title, goal }: { dirId: Id; title: string; goal: string }) {
-  const { view } = useApp(), [text, setText] = useState(''), [pick, setPick] = useState(false), list = inDirection(view, dirId)
+  const { view } = useApp(), [text, setText] = useState(''), [pick, setPick] = useState(false), list = inDirection(view, dirId), heard = useHeard(text)
   const loose = useMemo(() => looseFor(view, title, goal), [view, title, goal]), shown = pick ? loose : list.length ? [] : loose.slice(0, 4)
   const { ready, later } = useMemo(() => sectionOf(view, dirId), [view, dirId])
+  useEffect(() => app.on(e => { if (e.t === 'draft' && e.draft.dir === dirId) { setText(x => (x.trim() ? x : e.draft.text)); heard.setChoice(e.draft.choice ?? NO_CHOICE) } }), [dirId])
   const group = (name: string, cls: string, l: Card[], note?: (c: Card) => string) => l.length > 0 && <><h3>{name}</h3>{l.map(c => <button key={c.id} type="button" className={`row ${cls}`} onClick={() => app.select(c.id)}><span>{c.title}</span>{note?.(c) && <small>{note(c)}</small>}</button>)}</>
   const size = (c: Card) => dur(forecastOf(view, c).min), at = (p: 'plan' | 'done') => list.filter(c => placeOf(view, c) === p), done = at('done')
   return (
     <div className="panel" role="group" aria-label={title}>
       <header><h2>{title}</h2><button type="button" className="x" onClick={() => app.set({ sec: null, bar: null, sel: null })}>{t('Увесь човен', 'Whole boat')}</button></header>
-      <form className="add-here" onSubmit={e => { e.preventDefault(); if (text.trim()) { app.capture(text, { directionId: dirId }); setText('') } }}>
+      <form className="add-here" onSubmit={e => { e.preventDefault(); if (text.trim()) { app.capture(text, { directionId: dirId }, heard.choice); setText('') } }}>
         <input type="text" value={text} onChange={e => setText(e.target.value)} placeholder={t('Нова справа сюди', 'New task here')} aria-label={t(`Нова справа: ${title}`, `New task: ${title}`)} enterKeyHint="done" />{text.trim() && <button type="submit" className="x">{t('Додати', 'Add')}</button>}
+        <HeardRow of={heard} />
       </form>
       {group(t('На аркуші', 'On the sheet'), 'paper', at('plan'), size)}{group(t('Можна взяти', 'Ready to pick up'), 'pixel', ready, size)}{group(t('Чекають своєї черги', 'Waiting their turn'), 'pixel later', later, c => wordOf(view, c) || size(c))}
       {group(t('Зроблено', 'Done'), 'wood', done.slice(-12).reverse())}{done.length > 12 && <p className="none">{t(`і ще ${count(done.length - 12, ['дошка', 'дошки', 'дощок'], ['plank', 'planks'])}`, `plus ${count(done.length - 12, ['дошка', 'дошки', 'дощок'], ['plank', 'planks'])}`)}</p>}
