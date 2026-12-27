@@ -129,12 +129,15 @@ export function energyOf(card: Card): 'light' | 'heavy' | null {
   return card.type === 'routine' || card.type === 'talk' ? 'light' : 'heavy'
 }
 
-/** Дати, що насправді оживають: ціль спить, тож і її картки мовчать. */
+/**
+ * Дати, що насправді оживають: ціль спить, тож і її картки мовчать. Прибраний відсік справ не присипляє: людина змінила
+ * будову човна, а не відмовилась від роботи.
+ */
 export function goalAwake(world: World, card: Card): boolean {
   if (!card.directionId) return true
   const dir = world.directions[card.directionId]
   if (!dir) return true
-  if (dir.state !== 'active') return false
+  if (dir.state === 'paused') return false
   const goal = world.goals[dir.goalId]
   return !goal || goal.state === 'active'
 }

@@ -82,10 +82,16 @@ export function waitOn(view: View, cardId: Id, on: { id: Id } | { what: string; 
 
 /** Коло «перша чекає на другу, а друга на першу» ніколи не розімкнулось би. */
 export function canWaitOn(view: View, cardId: Id, id: Id): boolean {
-  const { cards, goals } = view.world
-  if (goals[id]) return goals[id].state === 'active' || goals[id].state === 'asleep'
-  for (let at: Id | null | undefined = id, n = 0; at && n < 50; at = cards[at]?.when?.id, n++) if (at === cardId) return false
-  return !!cards[id] && active(cards[id])
+  const { cards, goals } = view.world, seen = new Set<Id>(), next: Id[] = [id]
+  while (next.length) {
+    const at = next.pop()!
+    if (at === cardId) return false
+    if (seen.has(at)) continue
+    seen.add(at)
+    // Ціль готова, коли готові її справи: вона чекає на все, на що чекають вони, і на них самих.
+    if (goals[at]) { for (const k in cards) if (active(cards[k]!) && goalOf(view.world, cards[k]!)?.id === at) next.push(k) } else if (cards[at]?.when?.id) next.push(cards[at].when!.id!)
+  }
+  return goals[id] ? goals[id].state === 'active' || goals[id].state === 'asleep' : !!cards[id] && active(cards[id])
 }
 
 /**

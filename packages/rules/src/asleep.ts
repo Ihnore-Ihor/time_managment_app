@@ -28,15 +28,24 @@ export function staysAwake(view: View, goalId: Id): Card[] {
     .map(c => ({ c, day: dateAhead(view, c)! })).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0) || (a.c.at?.min ?? 0) - (b.c.at?.min ?? 0) || (a.c.id < b.c.id ? -1 : 1)).map(x => x.c)
 }
 
-/** Приспати. Те, за чим сидять або вже попрацювали цього дня, лишається на аркуші. Відмовою від справи це не рахується. */
-export function sleepGoal(view: View, goalId: Id): Change[] {
-  const goal = view.world.goals[goalId], out: Change[] = []
-  if (!goal || goal.state === 'asleep') return []
-  const awake = new Set(staysAwake(view, goalId).map(c => c.id)), live = running(view.world)?.cardId
+/** Зняти справи цілі з сьогоднішнього й майбутніх аркушів. Відмовою від справи це не рахується. */
+function offSheets(view: View, goalId: Id, stay: ReadonlySet<Id> = new Set()): Change[] {
+  const out: Change[] = [], live = running(view.world)?.cardId
   for (const id in view.world.cards) {
     const c = view.world.cards[id]!
-    if (!open(c) || awake.has(id) || id === live || goalOf(view.world, c)?.id !== goalId) continue
+    if (!open(c) || stay.has(id) || id === live || goalOf(view.world, c)?.id !== goalId) continue
     for (const p of view.byCard.get(id) ?? []) if (p.day >= view.day && spentOn(view, id, p.day) <= 0) out.push(...takeOff(view, id, 'swap', p.day))
   }
-  return [...out, { table: 'goals', id: goalId, set: { state: 'asleep' } }]
+  return out
 }
+
+/** Приспати. Те, за чим сидять або вже попрацювали цього дня, лишається на аркуші. */
+export function sleepGoal(view: View, goalId: Id): Change[] {
+  const goal = view.world.goals[goalId]
+  if (!goal || goal.state === 'asleep') return []
+  return [...offSheets(view, goalId, new Set(staysAwake(view, goalId).map(c => c.id))), { table: 'goals', id: goalId, set: { state: 'asleep' } }]
+}
+
+/** Відпустити ціль. Вона мовчить уся, разом із датами, тож і на аркушах її справам робити нічого. */
+export const releaseGoal = (view: View, goalId: Id): Change[] =>
+  view.world.goals[goalId] ? [...offSheets(view, goalId), { table: 'goals', id: goalId, set: { state: 'released' } }] : []

@@ -1,7 +1,7 @@
 /** Налаштування: вигляд, час, сповіщення, Майстер, пристрої, копія. */
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { addDays, daysBetween, guessOf, setCare, setEnd, setHours, setStrict, weekday, workedOn, LIMITS, STRICT, type Me, type Strict, type View } from '@app/rules'
-import { BackupError, exportBackup, formatCode, importBackup, type DeviceInfo, type InviteInfo, type PersonInfo } from '@app/sync'
+import { AccountError, BackupError, exportBackup, formatCode, importBackup, type DeviceInfo, type InviteInfo, type PersonInfo } from '@app/sync'
 import { worldToText } from '@app/sync/world'
 import { app, local, useApp } from '../data/app.ts'
 import { count, dur, shortDay } from '../text.ts'
@@ -133,7 +133,9 @@ function Sync({ account, engine }: NonNullable<NonNullable<typeof app.db.live>['
   const [code, setCode] = useState<{ code: string; text: string } | null>(null), [list, setList] = useState<DeviceInfo[] | null>(null)
   const [people, setPeople] = useState<{ people: PersonInfo[]; invites: InviteInfo[] } | null>(null), [note, setNote] = useState(''), [sure, setSure] = useState('')
   const info = account.info(), secret = account.unsavedWords()
-  const run = async (f: () => Promise<unknown>) => { setBusy(true); setErr(''); try { await f(); again() } catch (e) { setErr(words(e)) } finally { setBusy(false) } }
+  const [stop, setStop] = useState<string | null>(null)
+  const run = async (f: () => Promise<unknown>) => { setBusy(true); setErr(''); setStop(null); try { await f(); again() } catch (e) { setErr(words(e)); setStop(e instanceof AccountError ? e.code : null) } finally { setBusy(false) } }
+  const backup = <Act onClick={saveCopy}>{t('Зберегти копію', 'Save a backup')}</Act>
   const field = (k: keyof typeof form, label: string, extra: object = {}) => <label className="line-field"><span>{label}</span><input type="text" autoComplete="off" autoCapitalize="none" spellCheck={false} value={form[k]} onChange={e => setForm({ ...form, [k]: e.target.value })} {...extra} /></label>
   const trouble = err && <p className="trouble" role="alert">{err}</p>
 
@@ -153,6 +155,11 @@ function Sync({ account, engine }: NonNullable<NonNullable<typeof app.db.live>['
         {mode === 'join' && field('name', t('Як тебе називати', 'What to call you'))}
         {field('device', t('Назва цього пристрою', 'Name of this device'))}
         {trouble}
+        {stop === 'other-person' && <div className="acts">{backup}<Act disabled={busy} onClick={() => run(async () => {
+          await account.eraseHere()
+          // Код з іншого пристрою одноразовий, і перша спроба його вже витратила.
+          if (mode === 'link') { setForm({ ...form, code: '' }); setErr(t('Стерто. Тепер візьми на іншому пристрої новий код: попередній уже використано.', 'Erased. Now get a new code on the other device: the previous one has been used.')) }
+        })}>{t('Стерти дані тут', 'Erase the data here')}</Act></div>}
         <div className="acts"><Act main type="submit" disabled={busy}>{busy ? t('Хвилинку', 'One moment') : t('Увійти', 'Sign in')}</Act><Act onClick={() => { setMode(null); setErr('') }}>{t('Назад', 'Back')}</Act></div>
       </form>}
       {/iPhone|iPad/.test(device()) && !matchMedia('(display-mode: standalone)').matches && <p className="hint">{t('На iPhone та iPad спершу додай програму на початковий екран і вводь код уже там: у браузера й у програми різна памʼять.', `On iPhone and iPad, add the app to your Home Screen first and enter the code there: the browser and the app don't share storage.`)}</p>}
@@ -165,6 +172,7 @@ function Sync({ account, engine }: NonNullable<NonNullable<typeof app.db.live>['
       <p>{info.name}, {info.deviceName}. {line}.</p>
       {code && <div className="code-box"><p>{code.text}</p><b>{formatCode(code.code)}</b></div>}
       {trouble}
+      {stop === 'unsent' && <div className="acts">{backup}<Act disabled={busy} onClick={() => run(async () => { await account.signOut({ wipe: true, lose: true }); location.reload() })}>{t('Стерти все одно', 'Erase anyway')}</Act></div>}
       <div className="acts">
         <Act disabled={busy} onClick={() => run(async () => { const c = await account.createLinkCode(); setCode({ code: c.code, text: t('Введи на новому пристрої. Діє десять хвилин.', 'Enter it on the new device. It works for ten minutes.') }) })}>{t('Додати пристрій', 'Add a device')}</Act>
         <Act disabled={busy} onClick={() => run(async () => setList(list ? null : await account.devices()))}>{t('Пристрої', 'Devices')}</Act>
@@ -210,6 +218,12 @@ export function ImportButton({ className = 'act' }: { className?: string }) {
   return <><button type="button" className={className} onClick={() => file.current?.click()}>{t('Повернути з файла', 'Restore from a file')}</button><input ref={file} type="file" accept=".json,application/json" hidden aria-label={t('Файл копії', 'Backup file')} onChange={e => void read(e.target.files?.[0])} /></>
 }
 
+function saveCopy(): boolean {
+  const live = app.own.live, { day } = app.view
+  if (live) save(t(`Плавник ${day}.json`, `Driftwood ${day}.json`), exportBackup(live.store.store), 'application/json')
+  return !!live
+}
+
 function Copy() {
   const { view, volatile } = useApp(), [last, setLast] = useState(local.get('backup'))
   useEffect(() => { if (last) local.set('backup', last) }, [last])
@@ -217,7 +231,7 @@ function Copy() {
     <Part title={t('Копія', 'Backup')}>
       <p className="hint">{volatile ? t('У приватному вікні браузер нічого не зберігає. Забери копію, перш ніж закрити.', 'In a private window the browser keeps nothing. Save a backup before you close it.') : t('У файлі всі твої справи, їх зможе прочитати кожен, хто його відкриє.', 'The file holds all your tasks, and anyone who opens it can read them.')}{last ? t(` Остання копія: ${last}.`, ` Last backup: ${last}.`) : ''}</p>
       <div className="acts">
-        <Act onClick={() => { const live = app.db.live; if (!live) return; save(t(`Плавник ${view.day}.json`, `Driftwood ${view.day}.json`), exportBackup(live.store.store), 'application/json'); setLast(view.day) }}>{t('Зберегти копію', 'Save a backup')}</Act>
+        <Act onClick={() => { if (saveCopy()) setLast(view.day) }}>{t('Зберегти копію', 'Save a backup')}</Act>
         <ImportButton />
         <Act onClick={() => save(t(`Мої справи ${view.day}.md`, `My tasks ${view.day}.md`), worldToText(view.world), 'text/markdown')}>{t('Прочитати текстом', 'Read as text')}</Act>
       </div>
