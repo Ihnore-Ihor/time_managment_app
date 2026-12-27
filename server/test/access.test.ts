@@ -301,6 +301,35 @@ describe("пристрої", () => {
     await expect(one.account.join({ code: invite, name: "Третій", deviceName: "?" })).rejects.toThrow("other-person");
     await two.sync();
     expect(two.titles()).toEqual([]);
+
+    // Стерти чуже й увійти на звільнений пристрій.
+    await expect(two.account.eraseHere()).rejects.toThrow("already-signed-in");
+    await one.account.eraseHere();
+    await two.store.mutate((tx) => tx.create("cards", { title: "Список другого" }));
+    await two.sync();
+    const { code: again } = await two.account.createLinkCode();
+    await one.account.link({ code: again, deviceName: "спільний ноутбук" });
+    await one.sync();
+    expect(one.titles()).toEqual(["Список другого"]);
+
+    // Вийти зі стиранням можна лише тоді, коли останні зміни вже на сервері.
+    one.online = false;
+    await one.store.mutate((tx) => tx.create("cards", { title: "Записано в дорозі" }));
+    await expect(one.account.signOut({ wipe: true })).rejects.toThrow("unsent");
+    expect(one.account.info()).not.toBeNull();
+    expect(one.titles()).toContain("Записано в дорозі");
+    one.online = true;
+    await one.account.signOut({ wipe: true });
+    expect(one.account.info()).toBeNull();
+    expect(one.titles()).toEqual([]);
+    await two.sync();
+    expect(two.titles().sort()).toEqual(["Записано в дорозі", "Список другого"]);
+    // Без мережі теж можна, коли людина прямо погодилася втратити.
+    two.online = false;
+    await two.store.mutate((tx) => tx.create("cards", { title: "Непотрібне" }));
+    await two.account.signOut({ wipe: true, lose: true });
+    expect(two.titles()).toEqual([]);
+    expect(two.account.info()).toBeNull();
   });
 });
 
