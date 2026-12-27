@@ -96,7 +96,7 @@ export class Story {
         case 'bite': return `взяти шматок ${hm(x.portionMin)}`
         case 'pace': return `потроху: сьогодні ${hm(x.portionMin)}, решта ще на ${x.days - 1} дн.`
         case 'cut': return 'розрізати'
-        case 'push': return `усе одно взяти (завтра менше на ${hm(x.tomorrowLessMin)})`
+        case 'push': return `усе одно взяти (${x.payDay ? WEEK[weekday(x.payDay)] : 'завтра'} менше на ${hm(x.lessMin)})`
         case 'later': return `на ${WEEK[weekday(x.day)]}${x.portionMin ? `, шматок ${hm(x.portionMin)}` : ''}`
         case 'borrow': return `позичити день, віддати (${x.payDays.slice(0, 3).map(d => WEEK[weekday(d)]).join(', ')}…)`
         case 'fire': return '«щось горить»: лише ця справа, завтра половина'

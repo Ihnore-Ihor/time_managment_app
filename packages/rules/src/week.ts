@@ -1,5 +1,5 @@
 import { capacityOf, freeOn, kindOf, outsideOf, overOf, usualFree } from './capacity.ts'
-import { activeOn, doneInWeek, isEasy, proposeDay, scoreOf, takeOff, type Pick } from './day.ts'
+import { activeOn, doneInWeek, endOf, isEasy, proposeDay, scoreOf, takeOff, type Pick } from './day.ts'
 import { isAuto, savedFree } from './guess.ts'
 import { deadlines, goalState, sharesOf } from './goals.ts'
 import { eventDay, eventEnd, isEventOn } from './event.ts'
@@ -140,7 +140,8 @@ export function spanState(view: View, from: Day, to: Day): WeekState {
     if (w <= 0) continue
     active++
     worked += w
-    const o = overOf(view, day)
+    // Коли мало сил, метр удвічі коротший, і понад нього стільки ж, скільки того вечора сказав екран.
+    const o = dayRec(view.world, day).low ? endOf(view, day).overMin : overOf(view, day)
     over += o
     if (o <= 10) calm++
     for (const [id, min] of cards) if (view.world.cards[id]?.type === 'routine') routine += min

@@ -1,6 +1,6 @@
 import { roundMin } from './forecast.ts'
 import {
-  capacityOf, countedOn, dayState, freeOn, kindOf, levelOf, loadOf, needOn, nextLess, outsideOf, usualFree, type Level,
+  capacityOf, countedOn, dayState, freeOn, kindOf, levelOf, loadOf, needOn, nextLess, outsideOf, payDayOf, usualFree, type Level,
 } from './capacity.ts'
 import { guessOf, isAuto, mostFree } from './guess.ts'
 import { calendarDay, endTrips, eventDay, eventDays, eventEnd, isAhead, isEventOn, isLong, isPast, moveEvent, resumeTrips, rollEvents } from './event.ts'
@@ -26,7 +26,8 @@ export type Option =
   /** Вільний час дня був лише здогадом програми, а його більше: стільки. */
   | { kind: 'more'; freeMin: Min }
   /** Все одно взяти; завтра межа менша на стільки. 0: завтра й так вихідний або борг уже враховано. */
-  | { kind: 'push'; tomorrowLessMin: Min }
+  /** lessMin: на стільки коротшим стане день payDay, що поверне взяте. */
+  | { kind: 'push'; lessMin: Min; payDay: Day | null }
   /** Покласти на найближчий день, де є місце. */
   /** portionMin: ціла справа не вміститься в жоден день, а такий шматок того дня вміститься. */
   | { kind: 'later'; day: Day; portionMin?: Min }
@@ -205,7 +206,7 @@ export function optionsFor(view: View, card: Card, day: Day, portionMin: Min | n
   const more = moreFor(view, day, load.loadMin)
   if (more?.kind === 'more' && fitsIn(look(apply(view.world, setToday(view, more.freeMin, day)), view.now), card, day, portionMin)) out.push(more)
   if (cap.ceil > cap.min && load.loadMin <= cap.ceil + TOLERANCE) {
-    out.push({ kind: 'push', tomorrowLessMin: nextLess(view, day, load.loadMin) })
+    out.push({ kind: 'push', lessMin: nextLess(view, day, load.loadMin), payDay: payDayOf(view, day) })
   }
   const pay = borrowGain(view, day, cap.ceil)
   if (pay.length) out.push({ kind: 'borrow', payDays: pay })

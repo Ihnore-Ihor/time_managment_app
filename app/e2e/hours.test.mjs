@@ -210,3 +210,23 @@ test('перше знайомство: «Не знаю» і «Щотижня і�
     await ctx.close()
   }
 })
+
+test("п'ятничне понад метр повертає понеділок, і всі екрани кажуть саме про нього", { timeout: 40_000 }, async () => {
+  for (const [lang, w] of [['uk', { take: 'Усе одно взяти', mon: 'у понеділок метр коротший на 40 хв', bar: 'У понеділок метр коротший на 40 хв', eve: /тож у понеділок він коротший/, why: 'У пʼятницю взято понад метр: мінус 40 хв' }], ['en', { take: 'Take it anyway', mon: 'the ruler is 40 min shorter on Monday', bar: 'The ruler is 40 min shorter on Monday', eve: /so it's shorter on Monday/, why: 'Friday went past the ruler: minus 40 min' }]]) {
+    const { page: p, ctx } = await person(b, 'phone', { at: Date.parse('2026-12-25T09:00:00+02:00'), lang })
+    await visit(p, site.url); await own(p); await data(p, a => a.act([{ table: 'me', id: 'me', set: { free: [345, 345, 345, 345, 345, 0, 0] } }]))
+    await data(p, a => {
+      const [x, y] = [a.capture('Креслення')[0], a.capture('Листи')[0]]
+      for (const [id, m] of [[x, 200], [y, 80]]) a.edit(id, { estimateMin: m, timebox: true })
+      a.putOn(x, { sure: true }); a.putOn(y, { sure: true }); a.bar({ ...a.ui.bar, open: true, more: true })
+    })
+    await bar(p).getByText(w.mon).waitFor();
+    await press(p, new RegExp(w.take), '.tc-bar[data-open]')
+    await bar(p).getByText(w.bar).waitFor();
+    await data(p, a => { a.bar(null); a.noteDone('x', 280); a.endDay() }); await p.getByText(w.eve).waitFor();
+    await saved(p); await p.evaluate(() => jump(72 * 3600_000)); await p.reload(); await p.waitForSelector('#app'); await data(p, a => { a.over(null); a.go('day'); a.bar({ k: 'why' }) })
+    await bar(p).getByText(w.why).waitFor();
+    assert.deepEqual(p.errors, [])
+    await ctx.close()
+  }
+})

@@ -1,7 +1,7 @@
 /** Екрани на весь зріст: одна справа, мало сил, вечір, кістка в горлі, спуск, повернення. Тло дає верф. */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  addDays, capacityOf, dayRec, dropDates, endOf, eventDay, forecastOf, goalState, isAhead, isEventOn, kindOf, liveCards, scoreOf, spentOn, timer, welcome, cleanStart,
+  addDays, capacityOf, dayRec, dropDates, endOf, eventDay, forecastOf, goalState, isAhead, isEventOn, kindOf, liveCards, payDayOf, scoreOf, spentOn, timer, welcome, cleanStart,
   placementId, type Card, type Id,
 } from '@app/rules'
 import { app, local, useApp, type Over } from '../data/app.ts'
@@ -92,8 +92,9 @@ export function Low({ over }: { over: Extract<Over, { k: 'low' }> }) {
 
 export function Evening() {
   const { view } = useApp(), rec = dayRec(view.world, view.day), end = endOf(view, view.day), over = end.overMin, tomorrow = addDays(view.day, 1), rest = kindOf(view, tomorrow) !== 'work'
-  // Борг за сьогодні правила рахують від повного метра: у втомі чи після вчорашнього перебору завтра коротшим не стає.
-  const less = capacityOf(view, tomorrow).parts.reduce((sum, p) => (p.why === 'yesterday' || p.why === 'fire' ? sum - p.min : sum), 0)
+  // Перебір повертає перший робочий день: у пʼятницю це понеділок. Борг правила рахують від повного метра, тож у втомі він коротшим не стає.
+  const pay = payDayOf(view, view.day) ?? tomorrow, back = onDay(pay, view.day)
+  const less = capacityOf(view, pay).parts.reduce((sum, p) => (p.why === 'yesterday' || p.why === 'fire' ? sum - p.min : sum), 0)
   // У пʼятницю ввечері наступним є понеділок: на вихідний програма нічого не планує.
   const next = nextDays(tomorrow, 7).find(d => kindOf(view, d) === 'work') ?? tomorrow
   const planned = (view.byDay.get(next) ?? []).filter(p => p.offAt === null).map(p => view.world.cards[p.cardId]!)
@@ -108,8 +109,8 @@ export function Evening() {
     <Screen name={t('Вечір', 'Evening')} cls="eve" delay={calm() || rec.closedAt === null || view.now.at - rec.closedAt > 5000 ? 0 : 700}>
       <h2 data-first tabIndex={-1}>{t('На сьогодні все', `That's all for today`)}</h2>
       {done.length ? <ul>{done.map(c => <li key={c.id}>{c.title}{c.state !== 'done' && <small>, {dur(spentOn(view, c.id, view.day))}</small>}</li>)}</ul> : <p>{t('День без дощок теж день.', 'A day without planks is still a day.')}</p>}
-      <p>{over > 10 ? less > 0 ? t(`Понад метр вийшло ${dur(over)}, тож завтра він коротший.`, `You went ${dur(over)} past the ruler, so tomorrow's is shorter.`) : rest ? t(`Понад метр вийшло ${dur(over)}. Завтра вихідний.`, `You went ${dur(over)} past the ruler. Tomorrow is a day off.`) : t(`Понад метр вийшло ${dur(over)}. Решта знов у воді.`, `You went ${dur(over)} past the ruler. The rest is back in the water.`)
-        : less > 0 ? t(`Решта знов у воді. Завтра метр коротший на ${dur(less)}.`, `The rest is back in the water. Tomorrow's ruler is ${dur(less)} shorter.`) : rest ? t('Решта знов у воді. Завтра вихідний.', 'The rest is back in the water. Tomorrow is a day off.') : t('Решта знов у воді. Завтра буде чистий аркуш.', 'The rest is back in the water. Tomorrow starts with a clean sheet.')}</p>
+      <p>{over > 10 ? less > 0 ? t(`Понад метр вийшло ${dur(over)}, тож ${back} він коротший.`, `You went ${dur(over)} past the ruler, so it's shorter ${back}.`) : rest ? t(`Понад метр вийшло ${dur(over)}. Завтра вихідний.`, `You went ${dur(over)} past the ruler. Tomorrow is a day off.`) : t(`Понад метр вийшло ${dur(over)}. Решта знов у воді.`, `You went ${dur(over)} past the ruler. The rest is back in the water.`)
+        : less > 0 ? t(`Решта знов у воді. ${cap(back)} метр коротший на ${dur(less)}.`, `The rest is back in the water. The ruler is ${dur(less)} shorter ${back}.`) : rest ? t('Решта знов у воді. Завтра вихідний.', 'The rest is back in the water. Tomorrow is a day off.') : t('Решта знов у воді. Завтра буде чистий аркуш.', 'The rest is back in the water. Tomorrow starts with a clean sheet.')}</p>
       {events.length > 0 && <p className="fw">{t('Завтра: ', 'Tomorrow: ')}{events.map(c => (c.at!.noHour || eventDay(view.world, c.at!) !== tomorrow ? c.title : `${hhmm(c.at!.min)} ${c.title}`)).join(', ')}.</p>}
       {first && !said && (
         <form className="morrow" onSubmit={e => { e.preventDefault(); app.tomorrowFirst(first.id, step.trim(), next); setSaid(true) }}>

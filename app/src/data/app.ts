@@ -2,7 +2,7 @@
 import {
   accept, another, apply, borrow, capacityOf, closeDay, dayBroke, dayRec, dayState, endOf, finish, fixSession, forecastOf, forgotten, freeToday, goalOf, laterDay, leftOf, letGo,
   look, lowPower, newCard, newDirection, newGoal, openDay, opponent, place, placementId, powerBack, releaseGoal, reopen, restore, resumeTrips, running, said, sleep, sleepGoal, start, staysAwake, stop, stuckBecause,
-  calendarDay, clockOf, eventDay, eventEnd, isAhead, isLive, later, morningItems, nextLess, setBell, setEvent, swap, timer, tomorrowBell, undo, waitFor, weekOf, weekState, welcome, woken, cut, addDays, placeMany, noteDone, deadlines, liveCards, scoreOf, setOutside, setToday,
+  calendarDay, clockOf, eventDay, eventEnd, isAhead, isLive, later, morningItems, nextLess, payDayOf, setBell, setEvent, swap, timer, tomorrowBell, undo, waitFor, weekOf, weekState, welcome, woken, cut, addDays, placeMany, noteDone, deadlines, liveCards, scoreOf, setOutside, setToday,
   answered, around, askAbout, asks, estimated, hazeAsk, isNews, link, notYet, scout, soon, tell, waitOn,
   order, setBefore, setGap, untie,
   askLeft, awayHits, comeBack, enough, firstPace, firstTurn, metToday, partly, setPace, tellLeft,
@@ -676,10 +676,10 @@ export class App {
     const changes = r.changes.map(c => (c.table === 'placements' && c.id === placementId(id, day)
       ? { ...c, set: { ...c.set, at: at !== null ? atFor(rows, id, at, view.now.at) : was && was.offAt === null ? was.at : view.now.at } } as Change : c))
     this.toDay()
-    const lessTomorrow = o.push ? nextLess(view, day, r.loadMin) : 0
+    const pay = payDayOf(view, day), less = o.push && pay ? nextLess(view, day, r.loadMin) : 0
     this.act(changes, t(`Покладено ${toDay(day, view.day)}`, `Planned ${toDay(day, view.day)}`))
     this.landed(id)
-    if (lessTomorrow) { this.bar({ k: 'note', title: day > view.day ? t(`Метр наступного дня коротший на ${dur(lessTomorrow)}`, `The next day's ruler is ${dur(lessTomorrow)} shorter`) : t(`Завтрашній метр коротший на ${dur(lessTomorrow)}`, `Tomorrow's ruler is ${dur(lessTomorrow)} shorter`), text: day > view.day ? t('Аркуш узяв більше, ніж відміряно. Наступний день це поверне.', 'The sheet took more than was measured. The next day pays it back.') : t('Аркуш узяв більше, ніж відміряно. Завтра він це поверне.', 'The sheet took more than was measured. It pays that back tomorrow.') }); return }
+    if (pay && less) { this.bar({ k: 'note', title: t(`${cap(onDay(pay, view.day))} метр коротший на ${dur(less)}`, `The ruler is ${dur(less)} shorter ${onDay(pay, view.day)}`), text: t(`Аркуш узяв більше, ніж відміряно. ${cap(onDay(pay, view.day))} він це поверне.`, `The sheet took more than was measured. It pays that back ${onDay(pay, view.day)}.`) }); return }
     this.bar(null)
     if (day === view.day) this.speak(opponent(this.view, { at: 'placed', cardId: id }))
   }

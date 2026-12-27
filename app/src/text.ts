@@ -168,8 +168,11 @@ export function askWords(world: World, ask: Ask, now: Day): [string, string] {
   }
 }
 
-/** Чому метр сьогодні саме такий. onHand: скільки всього часу на справи; fewer: пар і роботи того дня менше, ніж завжди. */
-export function capReason(why: CapWhy, min: Min, onHand: Min = 0, fewer = true): string {
+/** Чому метр сьогодні саме такий. onHand: скільки всього часу на справи; fewer: пар і роботи того дня менше, ніж завжди; from: день, який узяв понад метр. */
+export function capReason(why: CapWhy, min: Min, onHand: Min = 0, fewer = true, from?: Day, now?: Day): string {
+  // Минулу пʼятницю в понеділок звуть днем тижня, а не числом: для цього дивимось на неї з позавчора від неї самої.
+  const ago = from && now ? daysBetween(from, now) : 1, at = from && ago > 1 ? addDays(from, -2) : now
+  const past = ago === 1 || !from ? t('Учора', 'Yesterday') : cap(t(onDay(from, at!), plainDay(from, at!)))
   const h = dur(min), less = t(`мінус ${dur(-min)}`, `minus ${dur(-min)}`)
   switch (why) {
     case 'usual': return t(`Звичайний день: ${h}, це 70 % часу на справи`, `A usual day: ${h}, that's 70% of your time for tasks`)
@@ -182,8 +185,8 @@ export function capReason(why: CapWhy, min: Min, onHand: Min = 0, fewer = true):
     case 'rest': return t(`Вихідний. До ${h} можна без питань`, `Day off. Up to ${h} is fine, no questions asked`)
     case 'off': return t(`День поза роботою. До ${h} можна без питань`, `A day away from work. Up to ${h} is fine, no questions asked`)
     case 'borrowed': return t(`Позичений день: ${h}`, `A borrowed day: ${h}`)
-    case 'fire': return t(`Учора горіло: ${less}`, `Yesterday was an emergency: ${less}`)
-    case 'yesterday': return t(`Учора взято понад метр: ${less}`, `Yesterday went past the ruler: ${less}`)
+    case 'fire': return t(`${past} горіло: ${less}`, `${past} was an emergency: ${less}`)
+    case 'yesterday': return t(`${past} взято понад метр: ${less}`, `${past} went past the ruler: ${less}`)
     case 'quiet': return t(`Тихий тиждень: ${less}`, `A quiet week: ${less}`)
     case 'low': return t(`Мало сил: ${less}`, `Low energy: ${less}`)
     case 'evening': return t(`Вечір близько: ${less}`, `Evening is close: ${less}`)
