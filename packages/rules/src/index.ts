@@ -23,7 +23,7 @@ export {
   STUCK_NEXT, stop, stuckBecause, timer, waitFor, woken,
   type Cut, type CutAs, type Finished, type Part, type Said, type Started, type StuckNext, type TimerState,
 } from './timer.ts'
-export { dateAhead, releaseGoal, sleepGoal, staysAwake, wakeful } from './asleep.ts'
+export { aboard, dateAhead, launchGoal, releaseGoal, sleepGoal, staysAwake, wakeful } from './asleep.ts'
 export { canWake, deadlines, goalDates, goalState, setGoal, sharesOf, type DirectionState, type DueRisk, type GoalState } from './goals.ts'
 export {
   anchorOf, chained, dated, dayOf, dueBehind, freed, isMonth, isSeason, isStep, laterThan, linksOf, monthSpan, newWhen, nextMonth, openedAt, readyFor, ripe, seasonOf, seasonSpan, tied, waiting, waits, whenKind,
