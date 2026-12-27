@@ -3,13 +3,14 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { sound } from './sound.ts'
 import { app, KEEP_MS, local, useApp } from '../data/app.ts'
 import { t } from '@app/lang'
+import type { PartId } from '../guide/entries.ts'
 
 export function Act({ children, note, main, onClick, disabled, autoFocus, type = 'button' }: { children: ReactNode; note?: ReactNode; main?: boolean; onClick?: () => void; disabled?: boolean; autoFocus?: boolean; type?: 'button' | 'submit' }) {
   return <button type={type} className={main ? 'act main' : 'act'} onClick={onClick} disabled={disabled} autoFocus={autoFocus}><span>{children}</span>{note && <small>{note}</small>}</button>
 }
 
 /** Розділ налаштувань. */
-export const Part = ({ title, children }: { title: string; children: ReactNode }) => <section className="part"><h3>{title}</h3>{children}</section>
+export const Part = ({ title, id, children }: { title: string; /** Щоб довідник міг показати саме сюди. */ id?: PartId; children: ReactNode }) => <section className="part" data-part={id}><h3 tabIndex={id && -1}>{title}</h3>{children}</section>
 
 /** Складаний метр: знак Майстра. */
 export const RuleMark = () => (
@@ -26,14 +27,15 @@ export function Master({ children }: { children: ReactNode }) {
 }
 
 /** Паперовий діалог на рідному <dialog>: фокус, Esc і пастка для клавіатури від браузера. */
-export function Dialog({ title, onClose, children, wide, foot, className = '', scroll }: { /** Діалог лише з текстом: гортати його має й клавіатура. */ scroll?: boolean; title: string; onClose: () => void; children: ReactNode; wide?: boolean; foot?: ReactNode; className?: string }) {
+export function Dialog({ title, onClose, onEsc, children, wide, foot, className = '', scroll }: { /** Esc робить лише крок назад, коли є куди. */ onEsc?: () => void; /** Діалог лише з текстом: гортати його має й клавіатура. */ scroll?: boolean; title: string; onClose: () => void; children: ReactNode; wide?: boolean; foot?: ReactNode; className?: string }) {
   const ref = useRef<HTMLDialogElement>(null), id = useId()
-  const close = useRef(onClose)
-  close.current = onClose
+  const close = useRef(onClose), esc = useRef(onEsc)
+  close.current = onClose; esc.current = onEsc
   useEffect(() => {
     const d = ref.current!
     if (!d.open) d.showModal()
-    const cancel = (e: globalThis.Event) => { e.preventDefault(); close.current() }
+    // Другий Esc поспіль браузер може не дати спинити: тоді вікно зачиняється зовсім.
+    const cancel = (e: globalThis.Event) => { const step = e.cancelable && esc.current; e.preventDefault(); (step || close.current)() }
     d.addEventListener('cancel', cancel)
     return () => { d.removeEventListener('cancel', cancel); d.close() }
   }, [])

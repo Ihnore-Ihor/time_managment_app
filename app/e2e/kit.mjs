@@ -1,7 +1,9 @@
 /** Спільне для наскрізних перевірок: сервер зі збіркою app/dist, браузер, зсунутий годинник, дії людини. */
-import { createReadStream, existsSync, statSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+import { cpSync, createReadStream, existsSync, mkdtempSync, rmSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
 import { extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -27,6 +29,27 @@ export async function serve(root = DIST) {
   site.url = `http://127.0.0.1:${server.address().port}/`
   site.stop = () => new Promise(ok => { server.closeAllConnections(); server.close(ok) })
   return site
+}
+
+const SERVER = fileURLToPath(new URL('../../server', import.meta.url))
+export const noServer = !existsSync(join(SERVER, 'node_modules/wrangler')) && 'спершу npm ci у теці server'
+/** Справжній сервер програми на цьому компʼютері: з входом, пристроями й запрошеннями. Код власника TEST-0000-TEST. */
+export async function backend() {
+  const dir = mkdtempSync(join(tmpdir(), 'plavnyk-sync-')), site = join(dir, 'site')
+  cpSync(DIST, site, { recursive: true }); cpSync(join(SERVER, 'public/_headers'), join(site, '_headers'))
+  // Кілька тестів піднімають свої сервери водночас: порти в кожного вільні, а хто все ж зіткнувся, той пробує ще раз.
+  const free = () => new Promise(done => { const s = createServer().listen(0, () => { const { port } = s.address(); s.close(() => done(port)) }) })
+  let log = ''
+  for (let turn = 0; turn < 3; turn++) {
+    const [port, inspector] = [await free(), await free()], url = `http://localhost:${port}/`
+    let over = false
+    const server = spawn(process.execPath, [join(SERVER, 'node_modules/wrangler/bin/wrangler.js'), 'dev', '--local', '--port', String(port), '--inspector-port', String(inspector), '--assets', site, '--persist-to', join(dir, 'state'), '--var', 'OWNER_CODE:TEST-0000-TEST'], { cwd: SERVER, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } })
+    server.stdout.on('data', d => (log += d)); server.stderr.on('data', d => (log += d)); server.on('exit', () => { over = true })
+    const kill = async () => { try { process.kill(-server.pid, 'SIGTERM') } catch {} await new Promise(r => setTimeout(r, 300)) }
+    for (let i = 0; i < 160 && !over; i++) { if (await fetch(`${url}api/health`).then(r => r.ok, () => false)) return { url, stop: async () => { await kill(); rmSync(dir, { recursive: true, force: true }) } }; await new Promise(r => setTimeout(r, 250)) }
+    await kill()
+  }
+  rmSync(dir, { recursive: true, force: true }); throw new Error(`сервер не піднявся\n${log.slice(-1500)}`)
 }
 
 // LANG: без нього Chromium у контейнері не може назвати файл кирилицею.
@@ -92,3 +115,8 @@ export const settled = (p, was) => p.waitForFunction(was => {
   if (old !== window.lastSpot) return false
   return { key, at: `${l.ch}:${l.step}`, say, spot, note: box(c), told: !!c.querySelector('.act.main') }
 }, was, { polling: 90, timeout: 6000 }).then(h => h.jsonValue())
+
+/** Відкрита програма питає сервер раз на хвилину; тут не чекаємо, а кличемо звірку самі. */
+export const ask = p => data(p, a => void a.db.live.sync.engine.sync())
+export const until = async (p, title) => p.waitForFunction(t => { const a = window.plavnyk; window.asked = (window.asked ?? 0) + 1; if (window.asked % 5 === 0) void a.db.live.sync.engine.sync(); return Object.values(a.db.world().cards).some(c => c.title === t) }, title, { timeout: 12_000, polling: 200 })
+  .catch(async () => { throw new Error(`«${title}» не дійшло: ${await data(p, a => JSON.stringify(a.db.live.sync.engine.status()))}, ${await p.locator('dialog').innerText().catch(() => '')}`.slice(0, 500)) })

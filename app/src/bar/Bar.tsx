@@ -493,7 +493,7 @@ function Why() {
       {(busy > 0 || outside !== null) && <label className="free-now"><span>{t(`Скільки ${when} забирають пари чи робота?`, `How much do classes or your job take ${when}?`)}</span>
         <HourPick value={busy} zero={t('нічого', 'none')} can={m => canSetOutside(view, m, day)} onPick={m => app.setOutside(m, day)} /></label>}
       {today && worked > 0 && <S>{auto && view.limits.pushesPer7 > 0 ? t('Додати можна не більше, ніж лишилось до кінця дня.', `You can add no more than what's left of the day.`) : t('Після початку роботи метр можна лише вкоротити.', 'Once work has started, the ruler can only get shorter.')}</S>}</>}
-    <Acts><Act onClick={() => app.over({ k: 'settings' })}>{t('Звичні години', 'Usual hours')}</Act><Act onClick={shut}>{t('Зрозуміло', 'Got it')}</Act></Acts>
+    <Acts><Act onClick={() => app.over({ k: 'settings', at: 'hours' })}>{t('Звичні години', 'Usual hours')}</Act><Act onClick={shut}>{t('Зрозуміло', 'Got it')}</Act></Acts>
   </>
 }
 

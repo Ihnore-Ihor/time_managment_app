@@ -29,7 +29,7 @@ test('«Покажи» робить кожен крок саме, «Вийти»
   await saved(p)
   const now = await world(p)
   // Один розділ, вихід посеред нього.
-  await press(p, 'Як користуватись'); await press(p, 'Спробувати: Коли не влазить', 'dialog')
+  await press(p, 'Як користуватись'); await hit(p, '[data-sec=start]'); await press(p, 'Спробувати: Коли не влазить', 'dialog')
   was = (await settled(p, '')).key; await hit(p, '.coach .act'); await settled(p, was)
   await press(p, 'Вийти', '.coach')
   await p.locator('dialog.guide').waitFor()
@@ -64,7 +64,7 @@ test('новачок: плавання зі знайомства веде наз
 test('клавіатура: увесь розділ без миші', async () => {
   const { page: p, ctx } = await person(b, 'desk')
   await visit(p, site.url); await own(p); await data(p, a => a.capture('Моя справа 20 хв'))
-  await p.locator('body').press('?'); await p.locator('dialog.guide').waitFor()
+  await p.locator('body').press('?'); await p.locator('dialog.guide').waitFor(); await hit(p, '[data-sec=start]')
   await p.getByRole('button', { name: 'Спробувати: Робити й закривати' }).focus(); await p.keyboard.press('Enter')
   let was = ''
   for (let i = 0; i < 9; i++) {

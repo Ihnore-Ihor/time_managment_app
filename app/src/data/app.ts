@@ -16,6 +16,7 @@ import { heard, type Heard } from './heard.ts'
 import { parseThoughts, type Choice } from './parse.ts'
 import { HOME, HOME_NAMES, HOUSE, named } from './home.ts'
 import { atFor, rowsOf } from './sheet.ts'
+import type { PartId, Spot } from '../guide/entries.ts'
 import { CHAPTERS, stepsOf } from '../lesson/chapters.ts'
 import { lessonWorld } from '../lesson/world.ts'
 import { chooseLang, openLang } from '../ui/lang.ts'
@@ -83,7 +84,8 @@ export type Over =
   | { k: 'welcome' }
   | { k: 'review' }
   | { k: 'sort' }
-  | { k: 'settings' }
+  /** at: частина, до якої перегорнути; back: де людина була в довіднику, звідки прийшла. */
+  | { k: 'settings'; at?: PartId; back?: Spot }
   | { k: 'card'; id: Id }
   | { k: 'goal'; id: Id | null }
   /** Перед тим, як приспати ціль, у якій є справи з власною датою. */
@@ -93,7 +95,7 @@ export type Over =
   /** Перед спуском: у човні ще є незроблене. */
   | { k: 'aboard'; id: Id }
   | { k: 'forgot'; id: Id }
-  | { k: 'help' }
+  | ({ k: 'help' } & Spot)
 
 export interface Slip { n: number; text: string; undo: boolean; act?: { label: string; run: () => void } }
 
@@ -322,7 +324,7 @@ export class App {
     this.undos = back.undos
     this.day = back.day
     if (this.ui.over?.k === 'help' && !guide) this.ui.over = null
-    if (guide) this.ui.over = { k: 'help' }
+    if (guide && this.ui.over?.k !== 'help') this.ui.over = { k: 'help', at: 'start' }
     if (!this.ui.over) this.shutOver()
     this.tick()
   }
@@ -788,7 +790,8 @@ export class App {
     this.act(borrow(this.view, null, pay, bar.day), t('День позичено у відпочинку', 'Day borrowed from your rest'))
     if (!bar.id) this.bar(null)
     else if (bar.start) this.startCard(bar.id)
-    else this.putOn(bar.id, { day: bar.day, at: bar.at, sure: true })
+    // День уже позичено саме під це, тож другого «усе одно взяти» не питаємо.
+    else this.putOn(bar.id, { day: bar.day, at: bar.at, sure: true, push: true })
   }
 
   /** Зняти з дня. Інша справа на її місце лише пропонується. */
