@@ -22,8 +22,8 @@ export interface Capacity {
   homeMin: Min
   /** Скільки разів цього тижня ще можна взяти понад межу. */
   pushesLeft: number
-  /** Перша частина є початком, решта поправками зі знаком. */
-  parts: { why: CapWhy; min: Min }[]
+  /** Перша частина є початком, решта поправками зі знаком. from: який день узяв понад межу, коли метр коротший через нього. */
+  parts: { why: CapWhy; min: Min; from?: Day }[]
 }
 
 export function kindOf(view: View, day: Day): DayKind {
@@ -186,12 +186,50 @@ function pushed(view: View, day: Day): boolean {
   return (view.byDay.get(day) ?? []).some(p => p.over && p.offWhy !== 'back' && p.offWhy !== 'swap')
 }
 
-/** На скільки коротшим стане наступний день, якщо цього зробити стільки. 0: він і так вихідний, або цей день повертають інакше. */
+/** Перебір повертає звичайний робочий день: вихідний і так короткий, а за позичений платить окремий відпочинок. */
+const pays = (view: View, day: Day): boolean => kindOf(view, day) === 'work' && !dayRec(view.world, day).borrowed
+
+/** Котрий день поверне перебір цього: перший робочий після нього. null: перерва така довга, що сама є відпочинком. */
+export function payDayOf(view: View, day: Day): Day | null {
+  for (let i = 1; i <= view.limits.awayDays; i++) if (pays(view, addDays(day, i))) return addDays(day, i)
+  return null
+}
+
+interface Debt { over: Min; fire: boolean; from: Day | null }
+
+/**
+ * Що повертає цей день: перебір за вчора, а після вихідних ще й за останній робочий день перед ними.
+ * Кожен перебір повертають один раз. skip: рахувати, ніби того дня зайвого не було.
+ */
+function debtOf(view: View, day: Day, skip?: Day): Debt {
+  const debt: Debt = { over: 0, fire: false, from: null }
+  let most = 0
+  for (let i = 1; i <= view.limits.awayDays; i++) {
+    const d = addDays(day, -i)
+    if (d !== skip) {
+      // Для днів попереду вважаємо, що сьогоднішній план збудеться.
+      const over = d === view.day && !dayRec(view.world, d).borrowed ? Math.max(overOf(view, d), loadOf(view, d).loadMin - base(view, d).min) : overOf(view, d)
+      const fire = !!dayRec(view.world, d).fireId
+      if (over > 0) debt.over += over
+      if (fire && !debt.fire || over > most && !debt.fire) debt.from = d
+      most = Math.max(most, over)
+      debt.fire ||= fire
+    }
+    if (pays(view, d)) break
+  }
+  return debt
+}
+
+/** Межа після боргу: не менше половини, а після «горить» рівно половина. */
+const afterDebt = (view: View, min: Min, d: Debt): Min =>
+  Math.min(min, d.fire ? min * view.limits.carryFloor : Math.max(min * view.limits.carryFloor, min - d.over))
+
+/** На скільки коротшим стане день, що поверне перебір (`payDayOf`), якщо цього зробити стільки. 0: повертати нема чого або нема коли. */
 export function nextLess(view: View, day: Day, loadMin: Min): Min {
-  const next = addDays(day, 1), over = Math.max(overOf(view, day), loadMin - base(view, day).min)
-  if (over <= 0 || dayRec(view.world, day).borrowed || dayRec(view.world, next).borrowed || kindOf(view, next) !== 'work') return 0
-  const min = weekRec(view.world, weekOf(next)).quiet ? r5(base(view, next).min * 0.5) : base(view, next).min
-  return Math.max(0, min - r5(Math.max(min * view.limits.carryFloor, min - over)))
+  const pay = payDayOf(view, day), over = Math.max(overOf(view, day), loadMin - base(view, day).min)
+  if (over <= 0 || !pay || dayRec(view.world, day).borrowed) return 0
+  const min = weekRec(view.world, weekOf(pay)).quiet ? r5(base(view, pay).min * 0.5) : base(view, pay).min, rest = debtOf(view, pay, day)
+  return Math.max(0, r5(afterDebt(view, min, rest)) - r5(afterDebt(view, min, { ...rest, over: rest.over + over })))
 }
 
 export function pushesLeft(view: View, day: Day): number {
@@ -208,19 +246,14 @@ export function capacityOf(view: View, day: Day = view.day): Capacity {
   const b = base(view, day)
   const parts: Capacity['parts'] = [{ why: kind === 'rest' && rec.kind === null && rec.free === null && usualFree(view, day) > 0 ? 'run' : b.why, min: b.min }]
   let min = b.min
-  const cutTo = (why: CapWhy, to: Min) => {
+  const cutTo = (why: CapWhy, to: Min, from?: Day) => {
     const t = r5(to)
-    if (t < min) { parts.push({ why, min: t - min }); min = t }
+    if (t < min) { parts.push({ why, min: t - min, ...(from && { from }) }); min = t }
   }
   if (kind === 'work' && !rec.borrowed && weekRec(view.world, weekOf(day)).quiet) cutTo('quiet', min * 0.5)
-  if (kind === 'work' && !rec.borrowed) {
-    const prev = addDays(day, -1)
-    // Для завтра вважаємо, що сьогоднішній план збудеться.
-    const over = prev === view.day && !dayRec(view.world, prev).borrowed
-      ? Math.max(overOf(view, prev), loadOf(view, prev).loadMin - base(view, prev).min)
-      : overOf(view, prev)
-    if (dayRec(view.world, prev).fireId) cutTo('fire', min * L.carryFloor)
-    else if (over > 0) cutTo('yesterday', Math.max(min * L.carryFloor, min - over))
+  if (pays(view, day)) {
+    const debt = debtOf(view, day)
+    if (debt.from) cutTo(debt.fire ? 'fire' : 'yesterday', afterDebt(view, min, debt), debt.from)
   }
   if (rec.low) cutTo('low', b.min * L.lowShare)
   const endsAt = rec.endsAt ?? view.world.me.endsAt

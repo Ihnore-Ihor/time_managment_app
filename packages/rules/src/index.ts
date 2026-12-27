@@ -10,7 +10,7 @@ export {
   type Stage, type View,
 } from './view.ts'
 export {
-  capacityOf, countedOn, dayState, freeOn, homeOn, kindOf, loadOf, needOn, nextLess, outsideOf, overOf, unsaidFree, usualFree, weekHours,
+  capacityOf, countedOn, dayState, freeOn, homeOn, kindOf, loadOf, needOn, nextLess, outsideOf, overOf, payDayOf, unsaidFree, usualFree, weekHours,
   type Capacity, type CapWhy, type DayKind, type DayState, type Level, type OnDay,
 } from './capacity.ts'
 export { eveningOf, guessOf, guessOn, isAuto, isGuess, mostFree, savedFree, tillEvening, type Guess } from './guess.ts'

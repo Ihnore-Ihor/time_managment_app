@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  addDays, anchorOf, canSetOutside, canSetToday, capacityOf, canWaitOn, chained, clockOf, dayBroke, dayRec, dayState, daysBetween, estimated, eventDay, forecastOf, freeOn, freeToday, guessOf, isAuto, isGuess, isLive, isLong, isOpen, kindOf, leftOf, loadOf, metToday, monthSpan, morningItems, noticePrefs, opened, outsideOf, paceState, placementId, pressing, proposeDay, returnsOf, rhythm, seasonOf, seasonSpan, sizeOn, spentOn, tomorrowBell, unsaidFree, usualFree, waits, weekHours, weekday,
+  addDays, anchorOf, canSetOutside, canSetToday, capacityOf, canWaitOn, chained, clockOf, dayBroke, dayRec, dayState, daysBetween, estimated, eventDay, forecastOf, freeOn, freeToday, guessOf, isAuto, isGuess, isLive, payDayOf, isLong, isOpen, kindOf, leftOf, loadOf, metToday, monthSpan, morningItems, noticePrefs, opened, outsideOf, paceState, placementId, pressing, proposeDay, returnsOf, rhythm, seasonOf, seasonSpan, sizeOn, spentOn, tomorrowBell, unsaidFree, usualFree, waits, weekHours, weekday,
   type Ask, type Card, type Day, type Id, type Option, type Pick, type Rest, type Span,
 } from '@app/rules'
 import { app, isToday, placeOf, shownDay, useApp, type Bar as BarState } from '../data/app.ts'
@@ -261,17 +261,17 @@ function Size({ card, stay }: { card: Card; stay: boolean }) {
 /* ---------- не влазить ---------- */
 
 function OptionAct({ o, card, day, main }: { o: Option; card: Card; day: Day; main?: boolean }) {
-  const { view } = useApp(), go = () => app.choose(o)
+  const { view } = useApp(), go = () => app.choose(o), pay = payDayOf(view, day)
   switch (o.kind) {
     case 'swap': return <Act main={main} onClick={go} note={t(`звільнить ${dur(o.freesMin)}`, `frees ${dur(o.freesMin)}`)}>{t(`Зняти ${o.cardIds.map(id => `«${view.world.cards[id]?.title}»`).join(' і ')}`, `Take off ${o.cardIds.map(id => `“${view.world.cards[id]?.title}”`).join(' and ')}`)}</Act>
     case 'bite': return <Act main={main} onClick={go} note={t('решта лишиться у воді', 'the rest stays in the water')}>{t(`Шматок на ${dur(o.portionMin)}`, `A ${dur(o.portionMin)} piece`)}</Act>
     case 'pace': return <Act main={main} onClick={go} note={t(`решта на ${count(Math.max(1, o.days - 1), ['день', 'дні', 'днів'], ['day', 'days'])}`, `the rest over ${count(Math.max(1, o.days - 1), ['день', 'дні', 'днів'], ['day', 'days'])}`)}>{t(`Потроху, ${dur(o.portionMin)}`, `Little by little, ${dur(o.portionMin)}`)}</Act>
     case 'cut': return <Act main={main} onClick={go} note={t(`${onDay(day, view.day)} лише перша частина`, `only the first part ${onDay(day, view.day)}`)}>{t('Розпиляти', 'Cut up')}</Act>
     case 'more': return <Act main={main} onClick={go} note={t(`близько ${dur(o.freeMin)} на справи`, `about ${dur(o.freeMin)} for tasks`)}>{cap(t(`${onDay(day, view.day)} часу більше`, `there's more time ${onDay(day, view.day)}`))}</Act>
-    case 'push': return <Act main={main} onClick={go} note={o.tomorrowLessMin < 5 ? undefined : day > view.day ? t(`метр наступного дня коротший на ${dur(o.tomorrowLessMin)}`, `the next day's ruler is ${dur(o.tomorrowLessMin)} shorter`) : t(`завтра метр коротший на ${dur(o.tomorrowLessMin)}`, `tomorrow's ruler is ${dur(o.tomorrowLessMin)} shorter`)}>{t('Усе одно взяти', 'Take it anyway')}</Act>
+    case 'push': return <Act main={main} onClick={go} note={o.lessMin < 5 || !o.payDay ? undefined : t(`${onDay(o.payDay, view.day)} метр коротший на ${dur(o.lessMin)}`, `the ruler is ${dur(o.lessMin)} shorter ${onDay(o.payDay, view.day)}`)}>{t('Усе одно взяти', 'Take it anyway')}</Act>
     case 'later': return <Act main={main} onClick={go} note={o.portionMin ? t(`шматок на ${dur(o.portionMin)}`, `a ${dur(o.portionMin)} piece`) : card.due && daysBetween(o.day, card.due) >= 0 && daysBetween(o.day, card.due) < 7 ? dueWord(card.due, view.day) : t('там є місце', `there's room`)}>{cap(toDay(o.day, view.day))}</Act>
     case 'borrow': return <Act main={main} onClick={go} note={t('інший день стане вихідним', 'another day becomes a day off')}>{t('Позичити день', 'Borrow a day')}</Act>
-    case 'fire': return <Act main={main} onClick={go} note={t('завтра лише половина метра', 'only half a ruler tomorrow')}>{t('Горить, мушу зараз', `It's urgent, must do it now`)}</Act>
+    case 'fire': return <Act main={main} onClick={go} note={pay ? t(`${onDay(pay, view.day)} лише половина метра`, `only half a ruler ${onDay(pay, view.day)}`) : undefined}>{t('Горить, мушу зараз', `It's urgent, must do it now`)}</Act>
   }
 }
 
@@ -482,7 +482,7 @@ function Why() {
   const worked = Math.round(st.workedMin), trip = view.world.cards[view.away.get(day) ?? '']
   return <>
     <T>{today ? t('Сьогоднішній метр', `Today's ruler`) : t('Метр цього дня', `This day's ruler`)}: {dur(c.min)}</T>
-    <ul className="parts">{c.parts.map((p, i) => <li key={i}>{p.why === 'off' && trip ? t(`Ці дні забирає «${trip.title}». До ${dur(p.min)} можна без питань`, `“${trip.title}” takes these days. Up to ${dur(p.min)} is fine, no questions asked`) : capReason(p.why, p.min, freeOn(view, day), freeOn(view, day) > usualFree(view, day))}</li>)}
+    <ul className="parts">{c.parts.map((p, i) => <li key={i}>{p.why === 'off' && trip ? t(`Ці дні забирає «${trip.title}». До ${dur(p.min)} можна без питань`, `“${trip.title}” takes these days. Up to ${dur(p.min)} is fine, no questions asked`) : capReason(p.why, p.min, freeOn(view, day), freeOn(view, day) > usualFree(view, day), p.from, view.day)}</li>)}
       {c.parts[0]!.why === 'guess' && <li>{past.days ? t(`Програма рахує це з того, як минули схожі дні. Поки їх ${past.days}`, `The app works this out from how similar days went, ${past.days} so far`) : t('Поки що це початкове число. Програма підправить його, коли побачить кілька твоїх днів', `For now it's just a starting number. The app will adjust it after seeing a few of your days`)}</li>}
       {st.cards.some(x => x.heavyMin > 0) && <li>{t('Третя важка справа займає в півтора раза більше місця', 'A third heavy task takes up one and a half times the space')}</li>}
       {worked > 0 && <li>{t(`Уже зроблено ${dur(worked)}`, `${dur(worked)} already done`)}</li>}
