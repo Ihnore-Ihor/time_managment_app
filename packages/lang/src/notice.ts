@@ -1,5 +1,5 @@
 /** Слова сповіщень. Одні для програми й для сервера. Жодного докору, оклику й лічби невиконаного. */
-import type { Notice, NoticeItem } from '../../rules/src/notices.ts'
+import { morningItems, type Notice, type NoticeItem } from '../../rules/src/notices.ts'
 import { eventDay, eventEnd, instantAt, isLong } from '../../rules/src/event.ts'
 import type { View } from '../../rules/src/view.ts'
 import { atTime, cap, date, dur, hhmm, onDay, plainDay, spanWords } from './days.ts'
@@ -51,6 +51,14 @@ function askLine(view: View, i: NoticeItem, name: string): string {
   }
 }
 
+/** «Завтра о 10:00», «Строк завтра»: про що нагадування, яке людина попросила за стільки-то днів. Порожньо: звичайне нагадування з годиною. */
+function ownLine(view: View, n: Pick<Notice, 'cardId' | 'items'>): string {
+  const card = view.world.cards[n.cardId!]!, i = n.items[0] ?? (card.bell ? undefined : morningItems(view).find(x => x.own && x.cardId === n.cardId))
+  if (!i) return ''
+  if (i.why === 'event') return `${cap(onDay(i.day, view.day))}${card.at!.noHour ? '' : ` ${atTime(card.at!.min)}`}`
+  return i.day === view.day ? t('Строк сьогодні', 'Due today') : t(`Строк ${onDay(i.day, view.day)}`, `Due ${plainDay(i.day, view.day)}`)
+}
+
 /** Рядки ранкового списку. */
 export function noticeLines(view: View, n: Pick<Notice, 'items'>): string[] {
   const lines = n.items.slice(0, n.items.length > LINES + 1 ? LINES : LINES + 1).map(i => itemLine(view, i)), more = n.items.length - lines.length
@@ -78,7 +86,7 @@ export function noticeText(view: View, n: Pick<Notice, 'kind' | 'cardId' | 'item
       return { title: head, body: names && card!.firstStep ? `${body}. ${short(card!.firstStep)}` : body }
     }
     case 'bell': return names
-      ? { title, body: card!.firstStep ? short(card!.firstStep) : t('Твоє нагадування', 'Your reminder') }
+      ? { title, body: [ownLine(view, n), card!.firstStep ? short(card!.firstStep) : ''].filter(Boolean).join('. ') || t('Твоє нагадування', 'Your reminder') }
       : { title: t('Твоє нагадування', 'Your reminder'), body: t('Назва в програмі', 'Open the app to see it') }
     case 'day': {
       if (!names) return { title: t('На сьогодні', 'For today'), body: t('Є що згадати. Назви в програмі', 'A few things to keep in mind. Open the app to see them') }

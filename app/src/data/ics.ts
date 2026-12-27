@@ -16,7 +16,14 @@ function fold(line: string): string {
   }
   return [...out, cur].join('\r\n ')
 }
-const alarm = (min: number, text: string) => ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(text)}`, `TRIGGER:${min ? `-PT${min}M` : 'PT0M'}`, 'END:VALARM']
+/** min від'ємне: після початку, тобто того самого дня зранку. */
+const alarm = (min: number, text: string) => ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(text)}`, `TRIGGER:${min > 0 ? '-' : ''}PT${Math.abs(min)}M`, 'END:VALARM']
+/** Подія чи строк на весь день починається опівночі, а нагадують зранку: за стільки днів, скільки просила людина, без її слова напередодні. */
+const mornings = (view: View, card: Card): number[] => {
+  const { morningMin } = noticePrefs(view.world)
+  if (card.remind && card.at && !card.at.noHour) return card.remind.map(m => m + card.at!.roadMin - card.at!.min)
+  return card.remind ? [...new Set(card.remind.map(m => Math.floor(m / 1440)))].map(d => d * 1440 - morningMin) : [1440 - 9 * 60]
+}
 
 const WEEK = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU']
 /** Ритм мовою календарів. Число, якого в місяці немає, стає останнім його днем, тож 29–31 просимо «останній із можливих». */
@@ -36,7 +43,7 @@ export function calendarFile(view: View, card: Card): string | null {
   const many: boolean = isLong(view.world, card.at)
   if (card.at && (card.at.noHour || many)) { // відомий лише день або їх кілька: подія на весь день
     when = [`DTSTART;VALUE=DATE:${date(card.at.day)}`, `DTEND;VALUE=DATE:${date(addDays(card.at.to && card.at.to > card.at.day ? card.at.to : card.at.day, 1))}`, ...(card.repeat ? [rrule(card.repeat)] : [])]
-    leads = [15 * 60]
+    leads = mornings(view, card)
   } else if (card.at) {
     const start = at(card.at)
     const long = Math.max(5, card.estimateMin ?? Math.max(60, min))
@@ -50,7 +57,7 @@ export function calendarFile(view: View, card: Card): string | null {
     leads = [0]
   } else if (card.due) {
     when = [`DTSTART;VALUE=DATE:${date(card.due)}`, `DTEND;VALUE=DATE:${date(addDays(card.due, 1))}`]
-    leads = [15 * 60] // о девʼятій напередодні: день починається опівночі
+    leads = mornings(view, card)
   } else return null
   return [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Plavnyk//UK', 'BEGIN:VEVENT', `UID:${card.id}@plavnyk`, `DTSTAMP:${utc(view.now.at)}`, ...when,
