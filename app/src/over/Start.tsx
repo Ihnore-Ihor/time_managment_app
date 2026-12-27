@@ -46,7 +46,7 @@ export function Start() {
         <div className="acts"><Act main onClick={() => setStep(2)}>{t('Далі', 'Next')}</Act><Act onClick={() => setStep(0)}>{t('Назад', 'Back')}</Act></div></div>}
       {step === 2 && <form className="start-in" onSubmit={e => { e.preventDefault(); finish(true) }}><h2>{t('Що зараз у голові?', `What's on your mind?`)}</h2>
         <p>{t('По одному на рядок, без порядку. Час наприкінці програма зрозуміє сама.', 'One per line, in any order. The app understands a time at the end.')}</p>
-        <textarea autoFocus rows={6} value={text} onChange={e => setText(e.target.value)} placeholder={t(`Подзвонити мамі 15 хв\nНаписати вступ 1 год\nКвитки додому до пʼятниці`, `Call mom 15 min\nWrite the intro 1 h\nTickets home by Friday`)} aria-label={t('Думки, по одній на рядок', 'Thoughts, one per line')} />
+        <textarea autoFocus rows={6} value={text} onChange={e => setText(e.target.value)} placeholder={t(`Подзвонити мамі завтра о 18:00\nНаписати вступ 1 год\nКвитки додому до пʼятниці`, `Call mom tomorrow at 6 pm\nWrite the intro 1 h\nTickets home by Friday`)} aria-label={t('Думки, по одній на рядок', 'Thoughts, one per line')} />
         <div className="acts"><Act main type="submit">{text.trim() ? t('У воду', 'Into the water') : t('До аркуша', 'To the sheet')}</Act><Act onClick={() => setStep(1)}>{t('Назад', 'Back')}</Act></div></form>}
     </div>
   )
