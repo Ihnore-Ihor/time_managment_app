@@ -2,7 +2,7 @@
 import {
   accept, another, apply, borrow, capacityOf, closeDay, dayBroke, dayRec, dayState, endOf, finish, fixSession, forecastOf, forgotten, freeToday, goalOf, laterDay, leftOf, letGo,
   look, lowPower, newCard, newDirection, newGoal, openDay, opponent, place, placementId, powerBack, releaseGoal, reopen, restore, running, said, sleep, sleepGoal, start, staysAwake, stop, stuckBecause,
-  calendarDay, clockOf, eventDay, eventEnd, isAhead, later, morningItems, nextLess, setBell, setEvent, swap, timer, tomorrowBell, undo, waitFor, weekOf, weekState, welcome, woken, cut, addDays, placeMany, noteDone, deadlines, liveCards, scoreOf, setOutside, setToday,
+  calendarDay, clockOf, eventDay, eventEnd, isAhead, isLive, later, morningItems, nextLess, setBell, setEvent, swap, timer, tomorrowBell, undo, waitFor, weekOf, weekState, welcome, woken, cut, addDays, placeMany, noteDone, deadlines, liveCards, scoreOf, setOutside, setToday,
   answered, around, askAbout, asks, estimated, hazeAsk, isNews, link, notYet, scout, soon, tell, waitOn,
   askLeft, awayHits, comeBack, enough, firstPace, firstTurn, metToday, partly, setPace, tellLeft,
   type Ask, type Card, type Change, type Clock, type Day, type Direction, type Finished, type Goal, type Happening, type Id, type Min, type Move, type Now, type Option, type Outcome, type Pace, type Pick, type Repeat, type Rest, type Rough, type Said, type Span, type StuckWhy, type View, type World,
@@ -943,7 +943,7 @@ export class App {
   reopenDay(): void {
     const view = this.view, rec = dayRec(view.world, view.day)
     if (rec.closedAt === null) { this.over(null); return }
-    const back = (view.byDay.get(view.day) ?? []).filter(p => p.offAt === rec.closedAt).map((p): Change => ({ table: 'placements', id: p.id, set: { offAt: null, offWhy: null } }))
+    const back = (view.byDay.get(view.day) ?? []).filter(p => p.offAt === rec.closedAt && isLive(view.world, view.world.cards[p.cardId]!, view.day)).map((p): Change => ({ table: 'placements', id: p.id, set: { offAt: null, offWhy: null } }))
     this.act([{ table: 'days', id: view.day, set: { closedAt: null } }, ...back])
     this.over(null)
   }
@@ -995,11 +995,11 @@ export class App {
       const order = `a${String(i).padStart(2, '0')}`, title = d.title.trim()
       changes.push(d.fresh ? newDirection(now, d.id, gid, title, { order }) : { table: 'directions', id: d.id, set: { title, order } })
     })
-    // Відсік прибрали, а справи з нього лишаються в човні: переходять до сусіднього.
+    // Відсік прибрали, а справи з нього лишаються в човні, і зроблені дошки теж: переходять до сусіднього.
     for (const d of Object.values(world.directions).filter(d => d.goalId === gid && !kept.some(x => x.id === d.id))) {
       const i = dirs.findIndex(x => x.id === d.id), near = kept.findLast(x => dirs.findIndex(y => y.id === x.id) < i && !x.fresh) ?? kept[0]
       if (d.state !== 'done') changes.push({ table: 'directions', id: d.id, set: { state: 'done' } })
-      if (near) for (const c of Object.values(world.cards)) if (c.directionId === d.id && ['open', 'waiting', 'sleeping'].includes(c.state)) changes.push({ table: 'cards', id: c.id, set: { directionId: near.id } })
+      if (near) for (const c of Object.values(world.cards)) if (c.directionId === d.id && c.state !== 'released' && c.state !== 'split') changes.push({ table: 'cards', id: c.id, set: { directionId: near.id } })
     }
     this.act(changes, id ? t('Ціль змінено', 'Goal updated') : t('Кіль закладено', 'Keel laid'))
     this.set({ boat: gid, sec: null })
