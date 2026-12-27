@@ -431,10 +431,12 @@ export function smaller(view: View, cardId: Id, title?: string): Change[] {
   const card = view.world.cards[cardId]
   if (!card) return []
   const now = card.estimateMin ?? 45
-  const less = (n: Min) => [240, 120, 60, 30, 15].find(s => s < n) ?? 15
+  const less = (n: Min) => [240, 120, 60, 30, 15, 10, 5].find(s => s < n) ?? n
   // У справі «по годині щодня» меншою стає щоденна частка.
   if (card.pace?.min && (!card.estimateMin || !card.due)) return [touch(view, cardId, { pace: { ...card.pace, min: less(card.pace.min) }, ...(title?.trim() ? { title: title.trim() } : {}) })]
-  return [touch(view, cardId, { estimateMin: less(now), estimateRange: null, left: null, ...(title?.trim() ? { title: title.trim() } : {}) })]
+  // Почате міряють тим, що лишилось: нова оцінка всієї справи могла б його й збільшити.
+  if (card.left) return [touch(view, cardId, { left: { min: less(card.left.min), spent: Math.round(view.spent.get(cardId) ?? 0), by: 'min' }, ...(title?.trim() ? { title: title.trim() } : {}) })]
+  return [touch(view, cardId, { estimateMin: less(now), estimateRange: null, ...(title?.trim() ? { title: title.trim() } : {}) })]
 }
 
 /* ---------- Чому буксує ---------- */
