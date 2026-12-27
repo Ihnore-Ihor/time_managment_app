@@ -1,5 +1,5 @@
 import { capacityOf, countedOn, homeOn } from './capacity.ts'
-import { borrowDays, canFire, doneInWeek, laterFor, moreFor, place, placementId, setEvent, type Option } from './day.ts'
+import { borrowGain, canFire, doneInWeek, laterFor, moreFor, place, placementId, setEvent, type Option } from './day.ts'
 import { mostFree } from './guess.ts'
 import { eventDay, moveEvent, nextTurn } from './event.ts'
 import { PIECE, sizeOn, tellLeft, type Rest } from './pace.ts'
@@ -77,7 +77,7 @@ function shutOptions(view: View, card: Card): Option[] {
   const more = moreFor(view, view.day, countedOn(view, view.day) + Math.min(leftOf(view, card), 60))
   if (more?.kind === 'more') out.push({ kind: 'more', freeMin: mostFree(view, view.day) })
   if (canFire(view)) out.push({ kind: 'fire' })
-  const pay = borrowDays(view)
+  const pay = borrowGain(view, view.day, countedOn(view, view.day))
   if (pay.length) out.push({ kind: 'borrow', payDays: pay })
   if (!out.length) out.push({ kind: 'later', day: addDays(view.day, 1) })
   return out
