@@ -325,7 +325,7 @@ export class App {
   private present = (): void => {
     this.here = true
     if (this.isDemo || this.ui.lesson || dayRec(this.view.world, this.view.day).seen || isBare(this.view.world)) return
-    this.db.apply(openDay(this.view))
+    this.db.apply(openDay(this.view), true)
   }
 
   private tick = (): void => {
@@ -343,7 +343,7 @@ export class App {
     const w = this.view.world
     if (isBare(w)) { this.set({ over: { k: 'start' } }); return }
     const back = welcome(this.view)
-    this.db.apply(openDay(this.view).filter(c => this.here || c.table !== 'days'))
+    this.db.apply(openDay(this.view).filter(c => this.here || c.table !== 'days'), true)
     this.seen = null
     const view = this.view
     const lost = forgotten(view)[0]
