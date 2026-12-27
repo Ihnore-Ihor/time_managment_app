@@ -141,7 +141,8 @@ function base(view: View, day: Day): { min: Min; why: CapWhy; home: Min } {
   const rec = dayRec(view.world, day)
   const kind = kindOf(view, day)
   // У вихідний побуту вміщається стільки ж, скільки в звичайний день; роботи лише restMin.
-  if (kind !== 'work') return { min: L.restMin, why: kind, home: kind === 'rest' ? Math.max(0, r5(L.freeWork * L.share) - L.restMin) : 0 }
+  // Коли того дня все ж є робота поза програмою, разом із нею він не довший за звичайний день.
+  if (kind !== 'work') return { min: Math.max(L.crumbs, Math.min(L.restMin, L.dayAll - outsideOf(view, day))), why: kind, home: kind === 'rest' ? Math.max(0, r5(L.freeWork * L.share) - L.restMin) : 0 }
   if (rec.borrowed) return { min: r5(borrowedMax(view, day) * L.share), why: 'borrowed', home: 0 }
   const own = freeOn(view, day) * L.share
   const room = squeeze(view, day, own)
