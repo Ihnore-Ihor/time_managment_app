@@ -567,6 +567,17 @@ describe("дії", () => {
     await claude.call("add_tasks", same);
     await server.shift(0);
     expect((await claude.call("list_tasks")).total).toBe(2);
+
+    // Так само з пунктами, відсіками, розпилом на дрібне й відпрацьованим часом.
+    const id = second.added[0].id, goal = Object.keys(mac.world.world().goals)[0];
+    const parts = ["Знайти", "Порівняти"].map((title) => ({ title, estimate_min: 5 }));
+    for (const [name, args] of [
+      ["update_task", { id, add_steps: ["паспорт"] }], ["split_task", { id, parts }], ["update_goal", { id: goal, add_sections: ["б"] }],
+      ["set_task_status", { id, status: "partly_done", actual_min: 20, left: "about_half" }],
+    ] as const) expect(await claude.call(name, args)).toEqual(await claude.call(name, args));
+    const [task] = (await claude.call("list_tasks")).tasks.filter((each: any) => each.id === id);
+    expect(task).toMatchObject({ spent_min: 20, steps: [{ title: "паспорт" }, { title: "Знайти" }, { title: "Порівняти" }] });
+    expect((await claude.call("list_goals")).goals[0].sections).toHaveLength(2);
   });
 
   test("четверта ціль чекає, доки людина вибере", async () => {
@@ -574,6 +585,14 @@ describe("дії", () => {
     const { goal, note } = await claude.call("add_goal", { title: "Четверта", sections: ["Початок"] });
     expect([goal.state, note]).toEqual(["asleep", expect.stringContaining("three goals")]);
     expect(await claude.call("update_goal", { id: goal.id, state: "active" })).toContain("The person chooses");
+
+    // Програму кілька днів не відкривали: Claude бачить те саме, що побачила б людина, відкривши її зараз.
+    const ago = (n: number) => new Date(Date.parse(today) - n * DAY).toISOString().slice(0, 10);
+    await mac.put([
+      newCard(mac.world.world(), mac.now(), "daily", "Ліки", { repeat: { everyDays: 1, from: "calendar" }, due: ago(4) }),
+      newCard(mac.world.world(), mac.now(), "trip", "Похід", { at: { day: ago(4), to: ago(2), min: 720, roadMin: 0, noHour: true } }),
+    ]);
+    expect((await claude.call("list_tasks")).tasks).toMatchObject([{ id: "daily", due: today }]);
   });
 
   test("усі дії змінити, розділити й перенести", async () => {

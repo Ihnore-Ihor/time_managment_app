@@ -3,7 +3,7 @@
  * сервера. Він бачить той самий світ, кличе ті самі правила й надсилає зміни
  * тим самим шляхом, що й телефон. Окремого входу до даних немає.
  */
-import { apply, look, rollEvents, type View } from "../../packages/rules/src/index.ts";
+import { apply, look, rollDay, type View } from "../../packages/rules/src/index.ts";
 import { newId, sha256Text } from "../../packages/sync/src/bytes.ts";
 import type { Op, SyncResponse } from "../../packages/sync/src/protocol.ts";
 import type { Commit, Snapshot, Storage } from "../../packages/sync/src/storage.ts";
@@ -81,7 +81,7 @@ export class Desk {
     if (typeof args === "string") return say(args, true);
 
     // Лише для дій, що додають: повтор решти нічого не подвоює.
-    const key = tool.adds ? await sha256Text(`${name}:${input}`) : null;
+    const key = tool.adds === true || tool.adds?.(args) ? await sha256Text(`${name}:${input}`) : null;
     const before = key && this.room.answered(key);
     if (before) return say(before);
 
@@ -109,8 +109,8 @@ export class Desk {
     const world = this.store!.world();
     const now = { at: this.store!.store.now(), zone: world.me.zone ?? zone };
     const view = look(world, now);
-    // Програму могли не відкривати тиждень: щотижневий урок усе одно вже наступний.
-    const moved = rollEvents(world, view.day);
+    // Програму могли не відкривати тиждень: щотижневий урок усе одно вже наступний, а поїздка скінчилась.
+    const moved = rollDay(world, view.day, now.at);
     return moved.length > 0 ? look(apply(world, moved), now) : view;
   }
   private forget(): void {
