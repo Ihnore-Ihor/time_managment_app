@@ -9,7 +9,7 @@
 import {
   addDays, anchorOf, apply, around, awayHits, canBefore, canWaitOn, canWake, chained, cut, dayRec, dayState, daysBetween, deadlines, energyOf, enough, estimated, eventDay, eventDays, eventEnd, finish, firstPace, firstTurn,
   forecastOf, freed, goalDates, goalOf, goalState, hazeAsk, instantAt, isEventOn, isGuess, isLive, isLong, laterDay, leftOf, linksOf, look, metToday, minuteOfDay, needOn, newCard, newDirection, newGoal, noteDone, onDays, opened, paceState,
-  partly, perWeek, place, placementId, portionOf, proposeDay, readyFor, reopen, repeatOf, repeatRoot, restore, roughOf, running, scoreOf, setBefore, setEvent, setGap, setPace, sizeOn, sleep, sleepGoal, soon, staysAwake, surface, takeOff, tell, tellLeft, tie, turnDay, waitFor, waiting, waitOn, waits, weekday, woken,
+  partly, perWeek, place, placementId, portionOf, proposeDay, readyFor, reopen, repeatOf, repeatRoot, restore, roughOf, running, scoreOf, setBefore, setEvent, setGap, setPace, sizeOn, sleep, sleepGoal, soon, staysAwake, wakeful, surface, takeOff, tell, tellLeft, tie, turnDay, waitFor, waiting, waitOn, waits, weekday, woken,
   type AskWhy, type Card, type Change, type Clock, type Day, type Goal, type Happening, type Id, type Min, type NewId, type Option, type Repeat, type Rest, type Rough, type View,
 } from "../../packages/rules/src/index.ts";
 import { hhmm } from "../../packages/lang/src/days.ts";
@@ -238,6 +238,16 @@ function goalInfo(view: View, goal: Goal): object {
     sections: state.directions.filter((d) => d.direction.state !== "done")
       .map((d) => tidy({ id: d.direction.id, title: d.direction.title, open_tasks: d.open, done_tasks: d.done })),
   });
+}
+
+/**
+ * Справи приспаних цілей, які щойно стали на день. Людина відклала ціль свідомо, тож Claude робить, що просили,
+ * але каже про це. Те, що має власну дату, не засинає разом із ціллю, і попереджати про нього нема чого.
+ */
+function asleepOn(view: View, cardIds: readonly Id[]): object {
+  const tasks = [...new Set(cardIds)].map((each) => view.world.cards[each]!).filter((card) => goalOf(view.world, card)?.state === "asleep" && !wakeful(view, card) && plannedOn(view, card.id).length > 0)
+    .map((card) => { const goal = goalOf(view.world, card)!; return { id: card.id, title: card.title, goal_id: goal.id, goal: goal.title }; });
+  return tasks.length > 0 ? { goal_is_asleep: { tasks, tell_the_person: "They put this goal to sleep, so the app keeps quiet about its tasks and will not remind about these. They are on the day as asked. Say so, and ask whether to wake the goal (update_goal, state: active) or to take them off the day." } } : {};
 }
 
 // ── Як класти на день ────────────────────────────────────────────────────
@@ -692,6 +702,7 @@ export const TOOLS: readonly Tool[] = [
             return tidy({ id: taskId, title: card.title, forecast_min: card.state === "done" ? null : forecastOf(after, card).min, little_by_little: card.pace && paceInfo(after, card), ...note });
           }),
           ...stepsOf(after, (tasks as Args[]).map((task) => made.get(task)!.id)),
+          ...asleepOn(after, (tasks as Args[]).map((task) => made.get(task)!.id)),
           days: daysOf(after, (tasks as Args[]).flatMap((task) => (task["done"] ? view.day : task["event"] ? daysFrom(view, readEvent(task["event"])) : task["day"]))),
         }),
       };
@@ -784,13 +795,13 @@ export const TOOLS: readonly Tool[] = [
       if (args["due_before"] === null) steps.add(setBefore(steps.view, card.id, null));
       const wrong = args["due_before"] ? putBefore(steps, card.id, args["due_before"]["id"], args["due_before"]["days"], "due_before") : null;
       if (wrong) return wrong;
-      return { changes: steps.changes, data: (after) => tidy({ task: taskInfo(after, after.world.cards[card.id]!), ...note, days: event && daysOf(after, daysFrom(after, event)) }) };
+      return { changes: steps.changes, data: (after) => tidy({ task: taskInfo(after, after.world.cards[card.id]!), ...note, ...(args["section_id"] && asleepOn(after, [card.id])), days: event && daysOf(after, daysFrom(after, event)) }) };
     },
   },
   {
     name: "move_tasks",
     title: { uk: "Перенести справи", en: "Move tasks" },
-    description: "Plans tasks on a day, moves them to another day, or takes them off the plan with day: null. Moving an event to another day reschedules the event at the same hour. Each move is applied only if the task fits the day's limit; the answer says what moved and, for the rest, why not and what can be done. Moves run in order, so take something off first to make room.",
+    description: "Plans tasks on a day, moves them to another day, or takes them off the plan with day: null. Moving an event to another day reschedules the event at the same hour. Each move is applied only if the task fits the day's limit; the answer says what moved and, for the rest, why not and what can be done. If a task's goal is asleep, goal_is_asleep says so: tell the person. Moves run in order, so take something off first to make room.",
     input: object({
       moves: list(object({
         id: id("Task id."),
@@ -820,7 +831,7 @@ export const TOOLS: readonly Tool[] = [
           out.push(tidy({ id: card.id, title: card.title, planned_on: move["day"], portion_min: steps.view.world.placements[placementId(card.id, move["day"])]?.portionMin }));
         } else out.push({ id: card.id, title: card.title, not_moved: laid.why, options: laid.options });
       }
-      return { changes: steps.changes, data: (after) => ({ moves: out, days: daysOf(after, days) }) };
+      return { changes: steps.changes, data: (after) => ({ moves: out, ...asleepOn(after, (moves as Args[]).filter((move) => move["day"] && after.world.cards[move["id"]]).map((move) => move["id"])), days: daysOf(after, days) }) };
     },
   },
   {

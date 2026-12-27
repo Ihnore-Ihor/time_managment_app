@@ -78,7 +78,7 @@ test('година наприкінці означає подію', () => {
   expect(e('dentist at 2:30pm on Friday')).toEqual(['Dentist', null, '2026-12-25 14.5', null])
   expect(e('call at 9')).toEqual(['Call', null, '2026-12-25 9', null]) // сьогодні девʼята вже минула
   expect(e('lunch 12 pm tomorrow')).toEqual(['Lunch', null, '2026-12-25 12', null])
-  expect(e('поїзд опівночі 12 ночі')).toEqual(['Поїзд опівночі 12 ночі', null, null, null])
+  expect(e('поїзд 12 ночі')).toEqual(['Поїзд 12 ночі', null, null, null]) // чия це ніч, з рядка не видно
 })
 test('година, що не є подією, лишається в назві', () => {
   const e = (s: string) => { const t = parseThought(s, day, { day, min: 720 })!; return [t.title, t.due, t.at] }

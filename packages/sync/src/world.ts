@@ -135,15 +135,16 @@ export class WorldStore {
   }
 
   private write(tx: Tx<WorldSchema>, change: Change): void {
+    const how = change.byRule ? { byItself: true } : undefined;
     if (change.table !== "cards") {
-      tx.set(change.table, change.id, change.set as never);
+      tx.set(change.table, change.id, change.set as never, how);
       return;
     }
     const { checks, ...set } = change.set;
     tx.set("cards", change.id, {
       ...set,
       ...(checks && checksToFields(checks, tx.get("cards", change.id))),
-    });
+    }, how);
   }
 
   /** Тексти, які чекають на вибір людини. */

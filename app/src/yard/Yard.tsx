@@ -2,10 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { dayState, forecastOf, goalDates, goalState, liveCards, type Card, type Goal, type Id, type View } from '@app/rules'
 import { Sea, preloadVolume, type Beat, type Goal as Boat, type Hit, type Label, type SeaData, type Station } from '@promysel/fish3d'
 import { Hull, useStage, useTarget } from '@app/cards'
-import { app, dirsOf, goalsOf, named, placeOf, useApp } from '../data/app.ts'
+import { app, dirsOf, goalsOf, named, placeOf, releasedOf, useApp } from '../data/app.ts'
 import { sectionOf, wordOf } from '../data/cards.ts'
+import { NO_CHOICE } from '../data/heard.ts'
 import { boatOf, currentBoat, harbourOf } from '../data/sea.ts'
 import { count, date, dur } from '../text.ts'
+import { HeardRow, useHeard } from '../ui/Heard.tsx'
 import { calm } from '../ui/motion.ts'
 import { sound } from '../ui/sound.ts'
 import { useTheme } from '../ui/theme.ts'
@@ -114,10 +116,11 @@ function YardUi({ goal, harbour, open }: { goal: Goal | null; harbour: boolean; 
   if (!open) return <div className="yard-ui"><button type="button" className="strip" onClick={() => app.go('yard')}><span>{t('Верф', 'Shipyard')}</span>{aim}<small>{goal?.title ?? (harbour ? t('Гавань', 'Harbor') : t('Порожній стапель', 'Empty slipway'))}</small></button></div>
   const goals = goalsOf(world), pick = (boat: Id) => app.set({ boat, sec: null, bar: null, sel: null })
   const dir = ui.sec && world.directions[ui.sec] ? named(world.directions[ui.sec]) : null
-  const asleep = goalsOf(world, 'asleep'), moored = goalsOf(world, 'done').length
+  const asleep = goalsOf(world, 'asleep'), gone = releasedOf(world), moored = goalsOf(world, 'done').length
+  const list = (name: string, l: Goal[]) => l.length > 0 && <li><b>{name}</b>{l.map(g => <button key={g.id} type="button" onClick={() => app.over({ k: 'goal', id: g.id })}>{g.title}</button>)}</li>
   return (
     <div className={dir ? 'yard-ui in-sec' : 'yard-ui'}>
-      {harbour ? <header className="boat-head"><h2>{t('Гавань', 'Harbor')}</h2><p>{moored ? t('Тут стоять цілі, які вже на воді.', 'Goals that are already afloat.') : asleep.length ? t('Приспані цілі чекають тут. Вибери назву, щоб розбудити.', 'Sleeping goals wait here. Pick a name to wake one.') : t('Перший човен прийде сюди, коли ти спустиш його на воду.', 'Your first boat comes here once you launch it.')}</p></header>
+      {harbour ? <header className="boat-head"><h2>{t('Гавань', 'Harbor')}</h2><p>{moored ? t('Тут стоять цілі, які вже на воді.', 'Goals that are already afloat.') : asleep.length ? t('Приспані цілі чекають тут. Вибери назву, щоб розбудити.', 'Sleeping goals wait here. Pick a name to wake one.') : gone.length ? t('Відпущені цілі лишаються тут. Вибери назву, щоб повернути.', 'Goals you let go stay here. Pick a name to bring one back.') : t('Перший човен прийде сюди, коли ти спустиш його на воду.', 'Your first boat comes here once you launch it.')}</p></header>
         : goal ? <GoalHead goal={goal} />
           : <header className="boat-head"><h2>{t('Порожній стапель', 'Empty slipway')}</h2><p>{t('Ціль тут росте човном: кожна зроблена справа стає дошкою.', 'A goal grows here as a boat: every task you finish becomes a plank.')}</p><button type="button" className="plate" onClick={() => app.over({ k: 'goal', id: null })}>{t('Закласти першу ціль', 'Lay down your first goal')}</button></header>}
       {aim}
@@ -128,10 +131,10 @@ function YardUi({ goal, harbour, open }: { goal: Goal | null; harbour: boolean; 
             const dirs = dirsOf(world, g.id), fill = dirs.map(d => { const l = inDirection(view, d.id); return l.length ? l.filter(c => c.state === 'done').length / Math.max(3, l.length) : 0 })
             return <button key={g.id} type="button" aria-current={!harbour && goal?.id === g.id ? 'true' : undefined} onClick={() => pick(g.id)}>{g.kind === 'base' ? <span className="pier" aria-hidden="true" /> : <Hull className="hull" of={dirs.length} fill={fill} />}<span>{g.title}</span></button>
           })}
-          {(moored > 0 || goals.length > 0 || asleep.length > 0) && <button type="button" className="to-harbour" aria-current={harbour ? 'true' : undefined} onClick={() => pick('harbour')}><span className="sailmark" aria-hidden="true"><svg viewBox="0 0 34 40" width="34" height="40"><path fill="currentColor" d="M6 5 28 3 30 23 5 25Z" /><path fill="#6b5340" d="M16 1h2.500v28H16zM3 29h28l-4 8H7z" /></svg></span><span>{t('Гавань', 'Harbor')}</span></button>}
+          {(moored > 0 || goals.length > 0 || asleep.length > 0 || gone.length > 0) && <button type="button" className="to-harbour" aria-current={harbour ? 'true' : undefined} onClick={() => pick('harbour')}><span className="sailmark" aria-hidden="true"><svg viewBox="0 0 34 40" width="34" height="40"><path fill="currentColor" d="M6 5 28 3 30 23 5 25Z" /><path fill="#6b5340" d="M16 1h2.500v28H16zM3 29h28l-4 8H7z" /></svg></span><span>{t('Гавань', 'Harbor')}</span></button>}
           <button type="button" onClick={() => app.over({ k: 'goal', id: null })}><span className="keel" aria-hidden="true"><svg viewBox="0 0 34 40" width="34" height="40"><path fill="none" stroke="currentColor" strokeWidth="2.500" d="M17 6V26M7 16H27M5 35H29" /></svg></span><span>{t('Нова ціль', 'New goal')}</span></button>
         </nav>}
-      {harbour && asleep.length > 0 && <ul className="ended"><li><b>{t('Сплять', 'Asleep')}</b>{asleep.map(g => <button key={g.id} type="button" onClick={() => app.over({ k: 'goal', id: g.id })}>{g.title}</button>)}</li></ul>}
+      {harbour && asleep.length + gone.length > 0 && <ul className="ended">{list(t('Сплять', 'Asleep'), asleep)}{list(t('Відпущені', 'Let go'), gone)}</ul>}
     </div>
   )
 }
@@ -160,16 +163,18 @@ function looseFor(view: View, title: string, goal: string): Card[] {
 }
 
 function SectionPanel({ dirId, title, goal }: { dirId: Id; title: string; goal: string }) {
-  const { view } = useApp(), [text, setText] = useState(''), [pick, setPick] = useState(false), list = inDirection(view, dirId)
+  const { view } = useApp(), [text, setText] = useState(''), [pick, setPick] = useState(false), list = inDirection(view, dirId), heard = useHeard(text)
   const loose = useMemo(() => looseFor(view, title, goal), [view, title, goal]), shown = pick ? loose : list.length ? [] : loose.slice(0, 4)
   const { ready, later } = useMemo(() => sectionOf(view, dirId), [view, dirId])
+  useEffect(() => app.on(e => { if (e.t === 'draft' && e.draft.dir === dirId) { setText(x => (x.trim() ? x : e.draft.text)); heard.setChoice(e.draft.choice ?? NO_CHOICE) } }), [dirId])
   const group = (name: string, cls: string, l: Card[], note?: (c: Card) => string) => l.length > 0 && <><h3>{name}</h3>{l.map(c => <button key={c.id} type="button" className={`row ${cls}`} onClick={() => app.select(c.id)}><span>{c.title}</span>{note?.(c) && <small>{note(c)}</small>}</button>)}</>
   const size = (c: Card) => dur(forecastOf(view, c).min), at = (p: 'plan' | 'done') => list.filter(c => placeOf(view, c) === p), done = at('done')
   return (
     <div className="panel" role="group" aria-label={title}>
       <header><h2>{title}</h2><button type="button" className="x" onClick={() => app.set({ sec: null, bar: null, sel: null })}>{t('Увесь човен', 'Whole boat')}</button></header>
-      <form className="add-here" onSubmit={e => { e.preventDefault(); if (text.trim()) { app.capture(text, { directionId: dirId }); setText('') } }}>
+      <form className="add-here" onSubmit={e => { e.preventDefault(); if (text.trim()) { app.capture(text, { directionId: dirId }, { choice: heard.choice }); setText('') } }}>
         <input type="text" value={text} onChange={e => setText(e.target.value)} placeholder={t('Нова справа сюди', 'New task here')} aria-label={t(`Нова справа: ${title}`, `New task: ${title}`)} enterKeyHint="done" />{text.trim() && <button type="submit" className="x">{t('Додати', 'Add')}</button>}
+        <HeardRow of={heard} />
       </form>
       {group(t('На аркуші', 'On the sheet'), 'paper', at('plan'), size)}{group(t('Можна взяти', 'Ready to pick up'), 'pixel', ready, size)}{group(t('Чекають своєї черги', 'Waiting their turn'), 'pixel later', later, c => wordOf(view, c) || size(c))}
       {group(t('Зроблено', 'Done'), 'wood', done.slice(-12).reverse())}{done.length > 12 && <p className="none">{t(`і ще ${count(done.length - 12, ['дошка', 'дошки', 'дощок'], ['plank', 'planks'])}`, `plus ${count(done.length - 12, ['дошка', 'дошки', 'дощок'], ['plank', 'planks'])}`)}</p>}

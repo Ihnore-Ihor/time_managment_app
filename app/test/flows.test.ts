@@ -10,11 +10,11 @@ vi.stubGlobal('document', { hidden: false, documentElement: {}, addEventListener
 vi.stubGlobal('addEventListener', () => {})
 vi.useFakeTimers()
 
-const { App, dirsOf, goalsOf } = await import('../src/data/app.ts')
+const { App, dirsOf, goalsOf, releasedOf } = await import('../src/data/app.ts')
 const { memoryDb } = await import('../src/data/db.ts')
 const { drift } = await import('../src/data/cards.ts')
 const { rowsOf } = await import('../src/data/sheet.ts')
-import { addDays, canWaitOn, canWake, emptyWorld, goalAwake, goalOf, isLive, placementId, repeatOf, running, type Card, type World } from '@app/rules'
+import { aboard, addDays, canWaitOn, canWake, emptyWorld, goalAwake, goalOf, isLive, placementId, repeatOf, running, type Card, type World } from '@app/rules'
 
 type Program = InstanceType<typeof App>
 function open(): Program {
@@ -82,10 +82,44 @@ test('справу, на якій іде годинник, відклали: г�
     expect(running(app.view.world)?.cardId).toBe(id)
   }
 })
+test('спуск із незробленим: спершу питання, «Ще не завершено» вертає все, разом зі справами', () => {
+  const app = open(), id = boat(app, 'Човник'), dir = dirsOf(app.view.world, id)[0]!.id
+  app.capture('Підписати борт', { directionId: dir }); app.capture('Друга лава', { directionId: dir })
+  const keep = named(app, 'Підписати борт').id, drop = named(app, 'Друга лава').id
+  app.launch(id)
+  expect(app.ui.over).toEqual({ k: 'aboard', id })
+  expect(app.view.world.goals[id]!.state).toBe('active')
+  app.launchWith(id, new Set([keep]))
+  expect(app.ui.over).toEqual({ k: 'launch', id })
+  expect([app.card(keep)!.directionId, app.card(drop)!.state]).toEqual([null, 'released'])
+  expect(drift(app.view, new Set()).folds.some(f => f.id === 'over')).toBe(false)
+  app.unlaunch(id)
+  expect(app.view.world.goals[id]!.state).toBe('active')
+  expect([app.card(keep)!.directionId, app.card(drop)!.state]).toEqual([dir, 'open'])
+  expect(app.ui.over).toBe(null)
+})
+test('усе зроблено: човен спускають без запитань', () => {
+  const app = open(), id = boat(app, 'Човник')
+  app.capture('Підписати борт', { directionId: dirsOf(app.view.world, id)[0]!.id })
+  app.finishCard(named(app, 'Підписати борт').id)
+  app.launch(id)
+  expect(app.ui.over).toEqual({ k: 'launch', id })
+})
+test('відпущена ціль лишається в Гавані й повертається; скасоване закладання туди не потрапляє', () => {
+  const app = open(), id = boat(app, 'Човник'), dir = dirsOf(app.view.world, id)[0]!.id
+  app.capture('Підписати борт', { directionId: dir })
+  app.letGoalGo(id)
+  expect(releasedOf(app.view.world).map(g => g.title)).toEqual(['Човник'])
+  boat(app, 'Помилка'); app.undoLast()
+  expect(releasedOf(app.view.world).map(g => g.title)).toEqual(['Човник'])
+  app.wakeGoal(id)
+  expect(releasedOf(app.view.world)).toEqual([])
+  expect(drift(app.view, new Set()).up.concat(...drift(app.view, new Set()).folds.flatMap(f => f.cards.map(c => c.at))).map(a => a.view.title)).toContain('Підписати борт')
+})
 test('ціль завершили, а справа лишилась: вода не каже, ніби вона спить', () => {
   const app = open(), id = boat(app, 'Човник'), dir = dirsOf(app.view.world, id)[0]!.id
   app.capture('Підписати борт', { directionId: dir })
-  app.launch(id)
+  app.act([{ table: 'goals', id, set: { state: 'done' } }]) // так буває, коли спустили на іншому пристрої, а справу додали тут
   const fold = drift(app.view, new Set()).folds.find(f => f.cards.some(c => c.at.view.title === 'Підписати борт'))!
   expect(fold.id).toBe('over')
   expect(fold.cards[0]!.at.view.word).toBe('ціль завершено')
@@ -122,8 +156,8 @@ test('після будь-якої послідовності дій кожна 
       goal: () => { const w = canWake(app.view); boat(app, `Ціль ${log.length}`, undefined, w.ok ? null : pick(w.active)) },
       dropDir: () => { const g = pick(goalsOf(app.view.world)); if (!g) return; const own = dirsOf(app.view.world, g.id), gone = pick(own); app.saveGoal(g.id, { title: g.title }, own.map(d => ({ id: d.id, title: d === gone ? '' : d.title }))) },
       nap: () => { const g = pick(goalsOf(app.view.world)); if (g) app.sleepGoal(g.id) },
-      wake: () => { const g = pick([...goalsOf(app.view.world, 'asleep'), ...goalsOf(app.view.world, 'done')]); if (g) { const w = canWake(app.view, g.id); app.wakeGoal(g.id, w.ok ? null : w.active[0]) } },
-      launch: () => { const g = pick(goalsOf(app.view.world)); if (g && r() < 0.4) app.launch(g.id) }, release: () => { const g = pick(goalsOf(app.view.world)); if (g && r() < 0.4) app.goalState(g.id, 'released') },
+      wake: () => { const g = pick([...goalsOf(app.view.world, 'asleep'), ...goalsOf(app.view.world, 'done'), ...releasedOf(app.view.world)]); if (g) { const w = canWake(app.view, g.id); app.wakeGoal(g.id, w.ok ? null : w.active[0]) } },
+      launch: () => { const g = pick(goalsOf(app.view.world)); if (g && r() < 0.4) app.launchWith(g.id, new Set(aboard(app.view, g.id).rest.filter(() => r() < 0.5).map(c => c.id))) }, release: () => { const g = pick(goalsOf(app.view.world)); if (g && r() < 0.4) app.letGoalGo(g.id) },
       move: with1(c => { const d = pick(dirs()); if (d) app.edit(c.id, { directionId: d.id }, 'Перекладено') }),
       endDay: () => { if (r() < 0.4) app.endDay() }, reopenDay: () => app.reopenDay(), tired: () => { if (r() < 0.4) app.tired() }, broke: () => app.broke(2),
       next: () => { vi.setSystemTime(new Date(Date.now() + (r() < 0.6 ? 24 : 3) * 3600_000)); (app as unknown as { tick(): void }).tick() },

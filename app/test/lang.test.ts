@@ -14,7 +14,7 @@ afterEach(() => setLang('uk'))
 const root = new URL('../../', import.meta.url).pathname
 const walk = (dir: string): string[] => readdirSync(dir).flatMap(f => { const p = join(dir, f); return statSync(p).isDirectory() ? walk(p) : /\.tsx?$/.test(f) ? [p] : [] })
 /** Де українське без пари навмисне: розпізнавання написаного людиною, словники, примітки в шейдерах, назви днів поряд із англійськими, консоль. */
-const FREE = new Set(['packages/fish3d/src/volume/shade.ts', 'app/src/data/parse.ts', 'app/src/data/home.ts', 'packages/sync/src/words.ts', 'packages/lang/src/index.ts'])
+const FREE = new Set(['packages/fish3d/src/volume/shade.ts', 'app/src/data/parse.ts', 'app/src/data/words.ts', 'app/src/data/home.ts', 'packages/sync/src/words.ts', 'packages/lang/src/index.ts'])
 const PAIRED: Record<string, RegExp> = {
   // Помилки для того, хто пише код, а не для людини.
   'packages/cards/src/CardStage.tsx': /./, 'packages/fish3d/src/volume/geo.ts': /./,

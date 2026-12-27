@@ -121,6 +121,15 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 .pix-btn { flex: none; height: 48px; padding: 0 14px; font: 600 22px/1 var(--pixel); background: rgb(8 20 26 / .82); color: #f3ecd8; box-shadow: 0 -3px 0 #5f938c, 0 3px 0 #5f938c, -3px 0 0 #5f938c, 3px 0 0 #5f938c; margin-left: 4px; }
 .pix-btn[aria-pressed=true] { box-shadow: 0 -3px 0 var(--lamp), 0 3px 0 var(--lamp), -3px 0 0 var(--lamp), 3px 0 0 var(--lamp); }
 .pix-btn.sort { display: block; margin: 0 0 22px 3px; background: #f0b45c; color: #2a1a08; box-shadow: 0 -3px 0 #ffd592, 0 3px 0 #a8702a, -3px 0 0 #d8983f, 3px 0 0 #d8983f; }
+/* Що зрозуміло з рядка: світле діє, темне ні. На вузьких екранах поле лежить унизу, під ним клавіатура, тож ряд стоїть над полем. */
+.heard { display: flex; flex-wrap: wrap; gap: 7px; }
+.heard button { display: flex; align-items: center; gap: 9px; text-align: left; } .heard button span { min-width: 0; overflow-wrap: anywhere; } .heard svg { flex: none; }
+.heard.pixel { position: absolute; left: 0; right: 0; top: calc(100% + 3px); padding: 12px 15px 14px; gap: 11px; background: #0f2a31; box-shadow: 0 3px 0 #5f938c; }
+.heard.pixel button { min-height: 44px; max-width: 100%; padding: 4px 12px; font: 600 21px/1.05 var(--pixel); background: #12262d; color: #f3ecd8; box-shadow: 0 -3px 0 #5f938c, 0 3px 0 #5f938c, -3px 0 0 #5f938c, 3px 0 0 #5f938c; }
+.heard.pixel button[aria-pressed=true] { background: #ddd6c1; color: #17272d; box-shadow: 0 -3px 0 #f3ecd8, 0 3px 0 #94896f, -3px 0 0 #ddd6c1, 3px 0 0 #ddd6c1; }
+#app[data-place=day]:not([data-mode=desk]) .heard.pixel { top: auto; bottom: calc(100% + 3px); box-shadow: 0 -3px 0 #5f938c; }
+#app[data-place=day]:not([data-mode=desk]):has(.heard.pixel) > .slip { bottom: calc(var(--wat) - 21px + var(--heard, 70px) + 12px); }
+.add-here .heard { flex: 1 0 100%; margin: 3px 0 6px; }
 .still { padding: 24px 0; text-align: center; font: 600 25px/1.1 var(--pixel); color: #f3ecd8; }
 .water-body { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; scroll-padding-top: 100px; clip-path: inset(90px 0 0 0); }
 .water-in { max-width: 760px; min-height: 100%; margin: 0 auto; padding: 100px 14px 110px; }
@@ -170,7 +179,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 .free-now { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 17px; color: var(--ink-2); } .free-now span { flex: 1 1 200px; } .free-now select { flex: 0 1 190px; }
 .sizes.spans button { flex-basis: 30%; padding: 4px 8px; line-height: 1.15; border-bottom-width: 3px; }
 .sizes.even { display: grid; grid-template-columns: repeat(3, 1fr); } .sizes.even .unknown { grid-column: 1 / -1; }
-.but { margin-top: 10px; } .awake { display: grid; gap: 8px; margin: 10px 0 6px; } .awake li { display: grid; padding-left: 12px; box-shadow: inset 4px 0 0 var(--brass-lo); }
+.but { margin-top: 10px; } .awake { display: grid; gap: 8px; margin: 10px 0 6px; } .awake li { display: grid; padding-left: 12px; box-shadow: inset 4px 0 0 var(--brass-lo); } .aboard { display: grid; gap: 2px; margin: 10px 0 6px; }
 .parts { display: grid; gap: 4px; font-size: 17px; }
 .parts li { padding-left: 16px; position: relative; } .parts li::before { content: ''; position: absolute; left: 0; top: .52em; width: 8px; height: 4px; background: var(--brass-lo); }
 .days-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(44px, 1fr); gap: 5px; overflow-x: auto; scrollbar-width: none; }
@@ -256,7 +265,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 .panel header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .panel h2 { font-size: 26px; }
 .x { min-height: 44px; padding: 0 12px; font-weight: 600; background: var(--sheet-2); }
-.add-here, .add-line { display: flex; gap: 8px; margin-top: 10px; }
+.add-here, .add-line { display: flex; gap: 8px; margin-top: 10px; } .add-here { flex-wrap: wrap; }
 .add-here input { flex: 1; min-width: 0; height: 48px; padding: 0 12px; border: 0; border-bottom: 2px solid var(--line-strong); background: var(--sheet-2); }
 .panel h3 { font-size: 17px; color: var(--on-sheet-2); margin: 13px 0 6px; }
 .none { color: var(--on-sheet-2); }
@@ -405,8 +414,8 @@ input[type=checkbox]:checked { background: linear-gradient(currentColor, current
 .paper-box .x { background: color-mix(in srgb, var(--paper), var(--ink) 10%); font-size: 16px; }
 .paper-box .x { min-width: 44px; text-align: center; }
 .paper-box .txt { min-height: 32px; }
-.paper-box .chip { background: color-mix(in srgb, var(--paper), var(--ink) 10%); color: var(--ink); }
-.paper-box .chip[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+.paper-box .chip, .tc-bar .heard .chip { background: color-mix(in srgb, var(--paper), var(--ink) 10%); color: var(--ink); }
+:is(.paper-box, .tc-bar .heard) .chip[aria-pressed=true] { background: var(--ink); color: var(--paper); }
 .paper-box .hintchip { background: color-mix(in srgb, var(--paper), var(--brass) 45%); justify-self: start; }
 .paper-box h3 { font-size: 20px; }
 .paper-body > div { display: grid; gap: 16px; }
