@@ -4,6 +4,7 @@ import { hereShare, isAuto } from './guess.ts'
 import { addDays, daysBetween } from './time.ts'
 import { goalAwake, isLive } from './world.ts'
 import { dueMatters, leftOf, type View } from './view.ts'
+import { dueBehind } from './when.ts'
 import type { Card, Change, Day, Direction, Goal, Id, Min } from './types.ts'
 
 export interface DirectionState {
@@ -125,7 +126,9 @@ export function deadlines(view: View, within = 28): DueRisk[] {
     if (!goalAwake(view.world, c)) continue
     if (c.at && !c.due) continue // подію наперед не зробиш, а минулу робити вже пізно
     const goal = c.directionId ? view.world.goals[view.world.directions[c.directionId]?.goalId ?? ''] : undefined
-    const due = c.due && dueMatters(view, c) ? c.due : goal?.due ?? null
+    // Справа, на яку чекає інша зі строком, має встигнути до того самого дня.
+    const behind = dueBehind(view.world, id), own = c.due && dueMatters(view, c) ? c.due : null
+    const due = behind && daysBetween(behind, view.day) <= 14 && !(own && own < behind) ? behind : own ?? goal?.due ?? null
     if (!due || daysBetween(view.day, due) > within || daysBetween(due, view.day) > 14) continue
     items.push({ due: due < view.day ? view.day : due, card: c })
   }

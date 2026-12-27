@@ -6,7 +6,7 @@ import { PIECE, sizeOn, tellLeft, type Rest } from './pace.ts'
 import { roundMin } from './forecast.ts'
 import { addDays, daysBetween, weekOf } from './time.ts'
 import { byDate, every, nextInWeek, onDays, perWeek, turnFrom } from './turns.ts'
-import { freed, newWhen, waits } from './when.ts'
+import { chained, freed, newWhen, taken, waits } from './when.ts'
 import { apply, dayRec, goalOf, isHome, isLive, newCard, repeatRoot } from './world.ts'
 import {
   forecastOf, isForgotten, leftOf, liveCards, look, running, sessionMin, spentOn, type View,
@@ -61,7 +61,7 @@ export function start(view: View, cardId: Id, newId: NewId, ask: { fire?: boolea
           // Почати раптову справу не є перебором плану; перебором стане зроблене понад межу.
           over: false, offAt: null, offWhy: null,
         },
-      }, touch(view, cardId, card.state === 'open' ? {} : { state: 'open', until: null, when: freed(card.when) }))
+      }, touch(view, cardId, taken(view.world, card, view.day)))
     }
   }
   return { ok: true, changes, wip: wipHint(view, cardId) }
@@ -181,7 +181,7 @@ export function enough(view: View, cardId: Id, newId: NewId, min?: Min): Change[
       ...(on ? {} : { id: pid, cardId, day: view.day, at: view.now.at, forecastMin: forecastOf(view, card).min, over: false }),
       portionMin: Math.max(1, Math.floor(worked)), offAt: null, offWhy: null,
     },
-  }, touch(view, cardId, card.state === 'open' ? {} : { state: 'open', until: null, when: freed(card.when) }))
+  }, touch(view, cardId, taken(view.world, card, view.day)))
   return changes
 }
 
@@ -328,10 +328,13 @@ export function noteDone(view: View, title: string, min: Min | null, newId: NewI
   return set.repeat ? [made, ...again(view, made.set as Card)] : [made]
 }
 
+/** Справа з ланцюжка вертається на своє місце в ньому: чи пора за неї братись, скаже те, що перед нею. */
+const inLine = (view: View, card: Card | undefined): boolean => !!card && !card.until && chained(view.world, card)
+
 /** Помилково закрито. Наступний раз, що з'явився від цього «Зроблено», іде геть: інакше їх стало б двоє, і вранці зник би саме цей. */
 export function reopen(view: View, cardId: Id): Change[] {
   const card = view.world.cards[cardId]
-  return [...(card ? comingOf(view, card) : []), touch(view, cardId, { state: 'open', doneAt: null, doneDay: null, actualMin: null, actualFrom: null, shownMin: null })]
+  return [...(card ? comingOf(view, card) : []), touch(view, cardId, { state: inLine(view, card) ? 'waiting' : 'open', doneAt: null, doneDay: null, actualMin: null, actualFrom: null, shownMin: null })]
 }
 
 /* ---------- Розрізати, скласти, відпустити ---------- */
@@ -373,15 +376,15 @@ export function cut(view: View, cardId: Id, parts: readonly Part[], newId: NewId
       set: { id: directionId, goalId: goal!.id, title: card.title, state: 'active', fromCardId: cardId, createdAt: view.now.at, order: '' },
     })
   }
-  // Ціла ще чекала свого часу: перша частина доступна вже, решта чекає того самого.
-  const held = !isLive(view.world, card, view.day) && card.when ? { state: card.state, until: card.until, when: card.when } : null
+  // Ціла ще чекала свого часу: перша частина доступна вже, решта чекає того самого. У ланцюжку чекає й перша: спершу попередня справа.
+  const held = !isLive(view.world, card, view.day) && card.when ? { state: card.state, until: card.until, when: card.when } : null, all = held && chained(view.world, card)
   const partIds = big.map((p, i) => {
     const id = newId()
     const checks = i === 0 ? small.map(s => ({ id: newId(), title: s.title, done: false })) : []
     changes.push(newCard(view.world, view.now, id, p.title, {
-      directionId, parentId: cardId, type: p.type ?? card.type, energy: card.energy, due: card.due,
+      directionId, parentId: cardId, type: p.type ?? card.type, energy: card.energy, due: card.due, before: card.before ?? null,
       estimateMin: p.min ?? share, estimateGuessed: !p.min && share !== null, checks, order: `${card.order}.${i}`,
-      ...(i > 0 && held), ...(i === 0 ? { at: card.at, remind: card.remind, bell: card.bell } : {}), // подія лишається подією, тепер це перша частина
+      ...((i > 0 || all) && held), ...(i === 0 ? { at: card.at, remind: card.remind, bell: card.bell } : {}), // подія лишається подією, тепер це перша частина
     }))
     return id
   })
@@ -430,7 +433,8 @@ export function letGo(view: View, cardId: Id): Change[] {
 }
 /** Повернути. Подія, що ще попереду, одразу стає на свій день: вона там і буде. */
 export function restore(view: View, cardId: Id): Change[] {
-  const card = view.world.cards[cardId], back = touch(view, cardId, { state: 'open', until: null, when: freed(card?.when ?? null) })
+  const card = view.world.cards[cardId], line = card?.state === 'released' && inLine(view, card)
+  const back = touch(view, cardId, line ? { state: 'waiting' } : { state: 'open', until: null, when: freed(card?.when ?? null) })
   return card?.at ? [back, ...setEvent(look(apply(view.world, [back]), view.now), cardId, card.at)] : [back]
 }
 

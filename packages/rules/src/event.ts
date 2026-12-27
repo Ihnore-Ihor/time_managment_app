@@ -1,6 +1,7 @@
 import { addDays, dayAt, daysBetween, instantOf, minuteOfDay } from './time.ts'
 import { turnFrom } from './turns.ts'
-import type { Card, Change, Clock, Day, Happening, Ms, World } from './types.ts'
+import { linksOf } from './when.ts'
+import type { Card, Change, Clock, Day, Happening, Id, Ms, When, World } from './types.ts'
 
 /**
  * Події з годиною. Подія є фактом, а не планом: її не можна зробити наперед, посунути, бо день повний,
@@ -63,10 +64,19 @@ export function rollEvents(world: World, day: Day): Change[] {
     // Хто чекав на цей урок, дочекався: інакше його дата щотижня тікала б далі й не настала б ніколи.
     for (const w in world.cards) {
       const x = world.cards[w]!
-      if (x.when?.id === id && (x.state === 'open' || x.state === 'waiting' || x.state === 'sleeping')) out.push({ table: 'cards', id: w, set: { when: { ...x.when, id: null, what: c.title, day: eventEnd(world, c.at) } } })
+      if (!(x.state === 'open' || x.state === 'waiting' || x.state === 'sleeping')) continue
+      if (linksOf(x.when).includes(id)) out.push({ table: 'cards', id: w, set: { when: past(x.when!, id, c.title, eventEnd(world, c.at)) } })
+      // Готувались саме до цього разу: строк лишається за ним, а не перескакує на наступний.
+      if (x.before?.id === id) out.push({ table: 'cards', id: w, set: { before: null, due: addDays(eventDay(world, c.at), -x.before.days) } })
     }
   }
   return out
+}
+
+/** Одне з того, на що чекали, вже було. Решта лишається, а як це було останнє, далі пам'ятаємо його словами. */
+function past(w: When, id: Id, what: string, day: Day): When {
+  const [first, ...also] = linksOf(w).filter(x => x !== id)
+  return first ? { ...w, id: first, also } : { ...w, id: null, also: [], gap: 0, what, day: w.gap ? addDays(day, w.gap - 1) : day }
 }
 
 /** Поїздка скінчилась: робити з нею більше нічого, тож вона закривається сама останнім своїм днем. */

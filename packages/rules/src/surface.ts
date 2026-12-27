@@ -4,7 +4,7 @@ import { isPast } from './event.ts'
 import { addDays, daysBetween, weekOf } from './time.ts'
 import { perWeek } from './turns.ts'
 import { dueMatters, stageOf, type View } from './view.ts'
-import { anchorOf, waits } from './when.ts'
+import { anchorOf, dueBehind, linksOf, openedAt, waits } from './when.ts'
 import { goalAwake, goalOf, isLive } from './world.ts'
 import type { Card, Day, Id } from './types.ts'
 
@@ -56,6 +56,8 @@ function turnOf(view: View, card: Card): 'today' | 'left' | null {
 /** Сама проситься: строк поруч, почата, людина просила не загубити, її день, або її щойно зняли з аркуша. */
 function calls(view: View, card: Card): boolean {
   if (dueMatters(view, card) && daysBetween(view.day, card.due!) <= NEAR) return true
+  const behind = dueBehind(view.world, card.id)
+  if (behind && Math.abs(daysBetween(view.day, behind)) <= NEAR) return true // без неї не зробити тієї, що вже поруч зі строком
   if ((view.spent.get(card.id) ?? 0) > 0 && !card.pace && !card.repeat) return true
   if (turnOf(view, card) === 'today' || back(view, card)) return true
   const w = card.when
@@ -64,7 +66,9 @@ function calls(view: View, card: Card): boolean {
 /** Коли справу щойно зняли з аркуша. 0: не знімали або давно. */
 const offAt = (view: View, card: Card): number => Math.max(0, ...(view.byCard.get(card.id) ?? []).map(p => (p.offAt !== null && p.day >= addDays(view.day, -1) && view.now.at - p.offAt < FRESH ? p.offAt : 0)))
 const back = (view: View, card: Card): boolean => offAt(view, card) > 0
-const fresh = (view: View, card: Card): boolean => back(view, card) || card.directionId === null && view.now.at - card.touchedAt < FRESH
+/** Щойно зробили те, що було перед нею: людина має побачити, що відкрилось. */
+const opened = (view: View, card: Card): number => { const at = openedAt(view.world, card, view.day); return view.now.at - at < FRESH ? at : 0 }
+const fresh = (view: View, card: Card): boolean => back(view, card) || opened(view, card) > 0 || card.directionId === null && view.now.at - card.touchedAt < FRESH
 
 const memo = new WeakMap<View, Surface>()
 
@@ -77,7 +81,7 @@ export function surface(view: View): Surface {
   for (const id in world.cards) {
     const c = world.cards[id]!
     if (c.state === 'done' || c.state === 'released' || c.state === 'split') continue
-    if (c.when?.id) opens.set(c.when.id, (opens.get(c.when.id) ?? 0) + 1)
+    for (const x of linksOf(c.when)) opens.set(x, (opens.get(x) ?? 0) + 1)
     const planned = plannedOn(view, id), goal = goalOf(world, c)
     if (planned === day) continue
     if (goal && goal.state !== 'active') (goal.state === 'asleep' && wakeful(view, c) ? dates : asleep).push(c)
@@ -89,7 +93,7 @@ export function surface(view: View): Surface {
   // Коли просяться однаково, перша та, що відчиняє двері іншим; далі за порядком відсіків і появи: так людина й складала план.
   const best = (a: Card, b: Card) => score.get(b.id)! - score.get(a.id)! || (opens.get(b.id) ?? 0) - (opens.get(a.id) ?? 0)
     || (order(a) < order(b) ? -1 : order(a) > order(b) ? 1 : 0) || a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1)
-  const last = (c: Card) => Math.max(c.touchedAt, offAt(view, c)), recent = (a: Card, b: Card) => last(b) - last(a) || (a.id < b.id ? -1 : 1)
+  const last = (c: Card) => Math.max(c.touchedAt, offAt(view, c), opened(view, c)), recent = (a: Card, b: Card) => last(b) - last(a) || (a.id < b.id ? -1 : 1)
 
   // Ритм і «потроху» кроком цілі не є: вони повторюються й закрили б собою справжній наступний крок.
   const steps = new Map<Id, Card>(), wanted = [...ready].sort(best)
@@ -126,7 +130,7 @@ export function surface(view: View): Surface {
 export function turnDay(view: View, card: Card): Day | null {
   const planned = plannedOn(view, card.id)
   if (planned) return planned
-  const w = card.when, day = card.until ?? w?.from ?? (w && waits(w) ? anchorOf(view.world, w, view.day).day : null)
+  const w = card.when, day = card.until ?? w?.from ?? (w && waits(w) ? anchorOf(view.world, w, view.day, card).day : null)
   return day && day >= view.day ? day : null
 }
 
@@ -136,9 +140,9 @@ function nearest(view: View): (a: Card, b: Card) => number {
   const at = (c: Card, seen: Set<Id> = new Set()): { day: Day; deep: number } => {
     const old = known.get(c.id)
     if (old) return old
-    const before = c.when?.id && !seen.has(c.id) ? view.world.cards[c.when.id] : undefined
+    const before = seen.has(c.id) ? [] : linksOf(c.when).map(id => view.world.cards[id]).filter(b => b && b.state !== 'done' && b.state !== 'released') as Card[]
     seen.add(c.id)
-    const link = before && before.state !== 'done' && before.state !== 'released' ? at(before, seen) : { day: '', deep: 0 }
+    const link = before.map(b => at(b, seen)).reduce((a, b) => (b.day > a.day || b.day === a.day && b.deep > a.deep ? b : a), { day: '', deep: 0 })
     const own = turnDay(view, c), out = { day: own ?? link.day, deep: link.deep + 1 }
     known.set(c.id, out)
     return out

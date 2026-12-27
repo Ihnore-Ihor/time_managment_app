@@ -7,7 +7,7 @@ import { calendarDay, endTrips, eventDay, eventDays, eventEnd, isAhead, isEventO
 import { firstPace, isPaceDay, metToday, paceState, PIECE, portionOf, sizeOn } from './pace.ts'
 import { fixedTurns, onDays, perWeek, rollRepeats } from './turns.ts'
 import { addDays, daysBetween, instantOf, weekday, weekOf } from './time.ts'
-import { freed, waits } from './when.ts'
+import { dueBehind, taken, waits } from './when.ts'
 import { apply, dayRec, energyOf, goalOf, isHome, isLive, repeatRoot, speaks, weekRec } from './world.ts'
 import {
   dueMatters, forecastOf, leftOf, liveCards, look, returnsOf, running, spentOn, spokenCards, stageOf, workedOn, type View,
@@ -76,7 +76,7 @@ function put(view: View, card: Card, day: Day, portionMin: Min | null, over: boo
         portionMin, over, offAt: null, offWhy: null,
       },
     },
-    touch(view, card.id, card.state === 'open' || held ? {} : { state: 'open', until: null, when: freed(card.when) }),
+    touch(view, card.id, held ? {} : taken(view.world, card, view.day)),
   ]
 }
 
@@ -377,7 +377,7 @@ export function setOutside(view: View, min: Min, day: Day = view.day): Change[] 
   return [{ table: 'days', id: day, set: { outside: to, free: shift(said, to), freeWas: said } }]
 }
 
-export type Reason = 'event' | 'due' | 'pace' | 'rhythm' | 'leftover' | 'started' | 'focus' | 'freed' | 'span' | 'soon' | 'goal' | 'pull' | 'old' | 'any'
+export type Reason = 'event' | 'due' | 'opens' | 'pace' | 'rhythm' | 'leftover' | 'started' | 'focus' | 'freed' | 'span' | 'soon' | 'goal' | 'pull' | 'old' | 'any'
 
 /** Наскільки справа проситься на цей день і головна причина словами. */
 export function scoreOf(view: View, card: Card, day: Day = view.day): { score: number; why: Reason } {
@@ -387,6 +387,9 @@ export function scoreOf(view: View, card: Card, day: Day = view.day): { score: n
   const plus = (n: number, r: Reason) => { score += n; if (n > top) { top = n; why = r } }
   if (isEventOn(view.world, card, day)) plus(120, 'event')
   const slow = card.pace && !card.at ? portionOf(view, card, day) : 0
+  // Велика справа зі строком має проситись раніше за дрібну.
+  const sits = Math.ceil(leftOf(view, card) / Math.max(60, capacityOf(view, day).min * 0.6))
+  const press = (d: number, days: number) => (d <= 0 ? 100 : d <= days ? 90 : d <= days + 2 ? 60 : d <= 7 ? 25 : 5)
   const r = card.repeat && !card.at ? card.repeat : null, weekly = r && perWeek(r)
   if (weekly) {
     // Скільки разів на тиждень, сказано, а коли саме, байдуже: проситься лише тоді, коли днів уже впритул.
@@ -398,10 +401,14 @@ export function scoreOf(view: View, card: Card, day: Day = view.day): { score: n
     plus(card.due ? 50 : 30, 'pace') // частку на сьогодні вже пораховано так, щоб устигнути: пекти тут нема чому
   } else if (dueMatters(view, card)) {
     const d = daysBetween(day, card.due!)
-    // Велика справа зі строком має проситись раніше за дрібну.
-    const days = Math.ceil(leftOf(view, card) / Math.max(60, capacityOf(view, day).min * 0.6))
     // День ритму, а не строк: у вівторок виносять сміття, бо вівторок.
-    plus(d <= 0 ? 100 : d <= days ? 90 : d <= days + 2 ? 60 : d <= 7 ? 25 : 5, d <= 0 && r && fixedTurns(r) && (onDays(r) || r.everyDays <= 7) ? 'rhythm' : 'due')
+    plus(press(d, sits), d <= 0 && r && fixedTurns(r) && (onDays(r) || r.everyDays <= 7) ? 'rhythm' : 'due')
+  }
+  // За нею стоїть справа зі строком: той день її не чекатиме, хоч сама вона строку не має. Ще день лишаємо тій, що далі.
+  const behind = isEventOn(view.world, card, day) ? null : dueBehind(view.world, card.id)
+  if (behind && daysBetween(behind, day) <= 14 && !(dueMatters(view, card) && card.due! < behind)) {
+    const n = press(daysBetween(day, behind), sits + 1)
+    if (n > top) { score -= top; top = 0; plus(n, 'opens') }
   }
   const last = lastDay(view)
   if (last && !card.pace) {
