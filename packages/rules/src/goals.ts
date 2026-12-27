@@ -1,7 +1,6 @@
 import { capacityOf, countedOn, kindOf, loadOf } from './capacity.ts'
 import { sumForecast } from './forecast.ts'
 import { hereShare, isAuto } from './guess.ts'
-import { eventEnd } from './event.ts'
 import { addDays, daysBetween } from './time.ts'
 import { goalAwake, isLive } from './world.ts'
 import { dueMatters, leftOf, type View } from './view.ts'
@@ -122,9 +121,9 @@ export function deadlines(view: View, within = 28): DueRisk[] {
     const c = view.world.cards[id]!
     if (c.state === 'done' || c.state === 'released' || c.state === 'split') continue
     // Те, що ще чекає свого часу, теж доведеться зробити до строку. «Колись» і без дати строку не мають.
-    if (!isLive(view.world, c, view.day) && !(c.state === 'sleeping' && c.until && c.due || c.when)) continue
+    if (!isLive(view.world, c, view.day) && !(c.until && c.due || c.when)) continue
     if (!goalAwake(view.world, c)) continue
-    if (c.at && !c.due && eventEnd(view.world, c.at) >= view.day) continue // подію наперед не зробиш
+    if (c.at && !c.due) continue // подію наперед не зробиш, а минулу робити вже пізно
     const goal = c.directionId ? view.world.goals[view.world.directions[c.directionId]?.goalId ?? ''] : undefined
     const due = c.due && dueMatters(view, c) ? c.due : goal?.due ?? null
     if (!due || daysBetween(view.day, due) > within || daysBetween(due, view.day) > 14) continue

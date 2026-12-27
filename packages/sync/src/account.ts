@@ -72,6 +72,8 @@ export type AccountProblem =
   /** На пристрої лежать дані іншої людини: спершу копія й очищення. */
   | "other-person"
   | "already-signed-in"
+  /** Стирати рано: не все ще дійшло до сервера. */
+  | "unsent"
   | "not-signed-in";
 
 export class AccountError extends Error {
@@ -253,15 +255,29 @@ export class Account<S extends Schema> {
     await this.authed("POST", "/api/push/test", {});
   }
 
-  /** Вийти на цьому пристрої. Дані лишаються, якщо не попросити стерти. */
-  async signOut(options: { wipe: boolean }): Promise<void> {
+  /**
+   * Вийти на цьому пристрої. Дані лишаються, якщо не попросити стерти. Перед стиранням надсилає
+   * останні зміни; якщо не вдалося, відмовляє ("unsent"), доки людина не підтвердить через `lose`.
+   */
+  async signOut(options: { wipe: boolean; lose?: boolean }): Promise<void> {
     const saved = this.saved();
+    if (saved && options.wipe && !options.lose) {
+      await this.engine?.sync();
+      if (this.store.unsent > 0) throw new AccountError("unsent");
+    }
     if (saved) {
       // Без мережі теж можна вийти: пристрій однаково забуде свій ключ.
       await this.revokeDevice(saved.credentials.device).catch(() => {});
     }
     if (options.wipe) await this.store.wipe();
     else await this.store.setMeta({ account: undefined, words: undefined, attempt: undefined });
+    void this.engine?.sync();
+  }
+
+  /** Стерти те, що лежить на цьому пристрої, коли в запис уже не ввійдено: щоб сюди могла ввійти інша людина. */
+  async eraseHere(): Promise<void> {
+    this.requireSignedOut();
+    await this.store.wipe();
     void this.engine?.sync();
   }
 

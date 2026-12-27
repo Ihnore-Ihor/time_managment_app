@@ -10,7 +10,7 @@ export {
   type Stage, type View,
 } from './view.ts'
 export {
-  capacityOf, countedOn, dayState, freeOn, homeOn, kindOf, loadOf, needOn, outsideOf, overOf, unsaidFree, usualFree, weekHours,
+  capacityOf, countedOn, dayState, freeOn, homeOn, kindOf, loadOf, needOn, nextLess, outsideOf, overOf, unsaidFree, usualFree, weekHours,
   type Capacity, type CapWhy, type DayKind, type DayState, type Level, type OnDay,
 } from './capacity.ts'
 export { eveningOf, guessOf, guessOn, isAuto, isGuess, mostFree, savedFree, tillEvening, type Guess } from './guess.ts'
@@ -20,10 +20,10 @@ export {
 } from './day.ts'
 export {
   cut, enough, finish, fixSession, forgotten, joinBack, keep, letGo, noteDone, partly, reopen, restore, restUntil, SAID, sleep, smaller, start, started,
-  STUCK_NEXT, stop, stuckBecause, timer, waitFor,
+  STUCK_NEXT, stop, stuckBecause, timer, waitFor, woken,
   type Cut, type CutAs, type Finished, type Part, type Said, type Started, type StuckNext, type TimerState,
 } from './timer.ts'
-export { dateAhead, sleepGoal, staysAwake, wakeful } from './asleep.ts'
+export { dateAhead, releaseGoal, sleepGoal, staysAwake, wakeful } from './asleep.ts'
 export { canWake, deadlines, goalDates, goalState, setGoal, sharesOf, type DirectionState, type DueRisk, type GoalState } from './goals.ts'
 export {
   anchorOf, dated, isMonth, isSeason, monthSpan, newWhen, nextMonth, seasonOf, seasonSpan, waiting, waits, whenKind, type Anchor, type Span, type WhenKind,
@@ -32,11 +32,11 @@ export {
   answered, around, askAbout, asks, canWaitOn, hazeAsk, isNews, link, notYet, scout, soon, tell, waitOn, weekStarts, type Ask, type AskWhy,
 } from './hazy.ts'
 export {
-  cleanStart, dropDates, endOffDays, reviewList, rhythm, setCare, setFocus, setFree, setHours, setStrict, silentGoals, spanState, stuckMap, stuckToAsk, suggestTune,
+  cleanStart, dropDates, endOffDays, reviewList, rhythm, setCare, setFocus, setFree, setEnd, setHours, setStrict, silentGoals, spanState, stuckMap, stuckToAsk, suggestTune,
   takeOffDays, weekState, welcome,
   type ReviewItem, type ReviewWhy, type StuckMap, type Tune, type WeekState, type Welcome,
 } from './week.ts'
-export { calendarDay, clockOf, eventDay, eventDays, eventEnd, instantAt, isAhead, isEventOn, isLong, moveEvent, nextTurn, rollEvents } from './event.ts'
+export { calendarDay, clockOf, eventDay, eventDays, eventEnd, instantAt, isAhead, isEventOn, isLong, isPast, moveEvent, nextTurn, resumeTrips, rollEvents } from './event.ts'
 export {
   askLeft, firstPace, isEndless, isOpen, isPaceDay, metToday, paceDays, paceState, PIECE, portionOf, setPace, sizeOn, tellLeft, type PaceState, type Rest,
 } from './pace.ts'

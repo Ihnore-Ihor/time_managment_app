@@ -1,8 +1,8 @@
 /** Стан програми й усі дії людини. Екрани лише показують знімок і кличуть методи звідси. */
 import {
   accept, another, apply, borrow, capacityOf, closeDay, dayBroke, dayRec, dayState, endOf, finish, fixSession, forecastOf, forgotten, freeToday, goalOf, laterDay, leftOf, letGo,
-  look, lowPower, newCard, newDirection, newGoal, openDay, opponent, place, placementId, powerBack, reopen, restore, running, said, sleep, sleepGoal, start, staysAwake, stop, stuckBecause,
-  calendarDay, clockOf, eventDay, eventEnd, isAhead, later, morningItems, setBell, setEvent, swap, timer, tomorrowBell, undo, waitFor, weekOf, weekState, welcome, cut, addDays, placeMany, noteDone, deadlines, liveCards, scoreOf, setOutside, setToday,
+  look, lowPower, newCard, newDirection, newGoal, openDay, opponent, place, placementId, powerBack, releaseGoal, reopen, restore, resumeTrips, running, said, sleep, sleepGoal, start, staysAwake, stop, stuckBecause,
+  calendarDay, clockOf, eventDay, eventEnd, isAhead, isLive, later, morningItems, nextLess, setBell, setEvent, swap, timer, tomorrowBell, undo, waitFor, weekOf, weekState, welcome, woken, cut, addDays, placeMany, noteDone, deadlines, liveCards, scoreOf, setOutside, setToday,
   answered, around, askAbout, asks, estimated, hazeAsk, isNews, link, notYet, scout, soon, tell, waitOn,
   askLeft, awayHits, comeBack, enough, firstPace, firstTurn, metToday, partly, setPace, tellLeft,
   type Ask, type Card, type Change, type Clock, type Day, type Direction, type Finished, type Goal, type Happening, type Id, type Min, type Move, type Now, type Option, type Outcome, type Pace, type Pick, type Repeat, type Rest, type Rough, type Said, type Span, type StuckWhy, type View, type World,
@@ -185,8 +185,15 @@ export class App {
     this.db = db
     this.seen = null
     this.undos = []
-    this.off = db.subscribe(() => { this.seen = null; this.emit() })
+    this.off = db.subscribe(local => { this.seen = null; if (!local) this.resume(); this.emit() })
     this.measure()
+  }
+
+  /** Інший пристрій закрив поїздку за старим кінцем, бо ще не знав, що її продовжено. */
+  private resume(): void {
+    if (this.isDemo || this.ui.lesson) return
+    const { world, day, now } = this.view, back = resumeTrips(world, day, now.zone)
+    if (back.length) this.db.apply(back, true)
   }
 
   /** Справжні дані, навіть поки на екрані приклад або навчання. */
@@ -503,7 +510,7 @@ export class App {
   }
 
   edit(id: Id, set: Partial<Card>, label?: string): void {
-    this.act([{ table: 'cards', id, set: { ...set, touchedAt: this.now().at, touchedDay: this.view.day } }], label)
+    this.act([{ table: 'cards', id, set: { ...set, ...woken(this.view, this.view.world.cards[id]!, set), touchedAt: this.now().at, touchedDay: this.view.day } }], label)
     this.emit()
   }
 
@@ -630,10 +637,10 @@ export class App {
     const changes = r.changes.map(c => (c.table === 'placements' && c.id === placementId(id, day)
       ? { ...c, set: { ...c.set, at: at !== null ? atFor(rows, id, at, view.now.at) : was && was.offAt === null ? was.at : view.now.at } } as Change : c))
     this.toDay()
-    const lessTomorrow = o.push ? Math.max(5, r.loadMin - r.capMin) : 0
+    const lessTomorrow = o.push ? nextLess(view, day, r.loadMin) : 0
     this.act(changes, t(`Покладено ${toDay(day, view.day)}`, `Planned ${toDay(day, view.day)}`))
     this.landed(id)
-    if (lessTomorrow) { this.bar({ k: 'note', title: t(`Завтрашній метр коротший на ${dur(lessTomorrow)}`, `Tomorrow's ruler is ${dur(lessTomorrow)} shorter`), text: t('Аркуш узяв більше, ніж відміряно. Завтра він це поверне.', 'The sheet took more than was measured. It pays that back tomorrow.') }); return }
+    if (lessTomorrow) { this.bar({ k: 'note', title: day > view.day ? t(`Метр наступного дня коротший на ${dur(lessTomorrow)}`, `The next day's ruler is ${dur(lessTomorrow)} shorter`) : t(`Завтрашній метр коротший на ${dur(lessTomorrow)}`, `Tomorrow's ruler is ${dur(lessTomorrow)} shorter`), text: day > view.day ? t('Аркуш узяв більше, ніж відміряно. Наступний день це поверне.', 'The sheet took more than was measured. The next day pays it back.') : t('Аркуш узяв більше, ніж відміряно. Завтра він це поверне.', 'The sheet took more than was measured. It pays that back tomorrow.') }); return }
     this.bar(null)
     if (day === view.day) this.speak(opponent(this.view, { at: 'placed', cardId: id }))
   }
@@ -943,7 +950,7 @@ export class App {
   reopenDay(): void {
     const view = this.view, rec = dayRec(view.world, view.day)
     if (rec.closedAt === null) { this.over(null); return }
-    const back = (view.byDay.get(view.day) ?? []).filter(p => p.offAt === rec.closedAt).map((p): Change => ({ table: 'placements', id: p.id, set: { offAt: null, offWhy: null } }))
+    const back = (view.byDay.get(view.day) ?? []).filter(p => p.offAt === rec.closedAt && isLive(view.world, view.world.cards[p.cardId]!, view.day)).map((p): Change => ({ table: 'placements', id: p.id, set: { offAt: null, offWhy: null } }))
     this.act([{ table: 'days', id: view.day, set: { closedAt: null } }, ...back])
     this.over(null)
   }
@@ -985,17 +992,22 @@ export class App {
 
   /* ---------- цілі ---------- */
 
-  saveGoal(id: Id | null, set: Partial<Goal>, dirs: { id: Id | null; title: string }[]): Id {
-    const now = this.now(), gid = id ?? newId(), changes: Change[] = []
+  /** asleep: яку ціль приспати, щоб звільнити місце новій. Одна дія, тож і «Повернути» вертає обидві. */
+  saveGoal(id: Id | null, set: Partial<Goal>, dirs: { id: Id | null; title: string }[], asleep: Id | null = null): Id {
+    const now = this.now(), gid = id ?? newId(), changes: Change[] = asleep ? sleepGoal(this.view, asleep) : []
     if (!id) changes.push(newGoal(now, gid, set.title ?? '', { ...set, order: String(now.at) }))
     else changes.push({ table: 'goals', id: gid, set })
-    const old = Object.values(this.db.world().directions).filter(d => d.goalId === gid)
-    dirs.filter(d => d.title.trim()).forEach((d, i) => {
+    const world = this.db.world(), kept = dirs.filter(d => d.title.trim()).map(d => ({ ...d, id: d.id ?? newId(), fresh: !d.id }))
+    kept.forEach((d, i) => {
       const order = `a${String(i).padStart(2, '0')}`, title = d.title.trim()
-      if (d.id) changes.push({ table: 'directions', id: d.id, set: { title, order } })
-      else changes.push(newDirection(now, newId(), gid, title, { order }))
+      changes.push(d.fresh ? newDirection(now, d.id, gid, title, { order }) : { table: 'directions', id: d.id, set: { title, order } })
     })
-    for (const d of old) if (!dirs.some(x => x.id === d.id && x.title.trim())) changes.push({ table: 'directions', id: d.id, set: { state: 'done' } })
+    // Відсік прибрали, а справи з нього лишаються в човні, і зроблені дошки теж: переходять до сусіднього.
+    for (const d of Object.values(world.directions).filter(d => d.goalId === gid && !kept.some(x => x.id === d.id))) {
+      const i = dirs.findIndex(x => x.id === d.id), near = kept.findLast(x => dirs.findIndex(y => y.id === x.id) < i && !x.fresh) ?? kept[0]
+      if (d.state !== 'done') changes.push({ table: 'directions', id: d.id, set: { state: 'done' } })
+      if (near) for (const c of Object.values(world.cards)) if (c.directionId === d.id && c.state !== 'released' && c.state !== 'split') changes.push({ table: 'cards', id: c.id, set: { directionId: near.id } })
+    }
     this.act(changes, id ? t('Ціль змінено', 'Goal updated') : t('Кіль закладено', 'Keel laid'))
     this.set({ boat: gid, sec: null })
     return gid
@@ -1016,7 +1028,7 @@ export class App {
     this.set({ over: null, bar: null, boat: id, sec: null })
   }
   goalState(id: Id, state: 'done' | 'released'): void {
-    this.act([{ table: 'goals', id, set: { state } }], state === 'released' ? t('Ціль відпущено', 'Goal let go') : t('Човен на воді', 'The boat is afloat'), { over: null })
+    this.act(state === 'released' ? releaseGoal(this.view, id) : [{ table: 'goals', id, set: { state } }], state === 'released' ? t('Ціль відпущено', 'Goal let go') : t('Човен на воді', 'The boat is afloat'), { over: null })
     this.set({ over: null, bar: null, boat: state === 'done' ? 'harbour' : null, sec: null })
   }
   launch(id: Id): void {

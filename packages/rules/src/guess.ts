@@ -54,9 +54,12 @@ export function guessOf(view: View, wd: number): Guess {
     // Утома, хвороба, поїздка й позичений день кажуть про інше, а не про час.
     if (rec.kind || rec.low || rec.borrowed || view.away.has(day) || weekRec(view.world, weekOf(day)).quiet) continue
     const w = same ? 1 : KIN, worked = workedOn(view, day)
-    if (rec.free) { seen.push({ min: clamp(rec.free, least, L.guessMax), w }); days++; continue }
+    // Скасовані пари кажуть про той день, а не про звичайний такий: лишаємо з нього стільки, скільки було б і з парами.
+    const moved = rec.outside === null ? 0 : (view.world.me.outside?.[at] ?? 0) - rec.outside
+    if (rec.free) { seen.push({ min: clamp(rec.free - moved, least, L.guessMax), w }); days++; continue }
     if (worked < TOUCH) continue
-    const had = rec.guess ?? startOf(view, at), made = worked / L.share
+    const had = rec.guess ?? startOf(view, at), whole = Math.max(L.freeStep, Math.min(had + moved, Math.max(had, L.guessMax)))
+    const made = worked / L.share * had / whole
     const full = made >= had * 0.9
     seen.push({ min: clamp(full ? Math.max(had, made) + L.freeStep : made, least, L.guessMax), w: full ? w : w / 2 })
     days++

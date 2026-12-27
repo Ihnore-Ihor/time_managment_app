@@ -141,7 +141,8 @@ function base(view: View, day: Day): { min: Min; why: CapWhy; home: Min } {
   const rec = dayRec(view.world, day)
   const kind = kindOf(view, day)
   // У вихідний побуту вміщається стільки ж, скільки в звичайний день; роботи лише restMin.
-  if (kind !== 'work') return { min: L.restMin, why: kind, home: kind === 'rest' ? Math.max(0, r5(L.freeWork * L.share) - L.restMin) : 0 }
+  // Коли того дня все ж є робота поза програмою, разом із нею він не довший за звичайний день.
+  if (kind !== 'work') return { min: Math.max(L.crumbs, Math.min(L.restMin, L.dayAll - outsideOf(view, day))), why: kind, home: kind === 'rest' ? Math.max(0, r5(L.freeWork * L.share) - L.restMin) : 0 }
   if (rec.borrowed) return { min: r5(borrowedMax(view, day) * L.share), why: 'borrowed', home: 0 }
   const own = freeOn(view, day) * L.share
   const room = squeeze(view, day, own)
@@ -178,11 +179,19 @@ export function overOf(view: View, day: Day): Min {
   return Math.max(0, countedOn(view, day) - base(view, day).min)
 }
 
-/** Чи пішов на цей день один із двох дозволених переборів. */
+/** Чи пішов на цей день один із двох дозволених переборів. Узяте понад метр і зняте рукою перебором не стало. */
 function pushed(view: View, day: Day): boolean {
   if (dayRec(view.world, day).borrowed) return false
   if (overOf(view, day) > 10) return true
-  return (view.byDay.get(day) ?? []).some(p => p.over)
+  return (view.byDay.get(day) ?? []).some(p => p.over && p.offWhy !== 'back' && p.offWhy !== 'swap')
+}
+
+/** На скільки коротшим стане наступний день, якщо цього зробити стільки. 0: він і так вихідний, або цей день повертають інакше. */
+export function nextLess(view: View, day: Day, loadMin: Min): Min {
+  const next = addDays(day, 1), over = Math.max(overOf(view, day), loadMin - base(view, day).min)
+  if (over <= 0 || dayRec(view.world, day).borrowed || dayRec(view.world, next).borrowed || kindOf(view, next) !== 'work') return 0
+  const min = weekRec(view.world, weekOf(next)).quiet ? r5(base(view, next).min * 0.5) : base(view, next).min
+  return Math.max(0, min - r5(Math.max(min * view.limits.carryFloor, min - over)))
 }
 
 export function pushesLeft(view: View, day: Day): number {
@@ -215,9 +224,11 @@ export function capacityOf(view: View, day: Day = view.day): Capacity {
   }
   if (rec.low) cutTo('low', b.min * L.lowShare)
   const endsAt = rec.endsAt ?? view.world.me.endsAt
+  let last = Infinity // скільки всього вийде, якщо працювати до названої години без перерви
   if (day === view.day && endsAt !== null) {
-    const left = (instantOf(day, endsAt, view.now.zone, view.world.me.dayStartMin) - view.now.at) / 60_000
-    cutTo('evening', countedOn(view, day) + Math.max(0, left) * L.share)
+    const left = Math.max(0, (instantOf(day, endsAt, view.now.zone, view.world.me.dayStartMin) - view.now.at) / 60_000), done = countedOn(view, day)
+    last = Math.floor((done + left) / 5) * 5
+    cutTo('evening', left > 0 ? done + left * L.share : last)
   } else if (day === view.day && isAuto(view, day)) {
     // Години завершення ніхто не називав, тож вечір лише вкорочує план і нічого не замикає: пів години лишається завжди.
     cutTo('evening', countedOn(view, day) + Math.max(L.freeStep, tillEvening(view) * L.share))
@@ -226,7 +237,8 @@ export function capacityOf(view: View, day: Day = view.day): Capacity {
   const ceil = rec.borrowed ? Math.max(min, r5(borrowedMax(view, day)))
     // Поки число лише здогад, перебирати нема чого: замість «понад метр» людина каже, що часу більше.
     : kind === 'work' && !rec.low && left > 0 && (rec.free !== null || !isAuto(view, day))
-      ? Math.max(min, Math.min(r5(min * L.ceil), Math.max(L.crumbs, L.dayAllMax - outsideOf(view, day)))) : min
+      // Названа година кінчає день: інакше чверть понад метр росла б разом із зробленим, і день тягнувся б до ночі.
+      ? Math.max(min, Math.min(r5(min * L.ceil), last, Math.max(L.crumbs, L.dayAllMax - outsideOf(view, day)))) : min
   return { day, kind, min, ceil, homeMin: homeRoom(view, day), pushesLeft: left, parts }
 }
 

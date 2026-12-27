@@ -1,5 +1,5 @@
 import { capacityOf, countedOn, homeOn } from './capacity.ts'
-import { borrowDays, canFire, doneInWeek, laterFor, moreFor, place, placementId, setEvent, type Option } from './day.ts'
+import { borrowGain, canFire, doneInWeek, laterFor, moreFor, place, placementId, setEvent, type Option } from './day.ts'
 import { mostFree } from './guess.ts'
 import { eventDay, moveEvent, nextTurn } from './event.ts'
 import { PIECE, sizeOn, tellLeft, type Rest } from './pace.ts'
@@ -9,9 +9,11 @@ import { byDate, every, nextInWeek, onDays, perWeek, turnFrom } from './turns.ts
 import { freed, newWhen, waits } from './when.ts'
 import { apply, dayRec, goalOf, isHome, isLive, newCard, repeatRoot } from './world.ts'
 import {
-  forecastOf, isForgotten, leftOf, liveCards, look, running, sessionMin, spentOn, type View,
+  forecastOf, isForgotten, leftOf, liveCards, look, running, stop, stopFor, sessionMin, spentOn, type View,
 } from './view.ts'
 import type { ActualFrom, Card, Change, Day, Id, Min, Ms, NewId, Session, StuckWhy } from './types.ts'
+
+export { stop }
 
 const touch = (view: View, id: Id, set: Partial<Card>): Change =>
   ({ table: 'cards', id, set: { touchedAt: view.now.at, touchedDay: view.day, ...set } })
@@ -34,7 +36,9 @@ export function start(view: View, cardId: Id, newId: NewId, ask: { fire?: boolea
   const cap = capacityOf(view)
   const changes: Change[] = []
   const homeStillFits = isHome(view.world, card) && homeOn(view, view.day) < cap.homeMin
-  if (countedOn(view, view.day) >= cap.ceil * view.limits.blockAt && !homeStillFits && dayRec(view.world, view.day).fireId !== cardId) {
+  // Після названої години день закрито, навіть коли зробленого нуль. Хто просив «лише сказати», того не зупиняє й вона.
+  const soft = view.limits.blockAt > 1 && cap.ceil <= 0
+  if (!soft && countedOn(view, view.day) >= cap.ceil * view.limits.blockAt && !homeStillFits && dayRec(view.world, view.day).fireId !== cardId) {
     if (!ask.fire || !canFire(view)) return { ok: false, why: 'shut', options: shutOptions(view, card) }
     changes.push({ table: 'days', id: view.day, set: { fireId: cardId } })
   }
@@ -73,7 +77,7 @@ function shutOptions(view: View, card: Card): Option[] {
   const more = moreFor(view, view.day, countedOn(view, view.day) + Math.min(leftOf(view, card), 60))
   if (more?.kind === 'more') out.push({ kind: 'more', freeMin: mostFree(view, view.day) })
   if (canFire(view)) out.push({ kind: 'fire' })
-  const pay = borrowDays(view)
+  const pay = borrowGain(view, view.day, countedOn(view, view.day))
   if (pay.length) out.push({ kind: 'borrow', payDays: pay })
   if (!out.length) out.push({ kind: 'later', day: addDays(view.day, 1) })
   return out
@@ -89,18 +93,6 @@ function wipHint(view: View, cardId: Id): Id | null {
   const list = started(view).filter(c => c.id !== cardId && !c.pace) // те, що роблять потроху, і має бути розпочатим
   if (list.length < view.limits.wip) return null
   return list.sort((a, b) => a.touchedAt - b.touchedAt)[0]!.id
-}
-
-export function stop(view: View): Change[] {
-  const out: Change[] = []
-  const live = running(view.world)
-  for (const id in view.world.sessions) {
-    const s = view.world.sessions[id]!
-    if (s.end !== null || s.fixedMin !== null) continue
-    // Зайвий таймер з іншого пристрою закінчився тоді, коли почався наступний.
-    out.push({ table: 'sessions', id, set: { end: Math.max(s.start, s.id === live!.id ? view.now.at : live!.start) } })
-  }
-  return out
 }
 
 /**
@@ -270,7 +262,7 @@ function halfTimed(view: View, cardId: Id, own: Session[], timed: Min, shown: Mi
  * Повторювана: наступна завжди одна. Скільки разів пропустили, стільки й забуто.
  * Назва запису передбачувана, тож два пристрої без мережі створять ту саму картку, а не дві.
  */
-function again(view: View, card: Card): Change[] {
+function again(view: View, card: Card, sawn = false): Change[] {
   const r = card.repeat!, times = card.at ? null : perWeek(r)
   if (times) {
     // Ця ще не записана як зроблена. Двічі за один день рахується раз.
@@ -285,7 +277,7 @@ function again(view: View, card: Card): Change[] {
     const after = addDays(base > view.day ? base : view.day, 1)
     due = card.at ? nextTurn(view.world, card, after)!.day : turnFrom(r, base, after)
     // Подію наперед не роблять: якщо вона вже перейшла на наступний раз, відмітили попередню. Той раз і лишається.
-    if (card.at && base > view.day && card.id !== `${repeatRoot(card.id)}~${base}`) due = base
+    if (!sawn && card.at && base > view.day && !card.id.startsWith(`${repeatRoot(card.id)}~${base}`)) due = base
   }
   if (card.at) {
     const at = moveEvent(card.at, due)
@@ -297,7 +289,20 @@ function again(view: View, card: Card): Change[] {
 const doneOn = (view: View, card: Card, day: Day): boolean => Object.values(view.world.cards)
   .some(c => c.state === 'done' && c.doneDay === day && repeatRoot(c.id) === repeatRoot(card.id))
 
-const nextOne = (view: View, card: Card, day: Day, set: Partial<Card>): Change => newCard(view.world, view.now, `${repeatRoot(card.id)}~${day}`, card.title, {
+/** Наступну вже зробили наперед, того самого дня? Її запис лишається зробленим, а нова дістає власну назву. */
+function nextId(view: View, card: Card, day: Day): Id {
+  const id = `${repeatRoot(card.id)}~${day}`, busy = (x: Id) => x === card.id || view.world.cards[x]?.state === 'done' || view.world.cards[x]?.state === 'split'
+  let n = 1
+  while (busy(n > 1 ? `${id}~${n}` : id)) n++
+  return n > 1 ? `${id}~${n}` : id
+}
+
+/** Наступні рази того самого ритму, яких ще не торкались: коли цей раз повертається, вони зайві. */
+const comingOf = (view: View, card: Card): Change[] => (!card.repeat ? [] : Object.values(view.world.cards)
+  .filter(c => c.id !== card.id && c.repeat && (c.state === 'open' || c.state === 'waiting' || c.state === 'sleeping') && repeatRoot(c.id) === repeatRoot(card.id) && (view.spent.get(c.id) ?? 0) <= 0)
+  .flatMap(c => letGo(view, c.id)))
+
+const nextOne = (view: View, card: Card, day: Day, set: Partial<Card>): Change => newCard(view.world, view.now, nextId(view, card, day), card.title, {
   directionId: card.directionId, type: card.type, energy: card.energy, pull: card.pull,
   estimateMin: card.estimateMin, estimateRange: card.estimateRange, timebox: card.timebox, repeat: card.repeat, pace: card.pace, order: card.order, remind: card.remind,
   state: 'sleeping', checks: card.checks.map(c => ({ ...c, done: false })), ...set,
@@ -313,14 +318,10 @@ export function noteDone(view: View, title: string, min: Min | null, newId: NewI
   return set.repeat ? [made, ...again(view, made.set as Card)] : [made]
 }
 
-/** Помилково закрито. Наступний раз, який з'явився від цього закриття, зникає: у ритмі завжди одна справа. */
+/** Помилково закрито. Наступний раз, що з'явився від цього «Зроблено», іде геть: інакше їх стало б двоє, і вранці зник би саме цей. */
 export function reopen(view: View, cardId: Id): Change[] {
   const card = view.world.cards[cardId]
-  const next = card?.repeat ? Object.values(view.world.cards).filter(c => c.id !== cardId && c.state === 'sleeping' && c.createdAt === card.doneAt && repeatRoot(c.id) === repeatRoot(cardId)) : []
-  return [
-    touch(view, cardId, { state: 'open', doneAt: null, doneDay: null, actualMin: null, actualFrom: null, shownMin: null }),
-    ...next.flatMap(c => letGo(view, c.id)),
-  ]
+  return [...(card ? comingOf(view, card) : []), touch(view, cardId, { state: 'open', doneAt: null, doneDay: null, actualMin: null, actualFrom: null, shownMin: null })]
 }
 
 /* ---------- Розрізати, скласти, відпустити ---------- */
@@ -377,6 +378,7 @@ export function cut(view: View, cardId: Id, parts: readonly Part[], newId: NewId
   const live = running(view.world)
   if (live?.cardId === cardId) changes.push(...stop(view))
   changes.push(touch(view, cardId, { state: 'split' }))
+  if (card.repeat) changes.push(...again(view, card, true)) // розпиляли цей раз, а не весь ритм: наступного разу вона знов ціла
   for (const p of view.byCard.get(cardId) ?? []) {
     if (p.offAt === null && p.day >= view.day) {
       changes.push({ table: 'placements', id: p.id, set: { offAt: view.now.at, offWhy: 'swap' } })
@@ -401,6 +403,7 @@ export function joinBack(view: View, cardId: Id): Change[] {
   if (!card || card.state !== 'split' || parts.some(c => c.state === 'done')) return []
   const dir = Object.values(view.world.directions).find(d => d.fromCardId === cardId)
   return [
+    ...comingOf(view, card),
     ...parts.map(c => touch(view, c.id, { state: 'released' })),
     touch(view, cardId, { state: 'open' }),
     ...(dir ? [{ table: 'directions', id: dir.id, set: { state: 'done' } } as Change] : []),
@@ -411,6 +414,7 @@ export function joinBack(view: View, cardId: Id): Change[] {
 export function letGo(view: View, cardId: Id): Change[] {
   return [
     touch(view, cardId, { state: 'released' }),
+    ...stopFor(view, cardId),
     ...(view.byCard.get(cardId) ?? []).filter(p => p.offAt === null && p.day >= view.day)
       .map(p => ({ table: 'placements', id: p.id, set: { offAt: view.now.at, offWhy: 'back' } }) as Change),
   ]
@@ -425,6 +429,16 @@ export function restore(view: View, cardId: Id): Change[] {
 export const waitFor = (view: View, cardId: Id, until: Day): Change[] => rest(view, cardId, 'waiting', until)
 /** Не зараз. Без дати спить, доки не покличуть: це і є «колись». */
 export const sleep = (view: View, cardId: Id, until: Day | null = null): Change[] => rest(view, cardId, 'sleeping', until)
+
+/**
+ * «Колись» скінчилось: справі дали строк або ритм. Без цього вона спала б далі й своєї середи не показалась би ніколи.
+ * set: що саме міняють. Повертає те, що треба записати разом із цим.
+ */
+export function woken(view: View, card: Card, set: Partial<Card>): Partial<Card> {
+  if (card.state !== 'sleeping' || card.until !== null || card.when || !set.due && !set.repeat) return {}
+  const turn = set.repeat && !card.at ? set.due ?? null : null
+  return turn && turn > view.day ? { until: turn } : { state: 'open' }
+}
 
 function rest(view: View, cardId: Id, state: 'waiting' | 'sleeping', until: Day | null): Change[] {
   const [, ...off] = letGo(view, cardId), w = view.world.cards[cardId]?.when
@@ -441,10 +455,12 @@ export function smaller(view: View, cardId: Id, title?: string): Change[] {
   const card = view.world.cards[cardId]
   if (!card) return []
   const now = card.estimateMin ?? 45
-  const less = (n: Min) => [240, 120, 60, 30, 15].find(s => s < n) ?? 15
+  const less = (n: Min) => [240, 120, 60, 30, 15, 10, 5].find(s => s < n) ?? n
   // У справі «по годині щодня» меншою стає щоденна частка.
   if (card.pace?.min && (!card.estimateMin || !card.due)) return [touch(view, cardId, { pace: { ...card.pace, min: less(card.pace.min) }, ...(title?.trim() ? { title: title.trim() } : {}) })]
-  return [touch(view, cardId, { estimateMin: less(now), estimateRange: null, left: null, ...(title?.trim() ? { title: title.trim() } : {}) })]
+  // Почате міряють тим, що лишилось: нова оцінка всієї справи могла б його й збільшити.
+  if (card.left) return [touch(view, cardId, { left: { min: less(card.left.min), spent: Math.round(view.spent.get(cardId) ?? 0), by: 'min' }, ...(title?.trim() ? { title: title.trim() } : {}) })]
+  return [touch(view, cardId, { estimateMin: less(now), estimateRange: null, ...(title?.trim() ? { title: title.trim() } : {}) })]
 }
 
 /* ---------- Чому буксує ---------- */

@@ -68,6 +68,13 @@ test("приспана ціль звільняє дні, а її подія ли
   expect(call("update_goal", { id: goal.id, state: "active" }).still_awake).toBeUndefined();
 });
 
+test("«колись», якій дали ритм або строк, прокидається", () => {
+  const today = see().day, { added: [song, trip] } = call("add_tasks", { tasks: [{ title: "Вивчити пісню", when: { someday: true } }, { title: "Замовити візитки", when: { someday: true } }] });
+  call("update_task", { id: song.id, repeat: { times_a_week: 2 } });
+  call("update_task", { id: trip.id, due: addDays(today, 9) });
+  expect([world.cards[song.id]!.state, world.cards[trip.id]!.state]).toEqual(["open", "open"]);
+});
+
 test("зроблене з ритмом, про яке розповіли Claude, вертається свого дня", () => {
   const today = see().day, { added: [run] } = call("add_tasks", { tasks: [{ title: "Пробіжка", done: true, actual_min: 30, repeat: { every_days: 3 } }] });
   expect(run).toMatchObject({ done: true, comes_back_on: addDays(today, 2) });
