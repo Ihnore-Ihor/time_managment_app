@@ -482,3 +482,16 @@ test('справа, що чекає на когось, теж має встиг�
   const k = new Kit(MON), id = k.card('Звіт', { estimateMin: 3000, due: FRI, state: 'waiting', until: WED })
   assert.deepEqual(deadlines(k.v).map(r => [r.cardIds[0], r.state]), [[id, 'short']])
 })
+
+test('«за день», вибране вже після тієї миті, не лишає без жодного нагадування', () => {
+  const k = new Kit(MON, 18 * H)
+  const doc = k.card('Лікар', { remind: [24 * H] }), report = k.card('Звіт', { due: TUE, remind: [24 * H] })
+  k.do(setEvent(k.v, doc, at(TUE, 14 * H)))
+  assert.deepEqual(ringing(k.v, () => false, 0), [])
+  assert.deepEqual(ringing(k.to(TUE).v, () => false, 0).flatMap(n => n.items).filter(i => i.cardId === report).map(i => i.why), ['last'])
+  assert.deepEqual(ringing(k.open(TUE, 13 * H + 45).v, () => false, 0).filter(n => n.kind === 'event').map(n => n.cardId), [doc])
+  // Записане вчасно дзвонить лише тоді, коли просили.
+  const early = new Kit(MON), trip = early.card('Огляд', { remind: [24 * H] })
+  early.do(setEvent(early.v, trip, at(FRI, 14 * H)))
+  assert.deepEqual(ringing(early.open(FRI, 13 * H + 45).v, () => false, 0).filter(n => n.kind === 'event'), [])
+})
