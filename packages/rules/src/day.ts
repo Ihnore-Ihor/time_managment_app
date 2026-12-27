@@ -1,9 +1,9 @@
 import { roundMin } from './forecast.ts'
 import {
-  capacityOf, countedOn, dayState, freeOn, kindOf, levelOf, loadOf, needOn, outsideOf, usualFree, type Level,
+  capacityOf, countedOn, dayState, freeOn, kindOf, levelOf, loadOf, needOn, nextLess, outsideOf, usualFree, type Level,
 } from './capacity.ts'
 import { guessOf, isAuto, mostFree } from './guess.ts'
-import { calendarDay, endTrips, eventDay, eventDays, eventEnd, isAhead, isEventOn, isLong, moveEvent, rollEvents } from './event.ts'
+import { calendarDay, endTrips, eventDay, eventDays, eventEnd, isAhead, isEventOn, isLong, isPast, moveEvent, rollEvents } from './event.ts'
 import { firstPace, isPaceDay, metToday, paceState, PIECE, portionOf, sizeOn } from './pace.ts'
 import { fixedTurns, onDays, perWeek, rollRepeats } from './turns.ts'
 import { addDays, daysBetween, instantOf, weekday, weekOf } from './time.ts'
@@ -25,7 +25,7 @@ export type Option =
   | { kind: 'pace'; portionMin: Min; days: number }
   /** Вільний час дня був лише здогадом програми, а його більше: стільки. */
   | { kind: 'more'; freeMin: Min }
-  /** Все одно взяти; завтра межа менша на стільки. */
+  /** Все одно взяти; завтра межа менша на стільки. 0: завтра й так вихідний або борг уже враховано. */
   | { kind: 'push'; tomorrowLessMin: Min }
   /** Покласти на найближчий день, де є місце. */
   /** portionMin: ціла справа не вміститься в жоден день, а такий шматок того дня вміститься. */
@@ -58,6 +58,10 @@ function leaveOthers(view: View, card: Card, day: Day): Change[] {
     .filter(p => p.offAt === null && p.day !== day && p.day >= view.day && !isEventOn(view.world, card, p.day) && spentOn(view, card.id, p.day) <= 0 && !(live?.cardId === card.id && p.day === view.day))
     .map(p => ({ table: 'placements', id: p.id, set: { offAt: view.now.at, offWhy: 'later' } }))
 }
+
+/** Ціла справа вже стоїть на іншому дні попереду. */
+const activeElsewhere = (view: View, card: Card, day: Day): boolean => (view.byCard.get(card.id) ?? [])
+  .some(p => p.offAt === null && p.portionMin === null && p.day !== day && p.day >= view.day && !isEventOn(view.world, card, p.day))
 
 /** nth: котра в пачці. Порядок на аркуші тримає мить, тож у кожної вона своя. */
 function put(view: View, card: Card, day: Day, portionMin: Min | null, over: boolean, nth = 0): Change[] {
@@ -190,7 +194,6 @@ export function placeMany(view: View, cardIds: readonly Id[], day: Day = view.da
 export function optionsFor(view: View, card: Card, day: Day, portionMin: Min | null): Option[] {
   const cap = capacityOf(view, day)
   const load = loadOf(view, day, { card, portionMin })
-  const need = load.loadMin - cap.min
   const out: Option[] = []
   const urgent = dueMatters(view, card) && card.due! <= addDays(day, 1)
   const swap = swapFor(view, card, day, portionMin)
@@ -202,7 +205,7 @@ export function optionsFor(view: View, card: Card, day: Day, portionMin: Min | n
   const more = moreFor(view, day, load.loadMin)
   if (more) out.push(more)
   if (cap.ceil > cap.min && load.loadMin <= cap.ceil + TOLERANCE) {
-    out.push({ kind: 'push', tomorrowLessMin: Math.max(5, need) })
+    out.push({ kind: 'push', tomorrowLessMin: nextLess(view, day, load.loadMin) })
   }
   const pay = borrowDays(view, day)
   if (pay.length) out.push({ kind: 'borrow', payDays: pay })
@@ -452,7 +455,7 @@ export function proposeDay(view: View, max = view.limits.proposeCards, skip: rea
   // Повітря, яке пропозиція лишає в дні. Частка до строку рахувалась від повної межі, тож лише їй воно й доступне: інакше бракувало б щодня.
   const air = cap.min * (1 - L.proposeFill)
   const list = liveCards(view)
-    .filter(c => !onDay.has(c.id) && !skip.includes(c.id) && !isAhead(view.world, c, day) && stageOf(view, c) !== 'stale' && !settled(view, c, day) && !resting(view, c, day))
+    .filter(c => !onDay.has(c.id) && !skip.includes(c.id) && !isAhead(view.world, c, day) && !isPast(view.world, c, day) && stageOf(view, c) !== 'stale' && !settled(view, c, day) && !resting(view, c, day))
     .map(card => ({ card, ...scoreOf(view, card, day) }))
     .filter(x => x.score >= 90 || x.card.pace && x.card.due || returnsOf(view, x.card) < L.returnsToAsk)
     .sort((a, b) => b.score - a.score || b.card.touchedAt - a.card.touchedAt || (a.card.id < b.card.id ? -1 : 1))
@@ -611,7 +614,12 @@ export function lowPower(view: View): { changes: Change[]; picks: Pick[]; bite: 
     .filter(c => !isEventOn(view.world, c, view.day)) // подія від утоми не скасується: це вирішує людина
   const easy = open.filter(c => isEasy(view, c))
     .sort((a, b) => scoreOf(view, b).score + b.pull * 20 - scoreOf(view, a).score - a.pull * 20)
-  const keep = easy.slice(0, 3)
+  // Метр від утоми коротшає вдвічі, тож і легких лишається стільки, скільки в нього влізе: інакше «мало сил» одразу давало б перебір.
+  const tired = look(apply(view.world, changes), view.now), most = capacityOf(tired).min + TOLERANCE
+  const keep: Card[] = []
+  const fits = (c: Card) => { const on = new Set([...keep, c]); return loadOf(tired, view.day, undefined, new Set(open.filter(x => !on.has(x)).map(x => x.id))).loadMin <= most }
+  for (const c of easy) if (keep.length < 3 && fits(c)) keep.push(c)
+  if (!keep.length && easy[0]) keep.push(easy[0]) // одна легка лишається завжди
   for (const c of open) if (!keep.includes(c)) changes.push(...takeOff(view, c.id, 'low'))
   const asPick = (c: Card): Pick => { const p = sizeOn(view, c); return { cardId: c.id, portionMin: p, costMin: p ?? needOn(view, c), why: scoreOf(view, c).why } }
   const picks = keep.map(asPick)
@@ -626,11 +634,13 @@ export function lowPower(view: View): { changes: Change[]; picks: Pick[]; bite: 
   return { changes, picks, bite }
 }
 
-/** Сили повернулись: зняте через втому знову можна взяти. */
+/** Сили повернулись: зняте через втому вертається, крім того, що тим часом закрили, приспали чи переклали на інший день. */
 export function powerBack(view: View): Change[] {
   const changes: Change[] = [{ table: 'days', id: view.day, set: { low: false } }]
   for (const p of view.byDay.get(view.day) ?? []) {
-    if (p.offWhy === 'low') changes.push({ table: 'placements', id: p.id, set: { offAt: null, offWhy: null } })
+    const c = view.world.cards[p.cardId]
+    const moved = !c || !isLive(view.world, c, view.day) || p.portionMin === null && activeElsewhere(view, c, view.day)
+    if (p.offWhy === 'low' && !moved) changes.push({ table: 'placements', id: p.id, set: { offAt: null, offWhy: null } })
   }
   return changes
 }

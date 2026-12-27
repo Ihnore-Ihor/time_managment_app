@@ -10,7 +10,7 @@ export {
   type Stage, type View,
 } from './view.ts'
 export {
-  capacityOf, countedOn, dayState, freeOn, homeOn, kindOf, loadOf, needOn, outsideOf, overOf, unsaidFree, usualFree, weekHours,
+  capacityOf, countedOn, dayState, freeOn, homeOn, kindOf, loadOf, needOn, nextLess, outsideOf, overOf, unsaidFree, usualFree, weekHours,
   type Capacity, type CapWhy, type DayKind, type DayState, type Level, type OnDay,
 } from './capacity.ts'
 export { eveningOf, guessOf, guessOn, isAuto, isGuess, mostFree, savedFree, tillEvening, type Guess } from './guess.ts'
@@ -36,7 +36,7 @@ export {
   takeOffDays, weekState, welcome,
   type ReviewItem, type ReviewWhy, type StuckMap, type Tune, type WeekState, type Welcome,
 } from './week.ts'
-export { calendarDay, clockOf, eventDay, eventDays, eventEnd, instantAt, isAhead, isEventOn, isLong, moveEvent, nextTurn, rollEvents } from './event.ts'
+export { calendarDay, clockOf, eventDay, eventDays, eventEnd, instantAt, isAhead, isEventOn, isLong, isPast, moveEvent, nextTurn, rollEvents } from './event.ts'
 export {
   askLeft, firstPace, isEndless, isOpen, isPaceDay, metToday, paceDays, paceState, PIECE, portionOf, setPace, sizeOn, tellLeft, type PaceState, type Rest,
 } from './pace.ts'

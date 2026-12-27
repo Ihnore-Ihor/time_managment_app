@@ -1,5 +1,6 @@
 import { wakeful } from './asleep.ts'
 import { doneInWeek, scoreOf } from './day.ts'
+import { isPast } from './event.ts'
 import { addDays, daysBetween, weekOf } from './time.ts'
 import { perWeek } from './turns.ts'
 import { dueMatters, stageOf, type View } from './view.ts'
@@ -94,7 +95,7 @@ export function surface(view: View): Surface {
   const steps = new Map<Id, Card>(), wanted = [...ready].sort(best)
   for (const again of [false, true]) for (const c of wanted) {
     const goal = goalOf(world, c)
-    if (goal && !steps.has(goal.id) && (again || !c.repeat && !c.pace)) steps.set(goal.id, c)
+    if (goal && !steps.has(goal.id) && (again || !c.repeat && !c.pace && !isPast(world, c, day))) steps.set(goal.id, c)
   }
   const loose = ready.filter(c => !goalOf(world, c)).sort((a, b) => Number(stageOf(view, a) !== 'fresh') - Number(stageOf(view, b) !== 'fresh') || recent(a, b))
   const news = ready.filter(c => fresh(view, c)).sort(recent)

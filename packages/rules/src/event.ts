@@ -40,6 +40,9 @@ export const isEventOn = (world: World, card: Card, day: Day): boolean => !!card
 /** Подія попереду, після цього дня: робити її ще рано. */
 export const isAhead = (world: World, card: Card, day: Day): boolean => !!card.at && eventDay(world, card.at) > day
 
+/** Подія вже минула, а її так і не відмітили. Братися за неї знову нема чого: лікар учора був або його вже не буде. Про неї питає огляд тижня. */
+export const isPast = (world: World, card: Card, day: Day): boolean => !!card.at && !card.repeat && eventEnd(world, card.at) < day && !(card.due && card.due >= day)
+
 /** Наступний раз події, що повторюється: перший не раніше за день from. */
 export function nextTurn(world: World, card: Card, from: Day): Happening | null {
   if (!card.at || !card.repeat) return null
@@ -57,6 +60,11 @@ export function rollEvents(world: World, day: Day): Change[] {
     const c = world.cards[id]!
     if (!c.repeat || !c.at || eventEnd(world, c.at) >= day || !(c.state === 'open' || c.state === 'waiting' || c.state === 'sleeping')) continue
     out.push({ table: 'cards', id, set: { at: nextTurn(world, c, day), ...(c.checks.some(x => x.done) && { checks: c.checks.map(x => ({ ...x, done: false })) }) } })
+    // Хто чекав на цей урок, дочекався: інакше його дата щотижня тікала б далі й не настала б ніколи.
+    for (const w in world.cards) {
+      const x = world.cards[w]!
+      if (x.when?.id === id && (x.state === 'open' || x.state === 'waiting' || x.state === 'sleeping')) out.push({ table: 'cards', id: w, set: { when: { ...x.when, id: null, what: c.title, day: eventEnd(world, c.at) } } })
+    }
   }
   return out
 }

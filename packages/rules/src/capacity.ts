@@ -178,11 +178,19 @@ export function overOf(view: View, day: Day): Min {
   return Math.max(0, countedOn(view, day) - base(view, day).min)
 }
 
-/** Чи пішов на цей день один із двох дозволених переборів. */
+/** Чи пішов на цей день один із двох дозволених переборів. Узяте понад метр і зняте рукою перебором не стало. */
 function pushed(view: View, day: Day): boolean {
   if (dayRec(view.world, day).borrowed) return false
   if (overOf(view, day) > 10) return true
-  return (view.byDay.get(day) ?? []).some(p => p.over)
+  return (view.byDay.get(day) ?? []).some(p => p.over && p.offWhy !== 'back' && p.offWhy !== 'swap')
+}
+
+/** На скільки коротшим стане наступний день, якщо цього зробити стільки. 0: він і так вихідний, або цей день повертають інакше. */
+export function nextLess(view: View, day: Day, loadMin: Min): Min {
+  const next = addDays(day, 1), over = Math.max(overOf(view, day), loadMin - base(view, day).min)
+  if (over <= 0 || dayRec(view.world, day).borrowed || dayRec(view.world, next).borrowed || kindOf(view, next) !== 'work') return 0
+  const min = weekRec(view.world, weekOf(next)).quiet ? r5(base(view, next).min * 0.5) : base(view, next).min
+  return Math.max(0, min - r5(Math.max(min * view.limits.carryFloor, min - over)))
 }
 
 export function pushesLeft(view: View, day: Day): number {
