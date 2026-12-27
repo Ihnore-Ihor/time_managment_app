@@ -3,12 +3,14 @@ import { CardList, useDropStrip, useStage, type CardView } from '@app/cards'
 import { app, rawThoughts, useApp } from '../data/app.ts'
 import { afloat, sheetOf, useSteady } from '../data/cards.ts'
 import { count } from '../text.ts'
+import { useSeaClock } from '../ui/alive.ts'
 import { onAction } from '../ui/Wire.tsx'
+import { tops } from '../sheet/Sheet.tsx'
 import { sides } from '../yard/Yard.tsx'
 import { PixelSea } from './pixel.ts'
 import { t } from '@app/lang'
 
-export function Water({ inert }: { inert: boolean }) {
+export function Water({ inert, alive }: { inert: boolean; alive: boolean | null }) {
   const s = useApp(), { view, ui } = s, stage = useStage(), desk = ui.mode === 'desk', open = ui.place === 'sea' || desk
   const [text, setText] = useState(''), [find, setFind] = useState(false)
   const canvas = useRef<HTMLCanvasElement>(null), body = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null), sea = useRef<PixelSea>(null)
@@ -23,9 +25,12 @@ export function Water({ inert }: { inert: boolean }) {
   const about = useMemo(() => new Map(pool.map(p => [p.view.id, p])), [pool])
   const zone = (c: CardView | null) => (c ? about.get(c.id)?.zone : undefined)
 
+  // На телефоні й планшеті з-під аркуша видно лише смужку води, решту рядків малювати нема чого.
+  const paint = useRef(() => {}), clock = useSeaClock(alive === null ? null : alive && (open || ui.place === 'day'), 8, () => paint.current()), rows = open ? undefined : tops(ui).water
   const draw = useCallback(() => {
-    sea.current?.draw({ day: document.documentElement.dataset.theme === 'day', scroll: open ? body.current?.scrollTop ?? 0 : 0, total: open ? inner.current?.offsetHeight ?? 400 : 400, items: [], strip: !open, surface })
-  }, [open, surface])
+    sea.current?.draw({ day: document.documentElement.dataset.theme === 'day', scroll: open ? body.current?.scrollTop ?? 0 : 0, total: open ? inner.current?.offsetHeight ?? 400 : 400, items: [], strip: !open, surface, t: clock.t, rows })
+  }, [open, surface, clock, rows])
+  paint.current = draw
 
   useLayoutEffect(() => { sea.current ??= new PixelSea(canvas.current!) }, [])
   useLayoutEffect(() => { sea.current!.size(width, desk ? ui.h : ui.h - 62); draw() }, [width, desk, ui.h, draw])

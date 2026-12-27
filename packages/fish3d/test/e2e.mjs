@@ -17,7 +17,8 @@ const HTTP = `http://localhost:${server.address().port}/`
 
 const browser = await pw().chromium.launch({ args: GL })
 const COUNT = () => { // рахує кожне малювання й кожен створений контекст
-  window.draws = 0; window.contexts = 0
+  window.draws = 0; window.contexts = 0; window.frames3d = 0
+  const v = WebGL2RenderingContext.prototype.blitFramebuffer; WebGL2RenderingContext.prototype.blitFramebuffer = function (...a) { window.frames3d++; return v.apply(this, a) } // раз на кадр: полотно зі згладжуванням
   for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const f = WebGL2RenderingContext.prototype[k]; WebGL2RenderingContext.prototype[k] = function (...a) { window.draws++; return f.apply(this, a) } }
   const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { const c = g.call(this, t, ...a); if (c && /webgl/.test(t)) window.contexts++; return c }
 }
@@ -38,6 +39,20 @@ test('у спокої нуль кадрів', { w: 390, h: 844 }, async (p) => {
   if ((await p.evaluate(() => window.draws)) === b) fail('дотик не розбудив світ')
   return `намальовано ${a} викликів до спокою, далі 0`
 })
+/** Годинник сторінки в наших руках: лічба кадрів не залежить від того, як швидко малює процесор. */
+const alive = async (p, q = '') => { await p.clock.install(); await p.goto(`${DEMO}?live${q}`); for (let i = 0; i < 400 && !(await p.$('.sea[data-ready]')); i++) { await p.clock.runFor(50); await p.waitForTimeout(25) } await p.clock.runFor(3000) }
+const frames = async (p, ms) => { const n = () => p.evaluate(() => window.frames3d), a = await n(); await p.clock.runFor(ms); return (await n()) - a }
+test('живе море: до 30 кадрів на секунду, а вимкнене стихає до нуля', { w: 240, h: 320 }, async (p) => {
+  await alive(p, '&s=pier'); const n = await frames(p, 1000); if (n < 20 || n > 34) fail(`кадрів за секунду: ${n}`)
+  await p.click('text=Вигляд'); await p.click('.menu >> text=Живе море'); await p.clock.runFor(6000); eq(await frames(p, 3000), 0, 'кадрів після вимкнення')
+  await p.click('.menu >> text=Живе море'); await p.clock.runFor(500); if (!(await frames(p, 500))) fail('не ожило знову')
+  return `${n} кадрів на секунду`
+})
+test('живе море на слабкому пристрої саме стає', { w: 240, h: 320 }, async (p) => {
+  await alive(p, '&s=pier'); for (let i = 0; i < 64; i++) await p.clock.fastForward(110)
+  await p.clock.runFor(6000); eq(await frames(p, 3000), 0, 'кадрів за 3 с'); await p.click('nav >> text=Гавань'); await p.clock.runFor(300); if (!(await frames(p, 300))) fail('дотик більше не оживляє світ')
+})
+test('зменшений рух сильніший за живе море', { w: 300, h: 420, ctx: { reducedMotion: 'reduce' } }, async (p) => { await p.goto(DEMO + '?live'); await ready(p); eq(await look(p), 'flat', 'вигляд'); eq(await p.locator('canvas').count(), 0, 'полотен') })
 test('зменшений рух: плаский вигляд, усі дії працюють', { w: 390, h: 844, ctx: { reducedMotion: 'reduce' } }, async (p) => {
   await p.goto(DEMO + '?ready'); await ready(p); eq(await look(p), 'flat', 'вигляд'); await p.click('text=Спустити на воду'); await p.waitForSelector('.sea-sail')
   await p.goto(DEMO); await p.click('.sea-labels button:has-text("Гроші")'); await p.click('text=Прибити дошку'); eq(await p.textContent('.sea-labels button:has-text("Гроші") span'), '2 з 3', 'стан')

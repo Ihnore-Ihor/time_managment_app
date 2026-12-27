@@ -10,6 +10,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./volume": "./src/volume/index.ts",
+    "./tide": "./src/tide.ts",
     "./fish3d.css": "./src/fish3d.css"
   },
   "scripts": {

@@ -100,6 +100,16 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 @media (prefers-reduced-motion: no-preference) { .eve-art .pile .last { animation: pile 180ms var(--ease); } }
 [data-motion=calm] .eve-art .pile .last { animation: none; }
 @keyframes pile { from { transform: translateY(-9px); } }
+/* Малюнок олівцем оживає кроками, як у мультиплікації на папері: човен гойдається в такт морю, вода ходить туди й назад, з димаря тягнеться дим. */
+.eve-art .wisp { opacity: 0; }
+.eve-art .moored { transform-box: fill-box; transform-origin: 50% 90%; }
+[data-sea] .eve-art .moored { animation: moored 4.9s steps(9) infinite alternate; }
+[data-sea] .eve-art .ripple { animation: ripple 4.2s steps(7) infinite alternate; } [data-sea] .eve-art .late { animation-delay: -2.4s; }
+[data-sea] .eve-art .wisp { animation: wisp 7s steps(20) infinite; }
+[data-sea=asleep] .eve-art path { animation-play-state: paused !important; }
+@keyframes moored { from { transform: translateY(.7px) rotate(-1.6deg); } to { transform: translateY(-.7px) rotate(1.6deg); } }
+@keyframes ripple { from { transform: translateX(-2.6px); } to { transform: translateX(2.6px); } }
+@keyframes wisp { from { transform: translateY(5px); opacity: 0; } 35% { opacity: .6; } to { transform: translate(-4px, -3px); opacity: 0; } }
 .enough { flex: none; min-height: 48px; padding: 0 18px; font-weight: 600; background: var(--on-sheet); color: var(--sheet); clip-path: polygon(6px 0, 100% 3px, calc(100% - 5px) 100%, 0 calc(100% - 3px)); }
 
 /* ---- вода ---- */

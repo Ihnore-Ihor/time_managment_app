@@ -15,6 +15,7 @@ function App() {
   const [look, setLook] = useState<Look | undefined>((q.get('look') as Look) ?? undefined)
   const [day, setDay] = useState(q.has('day'))
   const [calm, setCalm] = useState<boolean | undefined>(q.has('calm') ? true : undefined)
+  const [live, setLive] = useState(q.has('live'))
   const [menu, setMenu] = useState(false)
   const [real, setReal] = useState<[Look, string]>(['volume', 'asked'])
   const [say, setSay] = useState('')
@@ -46,14 +47,14 @@ function App() {
   useEffect(() => { const f = () => setBox((o) => { const b = bar.current!.offsetHeight, n = { top: 64, bottom: innerWidth > 900 ? 0 : b }; return n.top === o.top && Math.abs(n.bottom - o.bottom) < 2 ? o : n }); f(); const r = new ResizeObserver(f); r.observe(bar.current!); return () => r.disconnect() }, [])
   const why = useMemo(() => (real[1] === 'no-webgl' ? 'Браузер не дає 3D, тому вигляд плаский.' : real[1] === 'calm' ? 'Спокійний рух: вигляд плаский, усе працює так само.' : real[1] === 'lost' || real[1] === 'error' ? '3D зупинилося, показую плаский вигляд.' : ''), [real])
 
-  return <Sea className="stage" data={data} station={place} selected={sel} look={look} time={day ? 'day' : 'night'} calm={calm} inset={box} onSelect={(h: Hit | null) => { setSel(h?.id ?? null) }} onBeat={onBeat} onLook={onLook}>
+  return <Sea className="stage" data={data} station={place} selected={sel} look={look} time={day ? 'day' : 'night'} calm={calm} alive={live} inset={box} onSelect={(h: Hit | null) => { setSel(h?.id ?? null) }} onBeat={onBeat} onLook={onLook}>
     <nav aria-label="Місця"><ul>{PLACES.map(([id, t]) => <li key={id}><button type="button" aria-current={place === id || undefined} onClick={() => go(id)}>{t}</button></li>)}</ul></nav>
     <div className="bar" ref={bar} data-wide={wide || undefined}>
       <div className="head"><BoatIcon goal={goal} section={section?.id} size={30} /><div><h1>{title}</h1><p aria-live="polite">{say || text}{why && <> <em>{why}</em></>}</p></div>
         <button type="button" className="gear" aria-expanded={menu} onClick={() => setMenu(!menu)}>Вигляд</button></div>
       {menu ? <div className="menu">
         <div role="group" aria-label="Чим малювати">{LOOKS.map(([l, t]) => <button key={t} type="button" aria-pressed={look === l} onClick={() => setLook(l)}>{t}</button>)}</div>
-        <div role="group" aria-label="Світло й рух"><button type="button" aria-pressed={!day} onClick={() => setDay(false)}>Ніч</button><button type="button" aria-pressed={day} onClick={() => setDay(true)}>День</button><button type="button" aria-pressed={!!calm} onClick={() => setCalm(calm ? undefined : true)}>Спокійний рух</button></div>
+        <div role="group" aria-label="Світло й рух"><button type="button" aria-pressed={!day} onClick={() => setDay(false)}>Ніч</button><button type="button" aria-pressed={day} onClick={() => setDay(true)}>День</button><button type="button" aria-pressed={!!calm} onClick={() => setCalm(calm ? undefined : true)}>Спокійний рух</button><button type="button" aria-pressed={live} onClick={() => setLive(!live)}>Живе море</button></div>
       </div> : acts.length > 0 && <div className="acts">{acts.map((a) => <button key={a.t} type="button" className={a.main ? 'main' : undefined} onClick={() => { a.f(); setSay('') }}>{a.t}</button>)}</div>}
     </div>
   </Sea>

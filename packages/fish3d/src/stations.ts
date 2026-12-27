@@ -24,7 +24,7 @@ export const BONE = { x: -15, y: -5.2, z: 0 }
 
 const SEA = { edge: 2.2, slice: true, dir: 1 } as const
 const FJORD = { edge: -7, slice: false, dir: -1 } as const
-const BAY = { edge: 9, slice: false, dir: 1 } as const
+const BAY = { edge: 15, slice: false, dir: 1 } as const
 const TALL: Record<Station, View> = {
   // Верф: вид із корми, ніс угору, відсіки лежать смугами
   yard: { at: [10.2, 0.95, -0.75], turn: 180, tilt: 35, w: 2.65, h: 4.9, ...FJORD },
