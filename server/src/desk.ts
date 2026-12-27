@@ -110,7 +110,7 @@ export class Desk {
     const now = { at: this.store!.store.now(), zone: world.me.zone ?? zone };
     const view = look(world, now);
     // Програму могли не відкривати тиждень: щотижневий урок усе одно вже наступний, а поїздка скінчилась.
-    const moved = rollDay(world, view.day, now.at);
+    const moved = rollDay(world, view.day, now);
     return moved.length > 0 ? look(apply(world, moved), now) : view;
   }
   private forget(): void {

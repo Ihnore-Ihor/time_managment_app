@@ -122,7 +122,7 @@ run(finish(view(), cards[0].cardId).changes)                  // готово, �
 | `partly(view, id, say, newId)`, `tellLeft` | «не до кінця»: `almost`, `half`, `begun` або хвилини. `askLeft` каже, чи час питати самому |
 | `leftOf(view, card)` | скільки ще лишилось; саме це число йде в день, строк і ціль |
 | `repeatOf({ days / times / date, month / everyDays })` | ритм зі слів людини. `nextInWeek`, `turnFrom`, `rollRepeats` рахують наступний раз |
-| `setEvent(view, id, { …, to, along })` | подія на кілька днів. `along`: решта справ іде як завжди. `awayHits` назве, що вона зачепить; `endTrips` закриває минулу (кличе `openDay`) |
+| `setEvent(view, id, { …, to, along })` | подія на кілька днів. `along`: решта справ іде як завжди. `awayHits` назве, що вона зачепить; `endTrips` закриває минулу, `resumeTrips` відкриває продовжену на іншому пристрої (обидва кличе `openDay`) |
 | `comeBack(view, id, min)` | «далі йде саме»: спинити таймер і подзвонити згодом |
 
 Звідки числа: [research/spans.md](../../research/spans.md).

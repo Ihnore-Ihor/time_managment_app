@@ -79,3 +79,17 @@ export function endTrips(world: World, day: Day, now: Ms): Change[] {
   }
   return out
 }
+
+/**
+ * Поїздку продовжили на одному пристрої, а інший цього ще не бачив і закрив її сам, за старим кінцем. Така
+ * відкривається знову. Закриту людиною не чіпаємо: у неї день «зроблено» той самий, що й день натискання.
+ */
+export function resumeTrips(world: World, day: Day, zone: string): Change[] {
+  const out: Change[] = []
+  for (const id in world.cards) {
+    const c = world.cards[id]!
+    if (c.state !== 'done' || c.repeat || c.actualFrom || !c.doneAt || !c.doneDay || !isLong(world, c.at) || eventEnd(world, c.at) < day) continue
+    if (c.doneDay < eventEnd(world, c.at) && c.doneDay < dayAt(c.doneAt, zone, world.me.dayStartMin)) out.push({ table: 'cards', id, set: { state: 'open', doneAt: null, doneDay: null } })
+  }
+  return out
+}
