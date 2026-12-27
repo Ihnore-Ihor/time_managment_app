@@ -50,7 +50,7 @@ export function cleanStart(view: View): Change[] {
 
 /** Відповідь на «строки минули»: справи лишаються, дати зникають. */
 export const dropDates = (view: View, ids: readonly Id[]): Change[] =>
-  ids.map(id => ({ table: 'cards', id, set: { due: null, at: null, touchedAt: view.now.at, touchedDay: view.day } }))
+  ids.map(id => ({ table: 'cards', id, set: { due: null, before: null, at: null, touchedAt: view.now.at, touchedDay: view.day } }))
 
 /** Хвороба або відпустка. Повертає ще й строки, що припадають на ці дні: є кого попередити. */
 export function takeOffDays(view: View, from: Day, to: Day): { changes: Change[]; due: Id[] } {

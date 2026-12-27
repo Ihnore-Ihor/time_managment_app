@@ -9,6 +9,7 @@ import { isPaceDay, metToday, portionOf } from './pace.ts'
 import { dayRec, goalAwake, goalOf, isHome, isLive, speaks } from './world.ts'
 import { byDate, turnFrom } from './turns.ts'
 import { returnsOf, running, type View } from './view.ts'
+import { anchorOf, chained, dueBehind } from './when.ts'
 import type { Card, Change, Clock, Day, Id, Min, Ms, NoticePrefs, World } from './types.ts'
 
 /**
@@ -209,7 +210,8 @@ export function morningItems(view: View, prefs: NoticePrefs = noticePrefs(view.w
         for (const id of r.cardIds) {
           const c = world.cards[id]!
           if (c.pace) continue // у неї своє щоденне «сьогодні стільки»
-          if (c.due === r.due && !said.has(id) && !planned(view, c, r.due) && !begun(view, [id], null)) start.push(item('start', r.due, id))
+          if (!isLive(world, c, day) && chained(world, c)) continue // за неї ще не взятись: скаже та, що перед нею
+          if ((c.due === r.due || dueBehind(world, id) === r.due) && !said.has(id) && !planned(view, c, r.due) && !begun(view, [id], null)) start.push(item('start', r.due, id))
         }
       }
     }
@@ -226,6 +228,11 @@ export function morningItems(view: View, prefs: NoticePrefs = noticePrefs(view.w
     for (let i = 1; i <= 7; i++) { const d = addDays(day, -i); if (kindOf(view, d) === 'work' || dayRec(world, d).seen) break; from = d }
     for (const c of cards) {
       if (c.state !== 'open' && goalAwake(world, c) && c.until && c.until >= from && c.until <= day && !c.repeat && !c.at && !c.when && c.due !== day && !out.some(i => i.cardId === c.id)) add('back', `back:${c.id}:${c.until}`, day, c.id)
+      // «Через тиждень після»: тиждень минув, тож до неї дійшла черга, а торкнутись її з того часу ще не було нагоди.
+      else if (c.state === 'waiting' && c.when?.gap && goalAwake(world, c) && chained(world, c) && c.due !== day) {
+        const a = anchorOf(world, c.when, day, c)
+        if (a.over && a.day && a.day >= from) add('back', `back:${c.id}:${a.day}`, day, c.id)
+      }
     }
   }
   // Без точного дня: щонайбільше одна. Стала відома дата, на яку чекали: сьогодні ж. Решта лише на початку тижня.

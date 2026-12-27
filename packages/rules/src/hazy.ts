@@ -2,9 +2,9 @@ import { kindOf } from './capacity.ts'
 import { lastDay, scoreOf, setEvent } from './day.ts'
 import { eventDay, eventEnd } from './event.ts'
 import { addDays, daysBetween, weekOf } from './time.ts'
-import { anchorOf, dated, newWhen, ripe, waits, whenKind, type Anchor, type Span } from './when.ts'
+import { anchorOf, chained, dated, dozing, laterThan, newWhen, ripe, waits, whenKind, type Anchor, type Span } from './when.ts'
 import { apply, dayRec, goalAwake, goalOf, newCard } from './world.ts'
-import { liveCards, returnsOf, stageOf, type View } from './view.ts'
+import { liveCards, returnsOf, stageOf, stopFor, type View } from './view.ts'
 import type { Card, Change, Day, Id, Min, NewId, When } from './types.ts'
 
 /**
@@ -42,9 +42,9 @@ const planned = (view: View, id: Id): Day | null => (view.byCard.get(id) ?? []).
 
 /* ---------- що людина може сказати ---------- */
 
-/** Зняти з майбутніх днів: справа чекає, а не стоїть у плані. */
-const offDays = (view: View, id: Id): Change[] => (view.byCard.get(id) ?? []).filter(p => p.offAt === null && p.day >= view.day)
-  .map(p => ({ table: 'placements', id: p.id, set: { offAt: view.now.at, offWhy: 'back' } }))
+/** Зняти з майбутніх днів і спинити її годинник: справа чекає, а не стоїть у плані. */
+const offDays = (view: View, id: Id): Change[] => [...stopFor(view, id), ...(view.byCard.get(id) ?? []).filter(p => p.offAt === null && p.day >= view.day)
+  .map((p): Change => ({ table: 'placements', id: p.id, set: { offAt: view.now.at, offWhy: 'back' } }))]
 
 /** «Важливо, не дай загубити»: лишається у воді, не тоне, і про неї раз у раз питають. */
 export function soon(view: View, cardId: Id): Change[] {
@@ -58,7 +58,7 @@ export function around(view: View, cardId: Id, span: Span): Change[] {
   const { from, to } = span, wait = daysBetween(view.day, from), old = card.when
   if (old && waits(old) && !ripe(view.world, { ...card, when: { ...old, from: null } }, view.day)) {
     const w: When = { ...old, from, to }
-    return [touch(view, cardId, { state: 'waiting', until: null, when: { ...w, ...heard(view, anchorOf(view.world, old, view.day), w), times: 0 }, askedDay: view.day }), ...offDays(view, cardId)]
+    return [touch(view, cardId, { state: 'waiting', until: null, when: { ...w, ...heard(view, anchorOf(view.world, old, view.day, card), w), times: 0 }, askedDay: view.day }), ...offDays(view, cardId)]
   }
   return [
     touch(view, cardId, { state: wait > 0 ? 'sleeping' : 'open', until: wait > 0 ? from : null, when: newWhen({ from, to, ask: firstAsk(view.day, span) }), askedDay: view.day }),
@@ -69,6 +69,7 @@ export function around(view: View, cardId: Id, span: Span): Change[] {
 /**
  * Чекає на іншу справу, ціль або на те, що сказано словами. Порожні слова: чекає на когось, а коли, невідомо.
  * Приблизний час, якщо він був, лишається: «влітку, але після екзаменів».
+ * Тут чекають на дату, тож щойно вона відома, програма спитає. Коли справи просто йдуть одна за одною, є `tie`.
  */
 export function waitOn(view: View, cardId: Id, on: { id: Id } | { what: string; day?: Day | null }): Change[] {
   const card = view.world.cards[cardId], old = card?.when ?? null
@@ -76,21 +77,15 @@ export function waitOn(view: View, cardId: Id, on: { id: Id } | { what: string; 
   const when = newWhen({ from: old?.from ?? null, to: old?.to ?? null, ...('id' in on ? { id: on.id } : { what: on.what.trim(), day: on.day ?? null }) })
   const a = anchorOf(view.world, when, view.day)
   Object.assign(when, heard(view, a, when)) // цю дату людина щойно бачила сама
-  if (!a.day) when.ask = addDays(view.day, when.what === '' ? FIRST.reply : FIRST.wait)
+  if (chained(view.world, { ...card, when })) when.ask = dozing(view.world, when.id!) ? addDays(view.day, FIRST.wait) : null
+  else if (!a.day) when.ask = addDays(view.day, when.what === '' ? FIRST.reply : FIRST.wait)
   return [touch(view, cardId, { state: 'waiting', until: null, when, askedDay: view.day }), ...offDays(view, cardId)]
 }
 
 /** Коло «перша чекає на другу, а друга на першу» ніколи не розімкнулось би. */
 export function canWaitOn(view: View, cardId: Id, id: Id): boolean {
-  const { cards, goals } = view.world, seen = new Set<Id>(), next: Id[] = [id]
-  while (next.length) {
-    const at = next.pop()!
-    if (at === cardId) return false
-    if (seen.has(at)) continue
-    seen.add(at)
-    // Ціль готова, коли готові її справи: вона чекає на все, на що чекають вони, і на них самих.
-    if (goals[at]) { for (const k in cards) if (active(cards[k]!) && goalOf(view.world, cards[k]!)?.id === at) next.push(k) } else if (cards[at]?.when?.id) next.push(cards[at].when!.id!)
-  }
+  const { cards, goals } = view.world
+  if (id === cardId || laterThan(view.world, cardId).has(id)) return false
   return goals[id] ? goals[id].state === 'active' || goals[id].state === 'asleep' : !!cards[id] && active(cards[id])
 }
 
@@ -128,7 +123,7 @@ export const link = (view: View, cardId: Id, id: Id): Change[] => {
 /** Відповідь дано іншою дією (поклали на день, назвали годину): більше сьогодні не питати. */
 export function answered(view: View, cardId: Id): Change[] {
   const w = view.world.cards[cardId]?.when
-  return [touch(view, cardId, { askedDay: view.day, ...(w && waits(w) && { when: { ...w, ...heard(view, anchorOf(view.world, w, view.day), w) } }) })]
+  return [touch(view, cardId, { askedDay: view.day, ...(w && waits(w) && { when: { ...w, ...heard(view, anchorOf(view.world, w, view.day, view.world.cards[cardId]), w) } }) })]
 }
 
 /** «Ще не знаю». Законна відповідь на будь-яке з запитань; наступне буде пізніше, ніж попереднє. */
@@ -140,8 +135,10 @@ export function notYet(view: View, cardId: Id): Change[] {
   if (!w) return say(null)
   const later = { times: w.times + 1, ask: addDays(day, STEPS[Math.min(w.times, STEPS.length - 1)]!) }
   if (waits(w) && !(ask && SPAN.includes(ask.why))) {
-    const a = anchorOf(world, w, day), told = mark(a) || null
-    if (a.gone) return say({ ...w, ...later, id: null, what: a.title, told: null })
+    const a = anchorOf(world, w, day, card), told = mark(a) || null
+    // У ланцюжку попередньої більше не буде, то й чекати нема на що. Подію пам'ятаємо словами: може, вона ще буде.
+    if (a.gone && chained(world, card)) return [touch(view, cardId, { state: 'open', until: null, when: null, askedDay: day })]
+    if (a.gone) return say({ ...w, ...later, id: null, also: [], what: a.title, told: null })
     if (ask?.why === 'match') return say({ ...w, not: [...w.not, ask.otherId!] })
     if (ask?.why === 'clash' || ask?.why === 'known') return say({ ...w, ...heard(view, a, w) })
     return say({ ...w, ...later, told })
@@ -190,12 +187,14 @@ export function askAbout(view: View, c: Card): Ask | null {
     return left < -14 ? null : make(day < w.from! ? 'ahead' : left < 0 || left <= 7 && daysBetween(w.from!, w.to!) > 14 ? 'ends' : 'begins', null, w.from)
   }
   if (waits(w)) {
-    const a = anchorOf(world, w, day)
+    const a = anchorOf(world, w, day, c)
     if (own || plan) {
       const mine = c.at ? eventDay(world, c.at) : c.due ?? plan!
       return a.day && !a.gone && !a.over && mine >= day && mine < a.day && w.told !== mark(a) ? make('clash', w.id, a.day) : null
     }
     if (a.gone) return make('gone', w.id)
+    // Наступна в ланцюжку відкриється сама, питати «коли?» нема чого. Хіба що попередню відклали без дати: про це варто знати.
+    if (chained(world, c)) { const x = a.left.find(id => dozing(world, id)); return x && (w.ask === null || time) ? make('still', x) : null }
     if (a.day || a.over) {
       // Відомо і коли те станеться, і приблизно коли ця справа: далі йдеться лише про неї.
       if (w.from && (a.day !== null && w.told?.slice(0, 10) === a.day || a.over && w.from > day)) return time ? inSpan() : null

@@ -169,8 +169,20 @@ test("список текстом", async () => {
     card(mac, "e", "Екзамен", { at: { day: "2027-01-28", min: 720, roadMin: 0, noHour: true } }),
     card(mac, "f", "Поїздка", { state: "waiting", when: { from: "2027-02-01", to: "2027-02-28", id: "e", what: null, day: null, ask: null, times: 0, told: null, not: [] } }),
     card(mac, "h", "Укулеле", { state: "sleeping" }),
+    card(mac, "i", "Повісити полицю", { when: { from: null, to: null, id: "a", also: ["b"], gap: 2, chain: true, what: null, day: null, ask: null, times: 0, told: null, not: [] } }),
   ]);
   expect(worldToText(mac.world.world())).toBe(
-    "# Мої справи\n\n## Ремонт\n\n### Кухня\n\n- [ ] # Купити фарбу (40 хв)\n  - [x] біла\n\n## Вільні справи\n\n- [ ] Подзвонити (чекає)\n- [ ] Екзамен (2027-01-28)\n- [ ] Поїздка (приблизно 2027-02-01 – 2027-02-28, чекає на: Екзамен, чекає)\n- [ ] Укулеле (колись)\n",
+    "# Мої справи\n\n## Ремонт\n\n### Кухня\n\n- [ ] # Купити фарбу (40 хв)\n  - [x] біла\n\n## Вільні справи\n\n- [ ] Подзвонити (чекає)\n- [ ] Екзамен (2027-01-28)\n- [ ] Поїздка (приблизно 2027-02-01 – 2027-02-28, чекає на: Екзамен, чекає)\n- [ ] Укулеле (колись)\n- [ ] Повісити полицю (чекає на: # Купити фарбу, Подзвонити, ще 2 дні після)\n",
   );
+});
+
+test("ланцюжок змінили на двох пристроях: перемагає пізніший цілком, а не мішанина з обох", async () => {
+  const when = { from: null, to: null, id: "a", also: [] as string[], gap: 0, chain: true, what: null, day: null, ask: null, times: 0, told: null, not: [] };
+  await mac.world.apply([card(mac, "a", "Перша"), card(mac, "b", "Друга"), card(mac, "c", "Третя", { when })]);
+  await meet();
+  await mac.world.apply([{ table: "cards", id: "c", set: { when: { ...when, also: ["b"] } } }]);
+  await pause();
+  await phone.world.apply([{ table: "cards", id: "c", set: { when: { ...when, id: "b", gap: 3 } } }, { table: "cards", id: "a", set: { state: "done" } }]);
+  await meet();
+  for (const device of [mac, phone]) expect(device.world.world().cards["c"]!.when).toEqual({ ...when, id: "b", gap: 3 });
 });

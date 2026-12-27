@@ -44,7 +44,7 @@ export function Water({ inert, alive }: { inert: boolean; alive: boolean | null 
     if (e.t === 'draft' && !e.draft.dir && !input.current?.value.trim()) { setFind(false); setText(e.draft.text); heard.setChoice(e.draft.choice ?? NO_CHOICE) }
   }), [stage])
 
-  const send = () => { if (find || !text.trim()) return; app.capture(text, {}, heard.choice); setText(''); body.current?.scrollTo({ top: 0 }) }
+  const send = () => { if (find || !text.trim()) return; app.capture(text, {}, { choice: heard.choice }); setText(''); body.current?.scrollTo({ top: 0 }) }
   return (
     <section ref={whole} className="water" aria-label={t('Вода: думки', 'Water: thoughts')} inert={inert}>
       <canvas ref={canvas} className="pix" aria-hidden="true" />

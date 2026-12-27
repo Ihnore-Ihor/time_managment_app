@@ -1,12 +1,13 @@
 /** Паперові діалоги про справи й цілі: картка докладно, розбір думок, ціль, забутий таймер. */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { canWake, estimated, firstPace, forecastOf, goalState, isLong, joinBack, keep, monthSpan, similar, type Card, type Direction, type Energy, type Goal, type Id, type WorkType } from '@app/rules'
+import { canWake, estimated, firstPace, forecastOf, goalState, isLive, isLong, joinBack, keep, monthSpan, similar, type Card, type Direction, type Energy, type Goal, type Id, type WorkType } from '@app/rules'
 import { app, awakeIn, dirsOf, goalsOf, HOME, HOUSE, looksHome, named, rawThoughts, useApp } from '../data/app.ts'
 import { count, dur, guess, onDay, whenWords } from '../text.ts'
 import { Hull } from '@app/cards'
 import { Act, Choice, Dialog } from '../ui/bits.tsx'
 import { Sizes, sizeOf } from '../ui/Sizes.tsx'
 import { PaceEdit } from '../ui/Pace.tsx'
+import { LinkLine } from '../bar/Links.tsx'
 import { Rhythm } from './Rhythm.tsx'
 import { Times } from './Times.tsx'
 import { t } from '@app/lang'
@@ -86,7 +87,11 @@ export function CardSheet({ id }: { id: Id }) {
         <form className="add-line" onSubmit={e => { e.preventDefault(); if (check.trim()) { set({ checks: [...card.checks, { id: crypto.randomUUID().slice(0, 8), title: check.trim(), done: false }] }); setCheck('') } }}><input type="text" value={check} onChange={e => setCheck(e.target.value)} placeholder={t('Ще крок', 'One more step')} aria-label={t('Ще крок', 'One more step')} />{check.trim() && <button type="submit" className="x">{t('Додати', 'Add')}</button>}</form>
       </fieldset>
       <Times card={card} />
-      {(card.state === 'waiting' || card.state === 'sleeping') && <p className="hint">{card.state === 'waiting' ? t('Чекає', 'Waiting') : t('Спить', 'Asleep')}{card.when ? `: ${whenWords(view.world, card, view.day)}` : card.until ? t(`, повернеться ${onDay(card.until, view.day)}`, `, back ${onDay(card.until, view.day)}`) : t(', доки не покличеш', ' until you call it')}. <button type="button" className="txt" onClick={() => app.restore(id)}>{t('Повернути зараз', 'Bring it back now')}</button></p>}
+      {(card.state === 'waiting' || card.state === 'sleeping') && !(card.when && isLive(view.world, card, view.day)) && <p className="hint">{card.state === 'waiting' ? t('Чекає', 'Waiting') : t('Спить', 'Asleep')}{card.when ? `: ${whenWords(view.world, card, view.day)}` : card.until ? t(`, повернеться ${onDay(card.until, view.day)}`, `, back ${onDay(card.until, view.day)}`) : t(', доки не покличеш', ' until you call it')}. <button type="button" className="txt" onClick={() => app.restore(id)}>{t('Повернути зараз', 'Bring it back now')}</button></p>}
+      {card.state !== 'done' && card.state !== 'released' && card.state !== 'split' && <fieldset className="choice"><legend>{t('Звʼязки', 'Links')}</legend>
+        <LinkLine card={card} />
+        <div className="acts"><Act note={t('що спершу, що далі, до якої події', 'what goes first, what goes next, for which event')} onClick={() => { app.over(null); app.bar({ k: 'links', id }) }}>{t('Звʼязати з іншою справою', 'Link to another task')}</Act></div>
+      </fieldset>}
       <Rhythm card={card} />
       <Choice label={t('Що це за робота', 'What kind of work')} value={card.type} options={types()} onPick={k => set({ type: card.type === k ? null : k })} />
       <Choice<Energy | 'auto'> label={t('Сили', 'Energy')} value={card.energy ?? 'auto'} options={[['auto', t('За видом роботи', 'By kind of work')], ['light', t('Легка', 'Light')], ['heavy', t('Важка', 'Heavy')]]} onPick={e => set({ energy: e === 'auto' ? null : e })} />

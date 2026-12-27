@@ -207,6 +207,12 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 .sug { display: grid; gap: 6px; }
 .sug button { display: grid; gap: 2px; min-height: 54px; padding: 8px 13px; background: color-mix(in srgb, var(--paper), #fff 45%); font-weight: 600; }
 .sug small { font-weight: 400; font-size: 15px; color: var(--ink-2); }
+.ties-line { display: grid; gap: 2px; justify-self: start; align-self: start; min-height: 44px; align-content: center; font-size: 17px; line-height: 1.25; color: var(--ink-2); overflow-wrap: anywhere; } .ties-line b { color: var(--ink); } .ties-line span { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor, transparent 45%); text-underline-offset: 4px; }
+.ties { display: grid; gap: 10px; margin: 0; } .ties > div { display: grid; grid-template-columns: 78px minmax(0, 1fr); align-items: start; gap: 8px; } .ties dt { min-height: 44px; display: flex; align-items: center; font-weight: 700; overflow-wrap: anywhere; } .ties dd { margin: 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; } .ties dd > small { font-size: 15px; color: var(--ink-2); }
+.knots { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 100%; }
+.knot { display: inline-flex; max-width: 100%; min-width: 0; background: color-mix(in srgb, var(--paper), #fff 45%); font-weight: 600; line-height: 1.2; } .knot > button { min-height: 44px; min-width: 0; padding: 5px 0 5px 12px; } .knot > button > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; } .knot .knot-x { flex: none; width: 44px; padding: 0; display: grid; place-items: center; color: var(--ink-2); } .knot i { font-style: normal; }
+.knot-add { min-height: 44px; padding: 5px 12px; font-weight: 600; line-height: 1.15; border: 2px dashed color-mix(in srgb, var(--ink), transparent 45%); }
+.gap { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; flex-basis: 100%; color: var(--ink-2); }
 .chain { display: flex; gap: 0; align-items: stretch; }
 .chain li { flex: 1; font: 700 20px/1.1 var(--head); padding: 7px 8px 8px 16px; background: color-mix(in srgb, var(--paper), var(--ink) 10%); clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 0 100%, 9px 50%); margin-left: -5px; }
 .chain li:first-child { margin: 0; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 0 100%); padding-left: 12px; }
@@ -408,8 +414,8 @@ input[type=checkbox]:checked { background: linear-gradient(currentColor, current
 .paper-box .x { background: color-mix(in srgb, var(--paper), var(--ink) 10%); font-size: 16px; }
 .paper-box .x { min-width: 44px; text-align: center; }
 .paper-box .txt { min-height: 32px; }
-.paper-box .chip { background: color-mix(in srgb, var(--paper), var(--ink) 10%); color: var(--ink); }
-.paper-box .chip[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+.paper-box .chip, .tc-bar .heard .chip { background: color-mix(in srgb, var(--paper), var(--ink) 10%); color: var(--ink); }
+:is(.paper-box, .tc-bar .heard) .chip[aria-pressed=true] { background: var(--ink); color: var(--paper); }
 .paper-box .hintchip { background: color-mix(in srgb, var(--paper), var(--brass) 45%); justify-self: start; }
 .paper-box h3 { font-size: 20px; }
 .paper-body > div { display: grid; gap: 16px; }
@@ -420,7 +426,8 @@ input[type=checkbox]:checked { background: linear-gradient(currentColor, current
 .dirs > div { display: flex; flex-wrap: wrap; gap: 7px; }
 .line-field { display: grid; gap: 5px; font-weight: 600; }
 .line-field .long { field-sizing: content; width: 100%; resize: none; overflow: hidden; min-height: 48px; }
-:is(.paper-box :is(input[type=text], input[type=date], input[type=time], textarea, select), .free-now select, .by-hand select) { width: 100%; min-width: 0; min-height: 48px; padding: 8px 12px; border: 0; border-bottom: 2px solid var(--ink); background: color-mix(in srgb, var(--paper), #fff 42%); font-weight: 400; color: var(--ink); }
+:is(.paper-box :is(input[type=text], input[type=date], input[type=time], textarea, select), .free-now select, .by-hand select, .ties select) { width: 100%; min-width: 0; min-height: 48px; padding: 8px 12px; border: 0; border-bottom: 2px solid var(--ink); background: color-mix(in srgb, var(--paper), #fff 42%); font-weight: 400; color: var(--ink); }
+.ties :is(.gap, .knots) > select { width: auto; flex: 0 1 auto; min-width: 132px; min-height: 44px; } .choice .ties-line { margin-bottom: 10px; }
 .paper-box textarea { resize: vertical; }
 .hint { font-size: 16px; color: var(--ink-2); }
 .last-day { margin: 14px 0 0; } .last-day + .tick { margin-top: 12px; } .tick + .hint { margin-top: 6px; } .hint + .hint { margin-top: 6px; }

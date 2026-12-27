@@ -29,7 +29,8 @@ export function itemLine(view: View, i: NoticeItem): string {
     }
     case 'last': return t(`Строк сьогодні: ${name}`, `Due today: ${name}`)
     case 'eve': return t(`Строк ${onDay(i.day, day)}: ${name}`, `Due ${plainDay(i.day, day)}: ${name}`)
-    case 'start': return t(`Час братися за ${q(name)}, строк ${onDay(i.day, day)}`, `Time to start ${q(name)}, due ${plainDay(i.day, day)}`)
+    case 'start': if (card && card.due !== i.day) return t(`Час братися за ${q(name)}: на неї чекає інша, зі строком ${onDay(i.day, day)}`, `Time to start ${q(name)}: another task waits for it, due ${plainDay(i.day, day)}`)
+      return t(`Час братися за ${q(name)}, строк ${onDay(i.day, day)}`, `Time to start ${q(name)}, due ${plainDay(i.day, day)}`)
     case 'part': return t(`Сьогодні ${dur(i.min!)}: ${name}`, `Today ${dur(i.min!)}: ${name}`)
     case 'ask': return askLine(view, i, name)
     case 'back': return t(`Повернулось із чекання: ${name}`, `Back from waiting: ${name}`)

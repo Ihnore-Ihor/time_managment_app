@@ -112,3 +112,17 @@ test('відсік човна має той самий ряд', async () => {
   await press(p, 'Повернути'); assert.equal(await field.inputValue(), 'Вступ до пʼятниці, 2-3 год')
   await ctx.close()
 })
+
+test('новий крок ланцюжка записують тим самим рядком, і зрозуміле так само видно', async () => {
+  const { page: p, ctx } = await person(b)
+  await visit(p, site.url); await own(p)
+  await data(p, a => { const [id] = a.capture('Пофарбувати паркан'); a.bar({ k: 'tie', id, side: 'next' }) })
+  const field = p.locator('.tc-bar input'), said = () => p.locator('.tc-bar .heard button').allTextContents()
+  await field.fill('Повісити ліхтарики до пʼятниці, 40 хв')
+  assert.deepEqual(await said(), ['40 хв', 'До пʼятниці, 25 грудня'])
+  for (const r of await p.locator('.tc-bar .heard button').evaluateAll(l => l.map(x => x.getBoundingClientRect().height))) assert.ok(r >= 44)
+  await hit(p, btn(p, '40 хв', '.tc-bar')); await field.press('Enter')
+  const c = await cardOf(p, 'Повісити ліхтарики, 40 хв')
+  assert.deepEqual([c.due, c.estimateMin, !!c.when?.id], ['2026-12-25', null, true])
+  assert.deepEqual(p.errors, []); await ctx.close()
+})

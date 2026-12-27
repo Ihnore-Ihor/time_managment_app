@@ -171,7 +171,7 @@ function SectionPanel({ dirId, title, goal }: { dirId: Id; title: string; goal: 
   return (
     <div className="panel" role="group" aria-label={title}>
       <header><h2>{title}</h2><button type="button" className="x" onClick={() => app.set({ sec: null, bar: null, sel: null })}>{t('Увесь човен', 'Whole boat')}</button></header>
-      <form className="add-here" onSubmit={e => { e.preventDefault(); if (text.trim()) { app.capture(text, { directionId: dirId }, heard.choice); setText('') } }}>
+      <form className="add-here" onSubmit={e => { e.preventDefault(); if (text.trim()) { app.capture(text, { directionId: dirId }, { choice: heard.choice }); setText('') } }}>
         <input type="text" value={text} onChange={e => setText(e.target.value)} placeholder={t('Нова справа сюди', 'New task here')} aria-label={t(`Нова справа: ${title}`, `New task: ${title}`)} enterKeyHint="done" />{text.trim() && <button type="submit" className="x">{t('Додати', 'Add')}</button>}
         <HeardRow of={heard} />
       </form>
