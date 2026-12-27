@@ -198,16 +198,16 @@ export function optionsFor(view: View, card: Card, day: Day, portionMin: Min | n
   const urgent = dueMatters(view, card) && card.due! <= addDays(day, 1)
   const swap = swapFor(view, card, day, portionMin)
   if (swap) out.push(swap)
-  const room = roomFor(view, card, day)
-  if (room >= 15 && leftOf(view, card) > room) out.push({ kind: 'bite', portionMin: Math.floor(room / 5) * 5 })
+  const bite = biteFor(view, card, day)
+  if (bite) out.push({ kind: 'bite', portionMin: bite })
   const later = laterFor(view, card, day)
   if (later) out.push({ kind: 'later', ...later })
   const more = moreFor(view, day, load.loadMin)
-  if (more) out.push(more)
+  if (more?.kind === 'more' && fitsIn(look(apply(view.world, setToday(view, more.freeMin, day)), view.now), card, day, portionMin)) out.push(more)
   if (cap.ceil > cap.min && load.loadMin <= cap.ceil + TOLERANCE) {
     out.push({ kind: 'push', tomorrowLessMin: nextLess(view, day, load.loadMin) })
   }
-  const pay = borrowDays(view, day)
+  const pay = borrowGain(view, day, cap.ceil)
   if (pay.length) out.push({ kind: 'borrow', payDays: pay })
   const slow = paceFor(view, card, day)
   if (slow) out.splice(Math.min(out.length, 2), 0, slow)
@@ -229,12 +229,26 @@ export function moreFor(view: View, day: Day, needMin: Min): Option | null {
   return capacityOf(look(apply(view.world, said), view.now), day).min + TOLERANCE >= needMin ? { kind: 'more', freeMin } : null
 }
 
+/** Чи ляже справа в такий день. У справи «потроху» частка росте разом із метром, тож її рахуємо наново. */
+const fitsIn = (view: View, card: Card, day: Day, portionMin: Min | null): boolean =>
+  loadOf(view, day, { card, portionMin: card.pace ? sizeOn(view, card, day) : portionMin }).loadMin <= capacityOf(view, day).min + TOLERANCE
+
+/** Найбільший шматок, який справді влізе: третя важка займає в півтора раза більше. 0: не варто. */
+function biteFor(view: View, card: Card, day: Day): Min {
+  const room = roomFor(view, card, day), most = capacityOf(view, day).min + TOLERANCE
+  for (const weight of [1, view.limits.heavyFactor]) {
+    const portionMin = Math.floor(room / weight / 5) * 5
+    if (portionMin >= 15 && leftOf(view, card) > portionMin && loadOf(view, day, { card, portionMin }).loadMin <= most) return portionMin
+  }
+  return 0
+}
+
 /** «Потроху» як вихід: велика справа, до строку якої є ще хоч два робочі дні, а сьогоднішня частка влазить. */
 function paceFor(view: View, card: Card, day: Day): Option | null {
   if (card.pace || card.at || card.repeat || leftOf(view, card) < 60 || card.due && card.due <= addDays(day, 1)) return null
   const as: Card = { ...card, pace: firstPace(card) }
   const portionMin = sizeOn(view, as, day)
-  if (portionMin === null || portionMin > roomFor(view, card, day) + TOLERANCE) return null
+  if (portionMin === null || loadOf(view, day, { card: as, portionMin }).loadMin > capacityOf(view, day).min + TOLERANCE) return null
   const days = paceState(view, as)!.days.filter(d => d.min > 0).length
   // На два дні досить «шматка»: другий такий самий вихід лише додає вибору. Інша річ, коли в один день справа не вміститься ніяк.
   if (days < 3 && leftOf(view, card) <= capacityOf(view, day).min) return null
@@ -290,8 +304,8 @@ export function laterFor(view: View, card: Card, from: Day): { day: Day; portion
     if (kindOf(view, day) !== 'work' || card.pace && !isPaceDay(view, card.pace, day)) continue
     const portionMin = sizeOn(view, card, day)
     if (loadOf(view, day, { card, portionMin }).loadMin <= capacityOf(view, day).min + TOLERANCE) return { day }
-    const room = roomFor(view, card, day)
-    if (!part && room >= Math.min(portionMin ?? leftOf(view, card), 60)) part = { day, portionMin: Math.floor(room / 5) * 5 }
+    const bite = biteFor(view, card, day)
+    if (!part && bite >= Math.min(portionMin ?? leftOf(view, card), 60)) part = { day, portionMin: bite }
   }
   return part
 }
@@ -313,6 +327,15 @@ export function borrowDays(view: View, day: Day = view.day): Day[] {
   }
   const busy = (d: Day) => Number(Object.values(view.world.cards).some(c => c.due === d && isLive(view.world, c, d)))
   return out.sort((a, b) => busy(a) - busy(b) || (a < b ? -1 : 1))
+}
+
+/** Те саме, але лише коли з позиченим днем справді можна більше, ніж стільки: віддати відпочинок і не дістати нічого не можна. */
+export function borrowGain(view: View, day: Day, min: Min): Day[] {
+  const pay = borrowDays(view, day)
+  if (!pay.length) return []
+  // Позичений день окремого місця для дому не має, тож і зроблене в ньому рахується інакше.
+  const as = look(apply(view.world, borrow(view, null, pay[0]!, day)), view.now)
+  return capacityOf(as, day).ceil >= Math.max(min, countedOn(as, day)) + PIECE ? pay : []
 }
 
 /**
