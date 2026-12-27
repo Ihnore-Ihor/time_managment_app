@@ -12,7 +12,7 @@ const write = async (p, text) => { await p.getByLabel('Нова думка').fil
 const days = async (p, n) => { await saved(p); await p.evaluate(ms => globalThis.jump(ms), n * DAY); await p.reload(); await ready(p) }
 const says = (p, text) => bar(p).getByText(text).first().waitFor()
 const quiet = async p => { await p.waitForTimeout(120); assert.equal(await bar(p).count(), 0, await bar(p).allTextContents().then(x => x.join('|'))) }
-const zone = (p, title) => p.locator('.water-in').evaluate((el, title) => { let z = ''; for (const x of el.querySelectorAll('h2, .tc-title')) { if (x.tagName === 'H2') z = x.textContent; else if (x.textContent === title) return z } return null }, title)
+const zone = (p, title) => p.locator('.water-in').evaluate((el, title) => { let z = ''; for (const x of el.querySelectorAll('h2, h3, .fold-top b, .tc-title')) { if (!x.matches('.tc-title')) z = x.textContent; else if (x.textContent === title) return z } return null }, title)
 
 test('поїздка після екзамену: дата екзамену зʼявилась, і програма сама питає про поїздку; екзамен пересунули, і вона знов озивається', async () => {
   const { page: p, ctx } = await person(b)
@@ -75,7 +75,7 @@ test('приблизний час спить до свого часу, а «ко
   for (let i = 0; i < 4; i++) { await days(p, 3); if (await data(p, a => a.view.day < '2027-01-01')) await quiet(p) } // 2 січня, субота
   await days(p, 2) // понеділок, 4 січня
   await says(p, '«Зʼїздити в Кременець»: десь тепер саме час')
-  assert.equal(await zone(p, 'Зʼїздити в Кременець'), 'Під поверхнею')
+  assert.equal(await zone(p, 'Зʼїздити в Кременець'), '', 'спливла на поверхню')
   await p.keyboard.press('Escape'); await quiet(p)
   await p.reload(); await ready(p); await quiet(p) // того самого дня вдруге не питає
   await days(p, 1); await says(p, 'Зʼїздити в Кременець'); await press(p, 'Ще ні', '.tc-bar')

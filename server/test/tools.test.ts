@@ -43,7 +43,7 @@ function randomArgs(name: string, view: View, r: Random): object {
   switch (name) {
     case "get_plan": return clean({ from: r.maybe(0.5, day), days: r.maybe(0.7, () => 1 + r.int(14)), suggest: r.maybe(0.5, () => true) });
     case "list_tasks": return clean({ status: r.pick(["open", "waiting", "sleeping", "done"]), goal_id: r.maybe(0.2, goal), unplanned: r.maybe(0.3, () => true), query: r.maybe(0.2, () => "справа") });
-    case "add_tasks": return { tasks: many(5, () => { const done = r.maybe(0.1, () => true); const at = done ? undefined : r.maybe(0.2, event), hazy = done || at ? undefined : r.maybe(0.2, when); return clean({ when: hazy,
+    case "add_tasks": return { tasks: many(5, () => { const done = r.maybe(0.1, () => true); const at = done ? undefined : r.maybe(0.2, event), hazy = done || at ? undefined : r.maybe(0.2, when); return clean({ when: hazy && clean({ ...hazy, after_item: r.maybe(0.3, () => 1 + r.int(4)) }),
       event: at, remind_at: done ? undefined : r.maybe(0.1, clock), remind_before_min: r.maybe(0.1, before),
       title: `Справа ${r.int(1000)}`, estimate_min: r.maybe(0.7, min), day: done || at || hazy ? undefined : r.maybe(0.7, day), due: r.maybe(0.3, day), section_id: r.maybe(0.2, section), energy: r.maybe(0.4, () => r.pick(["light", "heavy"])),
       repeat: r.maybe(0.15, repeat), little_by_little: at || done ? undefined : r.maybe(0.2, pace), steps: r.maybe(0.2, () => ["а", "б"]), done, actual_min: done && r.maybe(0.5, min),

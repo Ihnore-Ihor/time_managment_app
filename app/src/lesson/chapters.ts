@@ -42,7 +42,7 @@ const water = (id: Id) => `.water li.tc-card[data-id="${id}"]`, paper = (id: Id)
 function atWater(s: Snap, id: Id, say: string): Hint {
   if (wide(s) || s.ui.place === 'sea') return { say, aim: [water(id)] }
   if (s.ui.place === 'yard') return toSheet()
-  return { say: t(`Уся вода за кнопкою «Усі справи». ${cap(uk('її'))}.`, `The whole water is behind “All tasks”. ${cap(en('it'))}.`), aim: [SWITCH] }
+  return { say: t(`Вода за кнопкою «До води». ${cap(uk('її'))}.`, `The water is behind “To the water”. ${cap(en('it'))}.`), aim: [SWITCH] }
 }
 const toSheet = (): Hint => ({ say: t(`Аркуш чекає внизу. ${cap(uk('дати', 'дату'))}.`, `Your sheet is waiting below. ${cap(en('the date'))}.`), aim: ['.date'] })
 /** Дорога до справи на аркуші. */
@@ -70,11 +70,11 @@ export const CHAPTERS: Chapter[] = [
       },
       {
         skip: s => wide(s) || s.ui.place === 'sea',
-        hint: s => (s.ui.place === 'yard' ? toSheet() : { say: t(`Думка вже у воді. ${cap(uk('«Усі справи»'))}, щоб її побачити.`, `Your thought is in the water now. ${cap(en('“All tasks”'))} to see it.`), aim: [SWITCH] }),
+        hint: s => (s.ui.place === 'yard' ? toSheet() : { say: t(`Думка вже у воді. ${cap(uk('«До води»'))}, щоб її побачити.`, `Your thought is in the water now. ${cap(en('“To the water”'))} to see it.`), aim: [SWITCH] }),
         done: s => s.ui.place === 'sea',
         auto: a => a.go('sea'),
       },
-      { hint: s => ({ say: t('Ось вона. Кидай сюди все підряд, розбереш потім. Слова «2 год», «завтра» чи «до пʼятниці» програма зрозуміє сама.', 'There it is. Toss in everything and sort it later. The app understands words like “2 h”, “tomorrow” or “by Friday”.'), aim: [water(last(s))] }) },
+      { hint: s => ({ say: t('Ось вона. Кидай сюди все підряд, розбереш потім. Слова «2 год», «завтра» чи «до пʼятниці» програма зрозуміє сама.', 'There it is. Toss in everything and sort it later. The app understands words like “2 h”, “tomorrow” or “by Friday”.'), aim: [water(last(s)), '.folds'] }) },
     ],
   },
   {
@@ -189,7 +189,7 @@ export const CHAPTERS: Chapter[] = [
         done: s => s.ui.sec !== null,
         auto: a => a.set({ sec: GEAR, bar: null, sel: null }),
       },
-      { hint: () => ({ say: t('Тут усе про відсік: що на аркуші, що у воді, що вже зроблено. Нову справу можна записати просто сюди.', `Everything about this section: what's on the sheet, what's in the water, what's done. You can add a new task right here.`), aim: ['.panel'] }) },
+      { hint: () => ({ say: t('Тут усе про відсік: що можна взяти, що чекає своєї черги, що вже зроблено. У воді з цілі плаває лише найближчий крок, решта випливе сама.', `Everything about this section: what you can pick up, what's waiting its turn, what's done. In the water a goal shows only its nearest step, and the rest will surface by itself.`), aim: ['.panel'] }) },
       { enter: a => a.set({ sec: null, bar: null, sel: null }), hint: () => ({ say: t('Нову ціль закладають тут. Коли всі дошки на місці, човен спускають на воду, і він лишається в Гавані.', 'New goals start here. When all the planks are in place, you launch the boat and it stays in the Harbor.'), aim: ['.tabs button:last-child'] }) },
     ],
   },

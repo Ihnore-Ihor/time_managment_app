@@ -83,6 +83,10 @@ export interface Limits {
   plainAskDays: number
   /** «Колись» показувати в огляді тижня, якщо не чіпали стільки днів. */
   dreamDays: number
+  /** Стільки справ у воді видно одразу: рівно те, що вміщає екран телефона без гортання. */
+  surface: number
+  /** Доки на поверхні менше, туди спливають і другі кроки тих самих цілей: коли справ небагато, ховати нема чого. */
+  calm: number
 
   // Тиждень
   reviewCards: number
@@ -122,7 +126,7 @@ export const LIMITS: Limits = {
 
   borrowPer: 7, borrowMax: 480, borrowPayWithin: 7,
 
-  fadeDays: 14, staleDays: 30, gapCounts: 3, returnsToAsk: 3, awayDays: 4, plainAskDays: 7, dreamDays: 28,
+  fadeDays: 14, staleDays: 30, gapCounts: 3, returnsToAsk: 3, awayDays: 4, plainAskDays: 7, dreamDays: 28, surface: 7, calm: 5,
 
   reviewCards: 7, focus: 3, activeGoals: 3, wip: 3, quietAfterWeeks: 6, tuneEveryDays: 14, tuneUp: 30, overrunWeeks: 4,
 

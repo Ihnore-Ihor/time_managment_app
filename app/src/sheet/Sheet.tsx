@@ -151,8 +151,8 @@ function Proposal() {
       <p>{t('Ось що сюди ляже. Зайве прибери.', `Here's what fits. Drop what you don't want.`)}</p>
       <ul>{picks.map(p => {
         const c = view.world.cards[p.cardId]!
-        return <li key={p.cardId}><button type="button" className="pick" onClick={() => app.acceptPicks([p])} aria-label={t(`Покласти лише «${c.title}»`, `Add only “${c.title}”`)}><b>{c.title}</b><small>{[pieceOf(c, p), whyOf(view.world, c, p.why) || where(view.world, c)].filter(Boolean).join(', ')}</small></button>
-          <button type="button" className="x" aria-label={t(`Не «${c.title}»`, `Not “${c.title}”`)} onClick={() => setOff(new Set([...off, p.cardId]))}>{t('Не цю', 'Not this')}</button></li>
+        return <li key={p.cardId}><button type="button" className="pick" onClick={() => app.acceptPicks([p])} aria-description={t('Покласти лише цю', 'Add only this one')}><b>{c.title}</b><small>{[pieceOf(c, p), whyOf(view.world, c, p.why) || where(view.world, c)].filter(Boolean).join(', ')}</small></button>
+          <button type="button" className="x" aria-label={t(`Не цю: «${c.title}»`, `Not this: “${c.title}”`)} onClick={() => setOff(new Set([...off, p.cardId]))}>{t('Не цю', 'Not this')}</button></li>
       })}</ul>
       <button type="button" className="enough take" onClick={() => app.acceptPicks(picks)}>{picks.length > 1 ? t('Покласти все це', 'Add all of these') : t('Покласти', 'Add it')}</button>
     </div>

@@ -108,7 +108,7 @@ test('мова: перемикається в налаштуваннях, три
   assert.equal(await p.getAttribute('link[rel=manifest]', 'href'), './manifest.en.webmanifest')
   assert.equal(await world(p), before)
   await ctx.setOffline(true); await p.reload(); await ready(p)
-  await press(p, 'All tasks'); await p.getByText('Подзвонити мамі').first().waitFor() // своє лишається своїм
+  await press(p, 'To the water'); await p.getByText('Подзвонити мамі').first().waitFor() // своє лишається своїм
   await p.getByLabel('New thought').fill('Call the bank 20 min by Friday'); await p.keyboard.press('Enter')
   const c = await cardOf(p, 'Call the bank'); assert.equal(c.estimateMin, 20); assert.equal(c.due, '2026-12-25')
   await press(p, 'To the sheet'); await press(p, 'Settings'); await press(p, 'Українська', 'dialog')

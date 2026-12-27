@@ -16,7 +16,7 @@ const mine = (id: Id) => !id.startsWith('l:')
 const FREE = Array<number>(7).fill(240), OUT = Array<number>(7).fill(0)
 
 export function lessonWorld(now: Now, { sheet, done = [], next = [] }: Pick<Chapter, 'sheet' | 'done' | 'next'>, old: World | null = null): World {
-  const world = emptyWorld({ free: FREE, outside: OUT, mute: true }), day = today(world, now), ago = (n: number) => addDays(day, -n)
+  const world = emptyWorld({ free: FREE, outside: OUT, mute: true, tune: { calm: 99 } /* навчальні справи завжди на видноті */ }), day = today(world, now), ago = (n: number) => addDays(day, -n)
   const at = (n: number, min: number) => instantOf(ago(n), min, now.zone, world.me.dayStartMin), out: Change[] = []
   const section = (id: Id, title: string, i: number) => out.push(newDirection(now, id, TRIP, title, { order: `a${i}` }))
   const card = (id: Id, dir: Id | null, title: string, min: number, age: number, set: Partial<Card> = {}) =>
