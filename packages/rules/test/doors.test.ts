@@ -1,0 +1,98 @@
+/** Дія не робить протилежного тому, що обіцяє. Кожен випадок тут колись ламався. */
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import {
+  addDays, apply, capacityOf, dayState, kindOf, letGo, lowPower, noteDone, place, powerBack, setFree, setHours, setOutside, setToday, sleep, smaller, stop, takeOff, tellLeft, leftOf, undo, type Id,
+} from '../src/index.ts'
+import { Kit } from './kit.ts'
+
+const MON = '2026-03-02', TUE = '2026-03-03'
+const put = (k: Kit, id: Id, ask = {}) => { const r = place(k.v, id, ask); assert.ok(r.ok, `не лягло: ${k.c(id).title}`); return k.do(r.changes) }
+const daysOf = (k: Kit, id: Id) => Object.values(k.world.placements).filter(p => p.cardId === id && p.offAt === null).map(p => p.day)
+
+test('«Мало сил»: легкі, що лишились, влазять у коротший метр', () => {
+  const k = new Kit(MON, 540, { free: [240, 240, 240, 240, 240, 0, 0] })
+  for (const n of ['Пошта', 'Рахунки', 'Полиця']) put(k, k.card(n, { estimateMin: 40, type: 'routine' }))
+  assert.equal(dayState(k.v).cards.length, 3)
+  k.do(lowPower(k.v).changes)
+  const s = dayState(k.v)
+  assert.ok(s.cards.length >= 1 && s.loadMin <= s.capacity.min + 5, `${s.loadMin} у метрі ${s.capacity.min}`)
+  // Метр уже вичерпано: одна легка все одно лишається, її людина й просила.
+  const w = new Kit(MON); for (const n of ['Пошта', 'Рахунки']) put(w, w.card(n, { estimateMin: 30, type: 'routine' }))
+  w.do(noteDone(w.v, 'Ранок', 150, w.id)).do(lowPower(w.v).changes)
+  assert.equal(dayState(w.v).cards.filter(c => !c.done).length, 1)
+})
+
+test('«Сили повернулись» не кладе того, що тим часом переклали, відпустили чи приспали', () => {
+  const k = new Kit(MON), ids = ['Перекладена', 'Відпущена', 'Приспана', 'Звичайна'].map(n => k.card(n, { estimateMin: 30, type: 'craft' }))
+  for (const id of ids) put(k, id)
+  k.do(lowPower(k.v).changes)
+  assert.ok(ids.every(id => !daysOf(k, id).length))
+  put(k, ids[0]!, { day: TUE }); k.do(letGo(k.v, ids[1]!)); k.do(sleep(k.v, ids[2]!, addDays(MON, 5)))
+  k.do(powerBack(k.v))
+  assert.deepEqual(ids.map(id => daysOf(k, id)), [[TUE], [], [], [MON]])
+})
+
+test('«Менша версія» ніколи не більша', () => {
+  const k = new Kit(MON)
+  for (const estimateMin of [null, 5, 10, 15, 20, 45, 90, 600]) {
+    const id = k.card(`${estimateMin}`, { estimateMin }), was = leftOf(k.v, k.c(id))
+    k.do(smaller(k.v, id))
+    assert.ok(leftOf(k.v, k.c(id)) <= was, `${estimateMin}: ${was} → ${leftOf(k.v, k.c(id))}`)
+  }
+  const id = k.card('Почата', { estimateMin: 240 })
+  k.run(id).wait(60); k.do(stop(k.v)).do(tellLeft(k.v, id, 30))
+  const was = leftOf(k.v, k.c(id))
+  k.do(smaller(k.v, id))
+  assert.ok(leftOf(k.v, k.c(id)) < was)
+})
+
+test('узяте понад метр і зняте назад перебором не рахується', () => {
+  const start = () => { const k = new Kit(MON), a = k.card('А', { estimateMin: 170, timebox: true }), b = k.card('Б', { estimateMin: 100, timebox: true }); put(k, a); return { k, a, b } }
+  const x = start(); put(x.k, x.b, { push: true }); x.k.do(takeOff(x.k.v, x.b, 'back')).open(TUE)
+  assert.equal(capacityOf(x.k.v).pushesLeft, 2)
+  const y = start(), was = y.k.world, r = place(y.k.v, y.b, { push: true })
+  assert.ok(r.ok); y.k.world = apply(apply(was, r.changes), undo(was, r.changes)); y.k.open(TUE)
+  assert.equal(capacityOf(y.k.v).pushesLeft, 2, '«Повернути» вертає й перебір')
+  const z = start(); put(z.k, z.b, { push: true }); z.k.open(TUE)
+  assert.equal(capacityOf(z.k.v).pushesLeft, 1)
+})
+
+test('«завтра метр коротший» каже стільки, на скільки він справді стане коротшим', () => {
+  const said = (k: Kit, id: Id) => { const r = place(k.v, id); assert.ok(!r.ok); const o = r.options.find(x => x.kind === 'push'); return o?.kind === 'push' ? o.tomorrowLessMin : null }
+  const k = new Kit(MON); put(k, k.card('А', { estimateMin: 200, timebox: true }))
+  const b = k.card('Б', { estimateMin: 80, timebox: true }), less = said(k, b)!, was = capacityOf(k.v, TUE).min
+  put(k, b, { push: true })
+  assert.equal(was - capacityOf(k.v, TUE).min, less); assert.equal(less, 40)
+  // У п'ятницю завтра вихідний: коротшим він не стає.
+  const f = new Kit('2026-03-06'); put(f, f.card('А', { estimateMin: 200, timebox: true }))
+  assert.equal(said(f, f.card('Б', { estimateMin: 80, timebox: true })), 0)
+})
+
+test('графік і порада посеред дня: сьогоднішнє лишається, хоч би що було уточнено', () => {
+  const k = new Kit(MON, 540, { outside: [480, 480, 480, 480, 480, 0, 0] })
+  k.do(setToday(k.v, 480)).do(noteDone(k.v, 'Ранок', 30, k.id))
+  k.do(setHours(k.v, { outside: [0, 480, 480, 480, 480, 0, 0] }))
+  assert.ok(capacityOf(k.v).min <= 120, `${capacityOf(k.v).min}`)
+  // Пари сьогодні скасували, а порада про інші дні цього часу не забирає.
+  const s = new Kit(MON, 540, { outside: [240, 240, 240, 240, 240, 0, 0] }); s.do(setOutside(s.v, 0))
+  const was = capacityOf(s.v).min
+  s.do(setFree(s.v, 420))
+  assert.equal(capacityOf(s.v).min, was)
+  // Шість днів поспіль: сьомий вихідний, і зміна годин посеред нього робочим його не робить.
+  const r = new Kit(MON, 540, { free: Array(7).fill(240) })
+  for (let i = 0; i < 6; i++) { r.open(addDays(MON, i)); r.do(noteDone(r.v, 'Робота', 160, r.id)) }
+  r.open(addDays(MON, 6)); r.do(noteDone(r.v, 'Дрібне', 20, r.id))
+  assert.equal(kindOf(r.v, r.v.day), 'rest')
+  r.do(setHours(r.v, { free: Array(7).fill(600) }))
+  assert.equal(kindOf(r.v, r.v.day), 'rest')
+})
+
+test('порада про метр зсуває кожен день на стільки ж, а не робить усі однаковими', () => {
+  const k = new Kit(MON, 540, { free: [120, 480, 480, 480, 120, 0, 0] })
+  k.do(setFree(k.v, 510)); assert.deepEqual(k.world.me.free, [150, 510, 510, 510, 150, 0, 0])
+  k.do(setFree(k.v, 300)); assert.deepEqual(k.world.me.free, [60, 300, 300, 300, 60, 0, 0])
+  const on = { free: 60, outside: 600 }, off = { free: 300, outside: 0 }, s = new Kit(MON, 540, { shifts: { from: MON, days: [on, off] } })
+  s.do(setFree(s.v, 240)); assert.deepEqual(s.world.me.shifts!.days.map(d => d.free), [60, 240], 'у змін порада теж діє')
+})
+

@@ -258,22 +258,30 @@ export const setCare = (view: View, much: boolean): Change[] =>
  */
 export function setHours(view: View, set: { free?: Me['free']; outside?: Me['outside']; auto?: Me['auto']; shifts?: Me['shifts'] }): Change[] {
   const me: Change = { table: 'me', id: 'me', set }
-  if (workedOn(view, view.day) <= 0 || dayRec(view.world, view.day).free !== null) return [me]
+  if (workedOn(view, view.day) <= 0) return [me]
   const next = look(apply(view.world, [me]), view.now)
   if (capacityOf(next).ceil <= capacityOf(view).ceil) return [me]
-  return [{ table: 'days', id: view.day, set: { free: usualFree(view, view.day) && freeOn(view, view.day), outside: outsideOf(view, view.day) } }, me]
+  return [asItWas(view), me]
 }
 
-/** Прийняти пораду про місткість. */
+/** Сьогоднішній день із тими годинами, які він має зараз: нове діє із завтра. Вихідний лишається вихідним. */
+function asItWas(view: View): Change {
+  const rec = dayRec(view.world, view.day), kind = kindOf(view, view.day)
+  return { table: 'days', id: view.day, set: { free: rec.free ?? (kind === 'work' ? freeOn(view, view.day) : kind === 'rest' && !rec.kind ? 0 : null), outside: outsideOf(view, view.day) } }
+}
+
+/**
+ * Прийняти пораду про місткість. Порада каже про найдовший робочий день; решта зсувається на стільки ж, бо
+ * короткий вівторок від поради про довгі дні довгим не стає.
+ */
 export function setFree(view: View, workFree: Min): Change[] {
-  const free = Array.from({ length: 7 }, (_, i) => { const d = addDays(weekOf(view.day), i); return isAuto(view, d) ? savedFree(view, i) : usualFree(view, d) > 0 ? workFree : 0 })
-  const now = usualFree(view, view.day)
-  return [
-    // Послабити межу можна з наступного дня: сьогодні лишається, як було.
-    ...(workFree > now && now > 0 && dayRec(view.world, view.day).free === null
-      ? [{ table: 'days', id: view.day, set: { free: now } } as Change] : []),
-    { table: 'me', id: 'me', set: { free } },
-  ]
+  const { shifts } = view.world.me, days = Array.from({ length: 7 }, (_, i) => addDays(weekOf(view.day), i))
+  const top = Math.max(0, ...(shifts?.days.length ? shifts.days.map(d => d.free) : days.filter(d => !isAuto(view, d)).map(d => usualFree(view, d))))
+  const to = (free: Min): Min => (free <= 0 ? 0 : workFree >= top ? free + workFree - top : Math.min(free, Math.max(60, free + workFree - top)))
+  const me: Change = { table: 'me', id: 'me', set: shifts?.days.length ? { shifts: { ...shifts, days: shifts.days.map(d => ({ ...d, free: to(d.free) })) } }
+    : { free: days.map((d, i) => (isAuto(view, d) ? savedFree(view, i) : to(usualFree(view, d)))) } }
+  // Послабити межу можна з наступного дня: сьогодні лишається, як було.
+  return capacityOf(look(apply(view.world, [me]), view.now)).ceil > capacityOf(view).ceil ? [asItWas(view), me] : [me]
 }
 
 /* ---------- Повторювані ---------- */
