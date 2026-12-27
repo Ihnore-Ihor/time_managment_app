@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  addDays, apply, borrow, capacityOf, dayState, guessOf, firstPace, freeOn, look, setPace, swap, kindOf, letGo, lowPower, openDay, setEnd, setStrict, start, timer, noteDone, place, powerBack, setFree, setHours, setOutside, setToday, sleep, smaller, stop, takeOff, tellLeft, leftOf, undo, type Id,
+  addDays, apply, borrow, capacityOf, dayState, endOffDays, guessOf, firstPace, freeOn, look, setPace, swap, kindOf, letGo, lowPower, openDay, setEnd, setStrict, start, timer, noteDone, place, powerBack, setFree, setHours, setOutside, setToday, sleep, smaller, stop, takeOff, tellLeft, leftOf, undo, type Id,
 } from '../src/index.ts'
 import { Kit, rng } from './kit.ts'
 
@@ -178,4 +178,20 @@ test('випадкові дні: кожен запропонований вих�
     }
   }
   assert.deepEqual(['bite', 'borrow', 'later', 'more', 'pace', 'push', 'swap'].filter(x => !seen.has(x)), [])
+})
+
+test('вихідний, у який усе ж є зміна, не довший за робочий день із такою самою зміною', () => {
+  const rest = (outside: number) => { const k = new Kit(MON, 540, { free: Array(7).fill(0) }); k.do(setOutside(k.v, outside)); const c = capacityOf(k.v); assert.equal(c.kind, 'rest'); return c.min }
+  assert.deepEqual([0, 240, 480, 540, 600, 720].map(rest), [120, 120, 120, 60, 45, 45])
+  assert.equal(rest(600), capacityOf(new Kit(MON, 540, { outside: Array(7).fill(600) }).v).min)
+})
+
+test('лікарняний, накривши вихідний за позичений день, його не з\'їдає', () => {
+  const k = new Kit(MON), pay = borrow(k.v, null, TUE)
+  if (!pay.length) return assert.fail('день мав позичитись')
+  k.do(pay); assert.equal(kindOf(k.v, TUE), 'rest')
+  const WED = addDays(MON, 2)
+  k.do([TUE, WED].map(id => ({ table: 'days' as const, id, set: { kind: 'off' as const } })))
+  k.do(endOffDays(k.v))
+  assert.equal(kindOf(k.v, TUE), 'rest', 'позичене повертають'); assert.equal(kindOf(k.v, WED), 'work')
 })
