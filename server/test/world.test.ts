@@ -1,6 +1,6 @@
 /** Правила гри поверх синхронізації: два пристрої однієї людини, справжній сервер. */
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { addDays, finish, look, newCard, newGoal, openDay, setEvent, start, takeOff, type Change, type Now } from "../../packages/rules/src/index.ts";
+import { addDays, finish, look, newCard, newGoal, openDay, resumeTrips, setEvent, start, takeOff, type Change, type Now } from "../../packages/rules/src/index.ts";
 import { Account, HttpTransport, MemoryStorage, SyncEngine, newId } from "../../packages/sync/src/index.ts";
 import { WorldStore, worldToText } from "../../packages/sync/src/world.ts";
 import { OWNER_CODE, TestServer } from "./harness.ts";
@@ -102,6 +102,21 @@ test("ранкове прибирання на пристрої, що ще не 
   const { cards, placements } = phone.world.world();
   expect(cards["a"]!.at!.day).toBe(addDays(today, 2));
   expect(placements[`b@${addDays(today, 2)}`]!.offAt).not.toBeNull();
+});
+
+test("поїздку продовжено на Mac, а телефон закрив її за старим кінцем: після зустрічі вона триває", async () => {
+  const see = (on: Device, days = 0) => look(on.world.world(), { ...on.now(), at: on.now().at + days * 86_400_000 }), today = see(mac).day;
+  const until = (days: number) => ({ day: today, min: 540, roadMin: 0, noHour: true, to: addDays(today, days) });
+  await mac.world.apply([card(mac, "t", "Конференція", { at: until(1) })]);
+  await meet();
+  await mac.world.apply(setEvent(see(mac), "t", until(3)));
+  await mac.sync();
+  await phone.world.apply(openDay(see(phone, 2)), { byItself: true });
+  expect(phone.world.world().cards["t"]!.state).toBe("done");
+  await meet();
+  for (const each of [phone, mac]) await each.world.apply(resumeTrips(each.world.world(), see(each, 2).day, each.now().zone), { byItself: true });
+  await meet();
+  for (const each of [phone, mac]) expect(each.world.world().cards["t"]).toMatchObject({ state: "open", doneDay: null, at: until(3) });
 });
 
 test("ту саму картку покладено на день із двох пристроїв: місце одне, відрізки обидва", async () => {

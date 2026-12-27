@@ -348,6 +348,20 @@ test('поїздка минула: закрилась сама останнім 
   assert.deepEqual(openDay(k.v), [], 'повторний виклик нічого не міняє')
 })
 
+test('поїздку продовжили, а інший пристрій закрив її за старим кінцем: відкривається знову; закрита людиною лишається', () => {
+  const k = new Kit(MON), id = k.card('Конференція')
+  k.do(setEvent(k.v, id, trip(MON, TUE)))
+  k.open(WED); k.do(openDay(k.v))
+  assert.equal(k.c(id).state, 'done')
+  k.do([{ table: 'cards', id, set: { at: trip(MON, THU) } }]) // так лягають поруч дві зміни, що не бачили одна одну
+  k.do(openDay(k.v))
+  assert.deepEqual([k.c(id).state, k.c(id).doneDay], ['open', null])
+  k.do(finish(k.v, id)!.changes); k.do(openDay(k.v))
+  assert.equal(k.c(id).state, 'done', 'людина закінчила раніше')
+  k.open(THU); k.do(openDay(k.v))
+  assert.equal(k.c(id).state, 'done')
+})
+
 /* ---------- ритми ---------- */
 
 const wd = (days: number[], from: Repeat['from'] = 'calendar'): Repeat => ({ everyDays: 3, from, days })

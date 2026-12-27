@@ -1,7 +1,7 @@
 /** Стан програми й усі дії людини. Екрани лише показують знімок і кличуть методи звідси. */
 import {
   accept, another, apply, borrow, capacityOf, closeDay, dayBroke, dayRec, dayState, endOf, finish, fixSession, forecastOf, forgotten, freeToday, goalOf, laterDay, leftOf, letGo,
-  look, lowPower, newCard, newDirection, newGoal, openDay, opponent, place, placementId, powerBack, releaseGoal, reopen, restore, running, said, sleep, sleepGoal, start, staysAwake, stop, stuckBecause,
+  look, lowPower, newCard, newDirection, newGoal, openDay, opponent, place, placementId, powerBack, releaseGoal, reopen, restore, resumeTrips, running, said, sleep, sleepGoal, start, staysAwake, stop, stuckBecause,
   calendarDay, clockOf, eventDay, eventEnd, isAhead, later, morningItems, nextLess, setBell, setEvent, swap, timer, tomorrowBell, undo, waitFor, weekOf, weekState, welcome, woken, cut, addDays, placeMany, noteDone, deadlines, liveCards, scoreOf, setOutside, setToday,
   answered, around, askAbout, asks, estimated, hazeAsk, isNews, link, notYet, scout, soon, tell, waitOn,
   askLeft, awayHits, comeBack, enough, firstPace, firstTurn, metToday, partly, setPace, tellLeft,
@@ -185,8 +185,15 @@ export class App {
     this.db = db
     this.seen = null
     this.undos = []
-    this.off = db.subscribe(() => { this.seen = null; this.emit() })
+    this.off = db.subscribe(local => { this.seen = null; if (!local) this.resume(); this.emit() })
     this.measure()
+  }
+
+  /** Інший пристрій закрив поїздку за старим кінцем, бо ще не знав, що її продовжено. */
+  private resume(): void {
+    if (this.isDemo || this.ui.lesson) return
+    const { world, day, now } = this.view, back = resumeTrips(world, day, now.zone)
+    if (back.length) this.db.apply(back, true)
   }
 
   /** Справжні дані, навіть поки на екрані приклад або навчання. */
