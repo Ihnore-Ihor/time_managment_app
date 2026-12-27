@@ -125,8 +125,20 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 .water-body { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; scroll-padding-top: 100px; clip-path: inset(90px 0 0 0); }
 .water-in { max-width: 760px; min-height: 100%; margin: 0 auto; padding: 100px 14px 110px; }
 #app:not([data-place=sea]):not([data-mode=desk]) .water-body { visibility: hidden; }
-.tc-zone h2 { font: inherit; }
-[data-theme=day] .tc-zone h2 { width: fit-content; padding: 3px 8px 5px; background: rgb(20 44 48 / .62); }
+.tc-zone h3 { font: inherit; font-size: 23px; }
+[data-theme=day] :is(.tc-zone h3, .folds h2) { width: fit-content; padding: 3px 8px 5px; background: rgb(20 44 48 / .62); }
+/* Решта справ лежить у своїх цілях: один рядок на ціль, без числа. */
+.folds { display: grid; gap: 9px; margin-top: 22px; }
+.folds h2 { font: 600 23px/1.05 var(--pixel); color: var(--tc-under, #b9cfc4); margin: 0 0 5px 2px; }
+.fold-top { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 7px 14px 9px 12px; text-align: left; background: rgb(8 20 26 / .62); color: #f3ecd8; clip-path: polygon(0 3px, 3px 3px, 3px 0, calc(100% - 3px) 0, calc(100% - 3px) 3px, 100% 3px, 100% calc(100% - 3px), calc(100% - 3px) calc(100% - 3px), calc(100% - 3px) 100%, 3px 100%, 3px calc(100% - 3px), 0 calc(100% - 3px)); }
+.fold-top span { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.fold-top b { font: 600 22px/1 var(--pixel); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; padding-bottom: 2px; }
+.fold-top small { font-size: 16px; line-height: 1.2; color: #b9cfc4; }
+.fold-top i { flex: none; width: 15px; height: 9px; background: conic-gradient(#b9cfc4 0 0) 0 0 / 3px 3px no-repeat, conic-gradient(#b9cfc4 0 0) 3px 3px / 3px 3px no-repeat, conic-gradient(#b9cfc4 0 0) 6px 6px / 3px 3px no-repeat, conic-gradient(#b9cfc4 0 0) 9px 3px / 3px 3px no-repeat, conic-gradient(#b9cfc4 0 0) 12px 0 / 3px 3px no-repeat; }
+.fold[data-open] .fold-top i { transform: scaleY(-1); }
+.fold[data-open] > .tc-list { padding: 14px 0 12px 9px; }
+@media (prefers-reduced-motion: no-preference) { .fold > .tc-list { animation: fold 160ms var(--ease); } @keyframes fold { from { opacity: 0; } } }
+.mark { flex: none; } .mark .d { fill: #6b4a35; } .mark .l { fill: #a77f55; } .mark .s { fill: #d9ceb0; } .mark .r { fill: #f0b45c; } .mark .w { fill: #5f938c; }
 
 /* ---- смужка дій ---- */
 .bar-col { display: flex; flex-direction: column; gap: 10px; }
@@ -240,6 +252,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 .row.wood { background: var(--wood-tex); color: var(--wood-ink); box-shadow: inset 0 3px 0 var(--wood-hi), inset 0 -5px 0 var(--wood-lo); padding-bottom: 11px; }
 .row.pixel small { font: 600 16px/1 var(--body); }
 .row.pixel { font: 600 22px/1.05 var(--pixel); background: #10272f; color: #e6dfca; box-shadow: inset 0 0 0 3px #3c6a6c; padding: 9px 14px; }
+.row.later { display: grid; justify-content: stretch; justify-items: start; gap: 4px; background: rgb(8 20 26 / .3); box-shadow: inset 0 0 0 3px #28494e; } .row.later small { white-space: normal; text-align: left; font-weight: 400; color: #b9cfc4; }
 .ended { position: absolute; left: 14px; bottom: calc(var(--foot) + 100px); display: grid; gap: 6px; }
 .ended button { min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 .ended li { background: rgb(12 28 34 / .86); color: #f3ecd8; padding: 8px 12px; display: grid; }

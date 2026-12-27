@@ -149,6 +149,8 @@ export class Stage {
 
   private cards = new Map<string, Entry>();
   private zones = new Map<HTMLElement, Zone>();
+  /** Списки, що були на екрані до зміни. */
+  private lists = new Set<HTMLElement>();
   private targets = new Map<string, Target>();
   private flights = new Map<string, Flight>();
   private flips = new Map<HTMLElement, Animation>();
@@ -321,6 +323,7 @@ export class Stage {
       map.set(e.id, { rect: f ? { ...f.rect } : this.plankRect(e), zone: e.zone, look: f ? f.look : e.look });
     }
     this.before = map;
+    this.lists = new Set(this.zones.keys());
     this.beforeFlip.clear();
     this.root.querySelectorAll<HTMLElement>("[data-flip]").forEach((el) => this.beforeFlip.set(el, el.getBoundingClientRect().top));
 
@@ -395,7 +398,8 @@ export class Stage {
     for (const e of fresh) {
       const b = this.born.get(e.id);
       if (b) this.fly(e.id, b.rect, { look: b.look, delay: 150 + b.at * 55 });
-      else if (!first && fresh.length <= 6) this.enter(e, i++);
+      // Розгорнутий список показує те, що вже лежало у воді: падати туди вдруге нічому.
+      else if (!first && fresh.length <= 6 && (e.look !== "idea" || this.lists.has(e.li.parentElement!))) this.enter(e, i++);
     }
     this.born.clear();
   }

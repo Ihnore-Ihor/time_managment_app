@@ -21,9 +21,13 @@ export function isPaceDay(view: View, pace: Pace, day: Day): boolean {
   return pace.days ? kind !== 'off' && pace.days.includes(weekday(day)) : kind === 'work'
 }
 
+/** Доки справа спить, її днів ще немає: «готуватися з 20-го» не означає готуватися відсьогодні. */
+const wakes = (card: Card, from: Day): Day => (card.state === 'sleeping' && card.until && card.until > from ? card.until : from)
+
 /** Дні, що лишились до строку. Сам день строку рахується лише тоді, коли він уже настав: здають зазвичай зранку. */
 export function paceDays(view: View, card: Card, from: Day = view.day): Day[] {
   if (!card.pace || !card.due) return []
+  from = wakes(card, from)
   if (card.due <= from) return [from]
   const out: Day[] = []
   for (let d = from; d < card.due && daysBetween(from, d) < FAR; d = addDays(d, 1)) if (isPaceDay(view, card.pace, d)) out.push(d)
@@ -97,7 +101,7 @@ export function paceState(view: View, card: Card, max = 21): PaceState | null {
   let left = done && open && !card.due ? pace.min! : leftOf(view, card)
   const leftMin = left, out: PaceState['days'] = []
   const all = card.due ? paceDays(view, card) : []
-  if (!card.due) for (let i = 0; i < FAR && all.length < max; i++) { const d = addDays(view.day, i); if (isPaceDay(view, pace, d)) all.push(d) }
+  if (!card.due) for (let i = 0; i < FAR && all.length < max; i++) { const d = addDays(wakes(card, view.day), i); if (isPaceDay(view, pace, d)) all.push(d) }
   const list = done ? all.filter(d => d !== view.day) : all
   const now = done ? 0 : spentOn(view, card.id, view.day)
   for (const [i, day] of list.entries()) {
