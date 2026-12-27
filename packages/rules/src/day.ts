@@ -3,7 +3,7 @@ import {
   capacityOf, countedOn, dayState, freeOn, kindOf, levelOf, loadOf, needOn, outsideOf, usualFree, type Level,
 } from './capacity.ts'
 import { guessOf, isAuto, mostFree } from './guess.ts'
-import { calendarDay, endTrips, eventDay, eventDays, eventEnd, isAhead, isEventOn, isLong, moveEvent, rollEvents } from './event.ts'
+import { calendarDay, endTrips, eventDay, eventDays, eventEnd, isAhead, isEventOn, isLong, isPast, moveEvent, rollEvents } from './event.ts'
 import { firstPace, isPaceDay, metToday, paceState, PIECE, portionOf, sizeOn } from './pace.ts'
 import { fixedTurns, onDays, perWeek, rollRepeats } from './turns.ts'
 import { addDays, daysBetween, instantOf, weekday, weekOf } from './time.ts'
@@ -452,7 +452,7 @@ export function proposeDay(view: View, max = view.limits.proposeCards, skip: rea
   // Повітря, яке пропозиція лишає в дні. Частка до строку рахувалась від повної межі, тож лише їй воно й доступне: інакше бракувало б щодня.
   const air = cap.min * (1 - L.proposeFill)
   const list = liveCards(view)
-    .filter(c => !onDay.has(c.id) && !skip.includes(c.id) && !isAhead(view.world, c, day) && stageOf(view, c) !== 'stale' && !settled(view, c, day) && !resting(view, c, day))
+    .filter(c => !onDay.has(c.id) && !skip.includes(c.id) && !isAhead(view.world, c, day) && !isPast(view.world, c, day) && stageOf(view, c) !== 'stale' && !settled(view, c, day) && !resting(view, c, day))
     .map(card => ({ card, ...scoreOf(view, card, day) }))
     .filter(x => x.score >= 90 || x.card.pace && x.card.due || returnsOf(view, x.card) < L.returnsToAsk)
     .sort((a, b) => b.score - a.score || b.card.touchedAt - a.card.touchedAt || (a.card.id < b.card.id ? -1 : 1))
