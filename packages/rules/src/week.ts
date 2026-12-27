@@ -140,8 +140,8 @@ export function spanState(view: View, from: Day, to: Day): WeekState {
     if (w <= 0) continue
     active++
     worked += w
-    // Коли мало сил, метр удвічі коротший, і понад нього стільки ж, скільки того вечора сказав екран.
-    const o = dayRec(view.world, day).low ? endOf(view, day).overMin : overOf(view, day)
+    // Те саме число, що того вечора сказав екран: від метра, який був саме тоді, а не від повного.
+    const o = endOf(view, day).overMin
     over += o
     if (o <= 10) calm++
     for (const [id, min] of cards) if (view.world.cards[id]?.type === 'routine') routine += min
