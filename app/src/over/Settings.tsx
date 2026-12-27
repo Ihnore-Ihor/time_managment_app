@@ -1,6 +1,6 @@
 /** Налаштування: вигляд, час, сповіщення, Майстер, пристрої, копія. */
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { addDays, daysBetween, guessOf, setCare, setHours, setStrict, weekday, workedOn, LIMITS, STRICT, type Me, type Strict, type View } from '@app/rules'
+import { addDays, daysBetween, guessOf, setCare, setEnd, setHours, setStrict, weekday, workedOn, LIMITS, STRICT, type Me, type Strict, type View } from '@app/rules'
 import { AccountError, BackupError, exportBackup, formatCode, importBackup, type DeviceInfo, type InviteInfo, type PersonInfo } from '@app/sync'
 import { worldToText } from '@app/sync/world'
 import { app, local, useApp } from '../data/app.ts'
@@ -89,7 +89,7 @@ function Hours({ view, me, started }: { view: View; me: Me; started: boolean }) 
         <p className="hint">{t('Після останнього рядка все починається спочатку.', 'After the last row it all starts over.')}</p>
         <div className="acts"><Act onClick={() => put([...days.slice(1), days[0]!])}>{t('Зсунути на день', 'Shift by a day')}</Act>{n < 28 && <Act onClick={() => put([...days, OFF])}>{t('Додати день', 'Add a day')}</Act>}{n > 2 && <Act onClick={() => put(days.slice(0, -1))}>{t('Прибрати останній', 'Remove the last')}</Act>}</div>
       </>}
-      <label className="line-field"><span>{t('О котрій зазвичай закінчуєш (необовʼязково)', 'When you usually finish (optional)')}</span><input type="time" value={ends} onChange={e => { const [h, m] = e.target.value.split(':').map(Number); app.act([{ table: 'me', id: 'me', set: { endsAt: e.target.value ? h! * 60 + m! : null } }]) }} /></label>
+      <label className="line-field"><span>{t('О котрій зазвичай закінчуєш (необовʼязково)', 'When you usually finish (optional)')}</span><input type="time" value={ends} onChange={e => { const [h, m] = e.target.value.split(':').map(Number); app.act(setEnd(view, e.target.value ? h! * 60 + m! : null)) }} /></label>
     </Part>
   )
 }

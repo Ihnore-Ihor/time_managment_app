@@ -34,7 +34,9 @@ export function start(view: View, cardId: Id, newId: NewId, ask: { fire?: boolea
   const cap = capacityOf(view)
   const changes: Change[] = []
   const homeStillFits = isHome(view.world, card) && homeOn(view, view.day) < cap.homeMin
-  if (countedOn(view, view.day) >= cap.ceil * view.limits.blockAt && !homeStillFits && dayRec(view.world, view.day).fireId !== cardId) {
+  // Після названої години день закрито, навіть коли зробленого нуль. Хто просив «лише сказати», того не зупиняє й вона.
+  const soft = view.limits.blockAt > 1 && cap.ceil <= 0
+  if (!soft && countedOn(view, view.day) >= cap.ceil * view.limits.blockAt && !homeStillFits && dayRec(view.world, view.day).fireId !== cardId) {
     if (!ask.fire || !canFire(view)) return { ok: false, why: 'shut', options: shutOptions(view, card) }
     changes.push({ table: 'days', id: view.day, set: { fireId: cardId } })
   }
