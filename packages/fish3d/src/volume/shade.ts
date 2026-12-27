@@ -3,9 +3,13 @@
 // Піксельний вигляд є тим самим шейдером із малою палітрою й сіткою Баєра.
 import * as THREE from 'three'
 import type { Palette } from '../theme.ts'
+import { RIPPLES, SEA, SWELL, WAVES, glsl, omega } from '../tide.ts'
 
 export const LAMPS = 3
 const PAL = 32
+const WAVE = `float wave(vec2 p){ return uWave*(${glsl(WAVES, (w) => `${w.amp}*sin(${w.arg})`)}); }`
+/** Рух, який рахує сама відеокарта: шейдер один, що ворушити, каже uMove. */
+export const MOVE = { none: 0, weed: 1, pine: 2, fish: 3, idea: 4, smoke: 5 } as const
 
 const COMMON = /* glsl */ `
 precision highp float;
@@ -22,7 +26,14 @@ float noise(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
              mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z); }
 float lum(vec3 c){ return dot(c, vec3(.2126,.7152,.0722)); }
-float wave(vec2 p){ return uWave*(sin(p.x*1.7+uTime*1.1+p.y*.6)*.5+sin(p.y*2.3-uTime*.9+p.x*.8)*.35+sin((p.x-p.y)*3.7+uTime*1.7)*.15); }
+${WAVE}
+// Поверхня є лінзою: під гребенем промені сходяться, під западиною розходяться. Яскравість обернена до того,
+// наскільки розтягнуто пляму: 1/|det(1+q·H)|, де H є кривиною хвиль над точкою, а q росте з глибиною.
+float focus(vec3 v){
+  float q = uWave*min(-v.y,3.2)*.62, a=0., b=0., c=0., s; vec2 p = v.xz-vec2(.34,.16)*v.y;
+  ${glsl([...WAVES, ...RIPPLES], (w) => `s=${w.amp}*sin(${w.arg}); a-=${w.kx}*${w.kx}*s; b-=${w.kx}*${w.kz}*s; c-=${w.kz}*${w.kz}*s;`, '\n  ')}
+  return 1./max(.2,abs((1.+q*a)*(1.+q*c)-q*q*b*b));
+}
 vec3 waterAt(float y){ return mix(uShal, uDeep, 1.-exp(y*.42)); }
 
 // Скільки світла ліхтаря розсіяно між оком і точкою: туман світиться довкола вогню
@@ -75,8 +86,7 @@ const VERT = /* glsl */ `
 attribute vec3 color; attribute vec2 aux;
 varying vec3 vP, vC; varying vec2 vX; varying float vK;
 uniform vec4 uSwim; // амплітуда, фаза, довжина хвилі, початок
-#ifdef USE_INSTANCING_COLOR
-#endif
+uniform float uTime; uniform int uMove;
 void main(){
   vec3 q = position; vK = 1.;
   #ifdef SWIM
@@ -85,9 +95,22 @@ void main(){
   vec4 w = vec4(q,1.);
   vC = color;
   #ifdef USE_INSTANCING
+    float size = length(instanceMatrix[1].xyz);
+    if(uMove==${MOVE.fish}){ // хвиля біжить тілом від голови до хвоста й дужчає; розмах хвоста п'ята частина довжини
+      float f = (q.x+.11)/.24; w.z += .024*(.12+.88*f*f)*sin(5.6*f-uTime*5.2+size*40.);
+    }
     w = instanceMatrix*w;
+    vec2 p = instanceMatrix[3].xz; float h = max(0.,q.y)*size;
+    if(uMove==${MOVE.weed}){ // довга хвиля з моря, верхівка запізнюється за коренем
+      float a = ${glsl([SWELL], (w) => w.arg)}-h*.55, b = ${glsl([WAVES[0]], (w) => w.arg)}-h*.9;
+      w.x += h*h*.05*(sin(a)+.3*sin(b)+.35); w.z += h*h*.02*sin(a+1.3);
+    }
+    if(uMove==${MOVE.pine}){ // вітер находить поривами, дерево хитається у своєму ритмі й ледь хилиться за ним
+      float g = .55+.45*sin(uTime*.23+p.x*.12); w.x += h*h*.0042*g*(.7+sin(uTime*1.45+p.x*.7+p.y*.5)); w.z += h*h*.0016*g*sin(uTime*1.1+p.x);
+    }
+    if(uMove==${MOVE.idea}) w.y += .016*sin(uTime*${omega(WAVES[0]).toFixed(3)}+dot(instanceMatrix[3].xyz,vec3(5.,3.,4.)));
     #ifdef USE_INSTANCING_COLOR
-      vC *= instanceColor;
+      if(uMove==${MOVE.smoke}) vK = instanceColor.x; else vC *= instanceColor; // дим несе в кольорі свою густину
     #endif
   #endif
   w = modelMatrix*w; vP = w.xyz; vX = aux;
@@ -95,7 +118,7 @@ void main(){
 }`
 
 const FRAG = COMMON + /* glsl */ `
-varying vec3 vP, vC; varying vec2 vX;
+varying vec3 vP, vC; varying vec2 vX; varying float vK;
 uniform vec3 uGlow; // ліхтар, вікно, маяк
 uniform vec4 uMul;  // приглушення кольору та власне світіння
 void main(){
@@ -104,7 +127,8 @@ void main(){
   float under = step(vP.y, wave(vP.xz));
   float sink = mix(1., exp(min(0.,vP.y)*.35), under);
   vec3 amb = mix(uAmbDn,uAmbUp,n.y*.5+.5)*(ao*ao)*mix(1.,.8,under);
-  vec3 L = amb + uMoon*max(0.,dot(n,uMoonDir)*.92+.08)*sink*mix(ao,1.,.4);
+  float lens = under>.5 ? mix(1.,focus(vP),1.9*exp(vP.y*.22)*min(1.,-vP.y*2.)) : 1.;
+  vec3 L = amb + uMoon*max(0.,dot(n,uMoonDir)*.92+.08)*sink*mix(ao,1.,.4)*max(.25,lens);
   for(int i=0;i<${LAMPS};i++){
     vec3 d = uLamp[i].xyz-vP; float r = length(d);
     float a = 1./(1.+pow(r/uLamp[i].w,2.)*3.2); a *= smoothstep(1.,0.,r/(uLamp[i].w*5.));
@@ -120,13 +144,13 @@ void main(){
   // мокра й тепла смужка при самій воді
   float line = vP.y-wave(vP.xz);
   if(line>0.&&line<.07) col *= .62;
-  gl_FragColor = finish(medium(col,eye,vP));
+  gl_FragColor = finish(medium(col,eye,vP)); gl_FragColor.a = vK;
 }`
 
 const WATER_VERT = /* glsl */ `
 varying vec3 vP;
 uniform float uTime, uWave;
-float wave(vec2 p){ return uWave*(sin(p.x*1.7+uTime*1.1+p.y*.6)*.5+sin(p.y*2.3-uTime*.9+p.x*.8)*.35+sin((p.x-p.y)*3.7+uTime*1.7)*.15); }
+${WAVE}
 void main(){ vec4 w = modelMatrix*vec4(position,1.); w.y += wave(w.xz)*(1.-smoothstep(12.,30.,-w.z)); vP = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`
 
 const WATER_FRAG = COMMON + /* glsl */ `
@@ -163,7 +187,8 @@ void main(){
   float t = clamp((h+n)/.62,0.,1.); t = mix(t,floor(t*8.)/8.,.75);
   vec3 col = mix(mix(uFog,uSkyB,smoothstep(0.,.18,t)),uSkyA,smoothstep(.08,1.,t));
   // кутасті хмари смугами
-  float c = noise(vec3(r.x*4.+1.3,r.y*15.,1.))*.65+noise(vec3(r.x*11.,r.y*34.,5.))*.35;
+  float x = r.x+uTime*.003; // хмари пливуть поволі
+  float c = noise(vec3(x*4.+1.3,r.y*15.,1.))*.65+noise(vec3(x*11.,r.y*34.,5.))*.35;
   float cl = step(.60,c)*smoothstep(.03,.12,h)*smoothstep(.55,.25,h); col = mix(col, mix(uFog,uSkyB,.35)*1.12, cl*.55);
   // зорі ромбами
   vec2 g=vec2(atan(r.x,-r.z),r.y)*34.; vec2 id=floor(g); float s=hash(vec3(id,4.));
@@ -180,8 +205,9 @@ varying vec3 vP;
 void main(){
   float y=vP.y; float n=noise(vec3(vP.x*.35,y*.9,2.))*1.1; float b=y+n-.5; b=mix(b,floor(b*1.4)/1.4,.7);
   vec3 col=waterAt(b);
-  // промені місяця, зрізані сходинками
-  float a=vP.x+y*.42; float s=noise(vec3(a*.55,0.,uTime*.05))*.7+noise(vec3(a*1.7,1.,uTime*.08))*.3; s=smoothstep(.56,.62,s)*exp(y*.30);
+  // промені світла, зрізані сходинками: нахил хвилі над ними гойдає їх, і що глибше, то ширше; кожен дихає на своєму місці й не зникає
+  vec2 p=vec2(vP.x+y*.42,0.); float tip=${glsl([SWELL, ...WAVES.slice(0, 2)], (w) => `${w.amp}*sin(${w.arg})`)};
+  float a=p.x+y*.05*tip; float s=noise(vec3(a*.55,0.,.4*sin(uTime*.09)))*.7+noise(vec3(a*1.7,1.,.4*sin(uTime*.14)))*.3+.018*tip; s=smoothstep(.56,.62,s)*exp(y*.30);
   col+=(uShal*.55+uMoon*.05)*s;
   gl_FragColor=finish(col+haze(cameraPosition,vP));
 }`
@@ -201,7 +227,7 @@ export class Shade {
       uLamp: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4(0, -99, 0, 1)) },
       uLampC: { value: Array.from({ length: LAMPS }, () => new THREE.Color(0)) },
       uLampH: { value: new Float32Array(LAMPS).fill(1) },
-      uFogD: { value: 0.045 }, uCut: { value: 2.2 }, uTime: { value: 0 }, uWave: { value: 0.045 }, uPixel: { value: 0 }, uHaze: { value: 0.017 }, uNight: { value: 1 }, uVeil: { value: 0 },
+      uFogD: { value: 0.045 }, uCut: { value: 2.2 }, uTime: { value: 0 }, uWave: { value: SEA }, uPixel: { value: 0 }, uHaze: { value: 0.017 }, uNight: { value: 1 }, uVeil: { value: 0 },
       uPal: { value: Array.from({ length: PAL }, () => new THREE.Vector3()) }, uPalN: { value: PAL },
       uGlow: { value: new THREE.Vector3(1, 1, 1) },
     }
@@ -214,8 +240,8 @@ export class Shade {
   }
 
   /** Матеріал предметів. mul приглушує колір, його четверта частка додає власне світіння. */
-  solid(o: { swim?: THREE.IUniform; double?: boolean } = {}) {
-    const m = this.make(VERT, FRAG, { uMul: { value: new THREE.Vector4(1, 1, 1, 0) }, uSwim: o.swim ?? { value: new THREE.Vector4() } }, { side: o.double ? THREE.DoubleSide : THREE.FrontSide })
+  solid(o: { swim?: THREE.IUniform; double?: boolean; move?: keyof typeof MOVE } = {}) {
+    const m = this.make(VERT, FRAG, { uMove: { value: MOVE[o.move ?? 'none'] }, uMul: { value: new THREE.Vector4(1, 1, 1, 0) }, uSwim: o.swim ?? { value: new THREE.Vector4() } }, { side: o.double ? THREE.DoubleSide : THREE.FrontSide, ...(o.move === 'smoke' ? { transparent: true, depthWrite: false } : {}) })
     if (o.swim) m.defines = { SWIM: 1 }
     return m
   }

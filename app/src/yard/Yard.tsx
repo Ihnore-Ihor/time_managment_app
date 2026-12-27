@@ -24,7 +24,7 @@ const beat = (b: Beat) => { if (b === 'sail' || b === 'splash') sound.play(b); e
 export const sides = (w: number) => w < 1060 ? { sx: Math.round(w * 0.3), dw: Math.round(w * 0.47) } : ({ sx: Math.min(350, Math.max(268, Math.round(w * 0.235))), dw: Math.min(580, Math.max(430, Math.round(w * 0.385))) })
 
 /** Верф: сцена на весь екран позаду аркуша й води. Те саме вікно показує вечір, спуск, розбір і Гавань. */
-export function Yard({ inert }: { inert: boolean }) {
+export function Yard({ inert, alive }: { inert: boolean; alive: boolean }) {
   const s = useApp(), { view, ui, world } = s, { theme } = useTheme(), over = ui.over
   const boat = ui.boat === 'harbour' ? 'harbour' : currentBoat(world, view, ui.boat), goal = boat && boat !== 'harbour' && world.goals[boat] ? named(world.goals[boat]) : null
   const desk = ui.mode === 'desk', open = ui.place === 'yard' || desk, full = over && ['evening', 'launch', 'stuck', 'welcome', 'start'].includes(over.k) ? over.k : null
@@ -51,6 +51,9 @@ export function Yard({ inert }: { inert: boolean }) {
               // Причал у вузькій смужці видно зблизька, до води: здалеку камера опинилась би за пагорбом.
               : station === 'pier' ? { top: -Math.round(ui.h * 0.13), bottom: Math.round(ui.h * 0.63) }
               : { bottom: ui.h - tops(ui).yard, right: Math.round(ui.w * 0.18), left: Math.round(ui.w * 0.18) }
+  // Під непрозорою водою й аркушем море не малюємо. Їхній рваний край не ширший за 8 px. На телефоні й планшеті смужка
+  // верфі над аркушем стоїть: заради неї довелося б цілий день тримати відеокарту ввімкненою.
+  const covered = full ? {} : desk ? { left: (ui.place === 'yard' ? sx : sx + dw) - 8 } : { bottom: peekOf(ui) - 8 }, moves = alive && (!!full || open)
   const labels: Label[] | null | undefined = full === 'stuck' ? causes().map(c => ({ id: c.id, name: c.name, note: c.act })) : full || !open || ui.sec || (desk && ui.place !== 'yard' && ui.w - sx - dw < 260) ? null : station === 'yard' && goal ? sections(view, goal) : station === 'harbour' ? undefined : null
 
   const onSelect = (hit: Hit | null) => {
@@ -65,7 +68,7 @@ export function Yard({ inert }: { inert: boolean }) {
 
   return (
     <section className="yard" aria-label={t('Верф: цілі', 'Shipyard: goals')} inert={inert}>
-      <Sea className="scene" data={data} station={station} selected={full ? null : ui.sec} time={theme} calm={calm()} labels={labels} inset={inset} onSelect={onSelect} onBeat={beat} />
+      <Sea className="scene" data={data} station={station} selected={full ? null : ui.sec} time={theme} calm={calm()} labels={labels} inset={inset} alive={moves && covered} onSelect={onSelect} onBeat={beat} />
       {!full && <YardUi goal={goal} harbour={boat === 'harbour'} open={open} />}
     </section>
   )

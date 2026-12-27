@@ -124,7 +124,7 @@ export class GoalBoat {
   constructor(shade: Shade, private pal: Palette, public goal: Goal) {
     this.solid = shade.solid()
     this.double = shade.solid({ double: true })
-    this.ghost = shade.solid()
+    this.ghost = shade.solid({ move: 'idea' }) // думка ще плаває, папір і дерево стоять
     this.ghost.uniforms.uMul.value.set(1, 1, 1, 0.22) // думка трохи світиться сама
     this.paper = shade.solid()
     this.paper.uniforms.uMul.value.set(1.05, 1.05, 1.05, 0.13) // план має читатись і в тіні

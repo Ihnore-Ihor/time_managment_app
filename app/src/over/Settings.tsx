@@ -7,9 +7,10 @@ import { app, local, useApp } from '../data/app.ts'
 import { count, dur, shortDay } from '../text.ts'
 import { Act, Choice, Dialog, newsWords, Part } from '../ui/bits.tsx'
 import { LANGS } from '../ui/lang.ts'
+import { calm } from '../ui/motion.ts'
 import { serverSays, words } from '../ui/server.ts'
 import { HourPick } from '../ui/Hours.tsx'
-import { setMotion, setSound, setTheme, useTheme } from '../ui/theme.ts'
+import { setMotion, setSea, setSound, setTheme, useTheme } from '../ui/theme.ts'
 import { lang, t } from '@app/lang'
 import { Claude } from './Claude.tsx'
 import { Notices } from './Notices.tsx'
@@ -28,6 +29,7 @@ export function Settings() {
       <Part title={t('Вигляд', 'Look')}>
         <Choice label={t('Тема', 'Theme')} value={look.wish} options={[['night', t('Синька, ніч', 'Blueprint, night')], ['day', t('Калька, день', 'Tracing paper, day')], ['auto', t('Як у системі', 'Match system')]]} onPick={setTheme} />
         <Choice label={t('Рух', 'Motion')} value={look.motion} options={[['auto', t('Як у системі', 'Match system')], ['full', t('Повний', 'Full')], ['calm', t('Спокійний', 'Calm')]]} onPick={setMotion} />
+        {!calm() && <Choice label={t('Море на тлі', 'Sea in the background')} value={look.sea} options={[['alive', t('Живе', 'Alive')], ['still', t('Нерухоме', 'Still')]]} onPick={setSea} />}
         <label className="tick"><input type="checkbox" checked={look.sound} onChange={e => setSound(e.target.checked)} /><span>{t('Звук', 'Sound')}</span></label>
       </Part>
       <Hours view={view} me={me} started={workedOn(view, view.day) > 0} />

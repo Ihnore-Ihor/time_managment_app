@@ -6,7 +6,7 @@ import { DAY, NIGHT, readPalette, type Palette } from './theme.ts'
 import { NO_INSET, isTall, nearest, type Inset } from './stations.ts'
 import { FlatSea } from './flat/FlatSea.tsx'
 import { flatShapes } from './flat/layout.ts'
-import type { CanvasProps, SeaHandle } from './volume/SeaCanvas.tsx'
+import type { CanvasProps, SeaHandle, View } from './volume/SeaCanvas.tsx'
 import { t } from '../../lang/src/index.ts'
 
 const load = () => import('./volume/index.ts')
@@ -52,6 +52,11 @@ export interface SeaProps {
   onLook?: (look: Look, why: 'asked' | 'no-webgl' | 'calm' | 'lost' | 'error') => void
   /** Підписи-кнопки. null прибирає їх; без цього поля вони складаються з даних. */
   labels?: Label[] | null
+  /**
+   * Чи живе море саме, без дотику: true, або поля, закриті вашими непрозорими панелями (там не малюємо).
+   * Типово ні: тоді через 3 с після дотику 0 кадрів. Вимикайте, коли на екран не дивляться.
+   */
+  alive?: boolean | Partial<Inset>
   /** Місце, зайняте вашими панелями, у пікселях. */
   inset?: Partial<Inset>
   className?: string
@@ -81,7 +86,7 @@ export function describe(d: SeaData, s: Station): string {
 }
 const KIND: Partial<Record<Station, Hit['kind']>> = { yard: 'section', bone: 'cause', harbour: 'boat', deep: 'thought' }
 
-export function Sea({ data, station, selected = null, look = station === 'deep' ? 'pixel' : 'volume', time = 'night', calm, onSelect, onBeat, onLook, labels, inset, className, children }: SeaProps) {
+export function Sea({ data, station, selected = null, look = station === 'deep' ? 'pixel' : 'volume', time = 'night', calm, onSelect, onBeat, onLook, labels, alive = false, inset, className, children }: SeaProps) {
   const root = useRef<HTMLDivElement>(null)
   const reduced = useReduced()
   const still = calm ?? reduced
@@ -113,6 +118,9 @@ export function Sea({ data, station, selected = null, look = station === 'deep' 
   const col = size ? Math.min(tall ? 138 : 210, size.w * 0.38) : 0
   const [iT, iR, iB, iL] = [inset?.top ?? 0, inset?.right ?? 0, inset?.bottom ?? 0, inset?.left ?? 0]
   const pad = useMemo<Inset>(() => (iT || iR || iB || iL || side ? { top: iT, right: iR + (side ? col : 0), bottom: iB, left: iL } : NO_INSET), [iT, iR, iB, iL, side, col])
+
+  const [cT, cR, cB, cL] = typeof alive === 'object' ? [alive.top ?? 0, alive.right ?? 0, alive.bottom ?? 0, alive.left ?? 0] : [0, 0, 0, 0], lives = !!alive && !still
+  const live = useMemo<View | null>(() => (lives && size && size.w > cL + cR && size.h > cT + cB ? { x: cL, y: cT, w: size.w - cL - cR, h: size.h - cT - cB } : null), [lives, size, cT, cR, cB, cL])
 
   const handle = useRef<SeaHandle | null>(null)
   const setHandle = useCallback((h: SeaHandle | null) => { handle.current = h }, [])
@@ -157,7 +165,7 @@ export function Sea({ data, station, selected = null, look = station === 'deep' 
         {size && flatBox && size.w > 0 && size.h > 0 && <>
           {showFlat && <div className="sea-pad" style={{ background: palette.shallow }}><FlatFull data={data} station={station} selected={selected} palette={palette} size={size} pad={pad} /></div>}
           {real !== 'flat' && <Guard onError={() => setBroken('error')}><Suspense fallback={null}>
-            <SeaCanvas data={data} station={station} selected={selected} look={real} palette={palette} still={still} inset={pad} width={size.w} height={size.h} pixel={size.w < 700 ? 3 : 4}
+            <SeaCanvas live={live} data={data} station={station} selected={selected} look={real} palette={palette} still={still} inset={pad} width={size.w} height={size.h} pixel={size.w < 700 ? 3 : 4}
               onHandle={setHandle} onAnchors={setSpots} onBeat={onB} onLost={() => setBroken('lost')} onReady={() => setReady(true)} />
           </Suspense></Guard>}
         </>}

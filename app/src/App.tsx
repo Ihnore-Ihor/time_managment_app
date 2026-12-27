@@ -12,6 +12,7 @@ import { Review } from './over/Review.tsx'
 import { Settings } from './over/Settings.tsx'
 import { Start } from './over/Start.tsx'
 import { peekOf, Sheet, tops } from './sheet/Sheet.tsx'
+import { useAlive } from './ui/alive.ts'
 import { newsWords, Slip } from './ui/bits.tsx'
 import { useTheme } from './ui/theme.ts'
 import { onMove, Wire } from './ui/Wire.tsx'
@@ -50,6 +51,8 @@ function Screens() {
   const { view, ui, trouble, volatile, demo } = useApp()
   const over = ui.over, focus = !over && !ui.small && running(view.world) !== null
   const full = focus || (!!over && FULL.has(over.k)), t = tops(ui), { sx, dw } = sides(ui.w)
+  // Тло рухається лише там, де його видно й де воно не заважає: не за діалогом, не під таймером і не посеред навчання.
+  const awake = useAlive(), scene = !!over && SCENE.has(over.k), alive = awake && !focus && !ui.lesson && (!over || scene)
   const [said, setSaid] = useState('')
   useEffect(() => app.on(e => { if (e.t === 'say') { setSaid(''); setTimeout(() => setSaid(e.text), 60) } }), [])
   useEffect(() => { if (ui.slip) setSaid(ui.slip.text) }, [ui.slip])
@@ -60,12 +63,12 @@ function Screens() {
 
   return (
     <div
-      id="app" data-mode={ui.mode} data-place={ui.place} data-over={over && SCENE.has(over.k) ? over.k : undefined}
+      id="app" data-mode={ui.mode} data-place={ui.place} data-over={scene ? over.k : undefined} data-sea={awake === null ? undefined : alive && !scene ? 'alive' : 'asleep'}
       style={{ '--top': `${t.yard}px`, '--wat': `${t.water}px`, '--peek': ui.mode === 'desk' ? '0px' : '62px', '--foot': `${ui.mode === 'desk' ? 0 : peekOf(ui)}px`, '--w': `${ui.w}px`, '--h': `${ui.h}px`, '--sx': `${sx}px`, '--dw': `${dw}px` }}
     >
-      <Yard inert={full && over?.k !== 'stuck'} />
+      <Yard inert={full && over?.k !== 'stuck'} alive={!!alive} />
       <Sheet inert={full} />
-      <Water inert={full} />
+      <Water inert={full} alive={alive && !scene} />
       <Bar inert={full} />
       {free && <Slip />}
       {focus && <Focus />}

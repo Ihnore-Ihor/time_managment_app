@@ -31,7 +31,7 @@ function useLanded(n: number): number {
 const EveningArt = ({ pile }: { pile: number }) => (
   <svg className="eve-art" viewBox="0 0 200 74" aria-hidden="true">
     <Pile n={useLanded(pile)} />
-    <g fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="bevel"><path d="M4 60H60L66 56H128L134 60H196" /><path d="M72 56V32L92 18 112 32V56M66 35 92 15 118 35M100 24V13H106V28" /><path d="M84 56V42H96V56" /><path d="M150 60 145 52H178L172 60M160 52V24L174 46H160" /><path d="M8 67H40M52 67H96M112 67H140M152 67H190" /></g>
+    <g fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="bevel"><path d="M4 60H60L66 56H128L134 60H196" /><path d="M72 56V32L92 18 112 32V56M66 35 92 15 118 35M100 24V13H106V28" /><path d="M84 56V42H96V56" /><path className="moored" d="M150 60 145 52H178L172 60M160 52V24L174 46H160" /><path className="ripple" d="M8 67H40M112 67H140" /><path className="ripple late" d="M52 67H96M152 67H190" /><path className="wisp" d="M103 11 101 8 104 5 102 2" /></g>
     <path className="win" d="M101 38H109V46H101Z" />
   </svg>
 )
