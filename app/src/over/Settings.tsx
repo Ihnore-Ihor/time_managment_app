@@ -1,10 +1,10 @@
 /** Налаштування: вигляд, час, сповіщення, Майстер, пристрої, копія. */
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { addDays, daysBetween, guessOf, setCare, setEnd, setHours, setStrict, weekday, workedOn, LIMITS, STRICT, type Me, type Strict, type View } from '@app/rules'
+import { addDays, clockOf, daysBetween, guessOf, setCare, setEnd, setHours, setStrict, weekday, workedOn, LIMITS, STRICT, type Me, type Strict, type View } from '@app/rules'
 import { AccountError, BackupError, exportBackup, formatCode, importBackup, type DeviceInfo, type InviteInfo, type PersonInfo } from '@app/sync'
-import { worldToText } from '@app/sync/world'
+import { openBackup, worldToText } from '@app/sync/world'
 import { app, local, useApp } from '../data/app.ts'
-import { count, dur, shortDay } from '../text.ts'
+import { atTime, cap, count, dur, onDay, shortDay } from '../text.ts'
 import { Act, Choice, Dialog, newsWords, Part } from '../ui/bits.tsx'
 import { LANGS } from '../ui/lang.ts'
 import { calm } from '../ui/motion.ts'
@@ -206,7 +206,13 @@ export function save(name: string, text: string, type: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
-export function ImportButton({ className = 'act' }: { className?: string }) {
+/** Файл не підійшов: дані ті самі, а людина знає, чому. */
+function bad(e: unknown): void {
+  app.bar({ k: 'note', title: e instanceof BackupError && e.code === 'newer-version' ? t('Копію зроблено новішою програмою. Спершу онови цю.', 'This backup was made by a newer version. Update the app first.') : e instanceof BackupError && e.code === 'damaged' ? t('Файл копії пошкоджено, дані не змінено.', `The backup file is damaged. Your data wasn't changed.`) : t('Це не копія Плавника, дані не змінено.', `This isn't a Driftwood backup. Your data wasn't changed.`) })
+  app.set({ over: null })
+}
+
+export function ImportButton({ className = 'act', note }: { className?: string; note?: string }) {
   const file = useRef<HTMLInputElement>(null)
   const read = async (f: File | undefined) => {
     const live = app.db.live
@@ -217,17 +223,32 @@ export function ImportButton({ className = 'act' }: { className?: string }) {
       const back = r.added + r.changed, entries = (n: number) => count(n, ['запис', 'записи', 'записів'], ['entry', 'entries'])
       const said = back ? t(`З копії повернуто ${entries(back)}`, `Restored ${entries(back)} from the backup`) : t('Усе з цієї копії вже є', 'Everything in this backup is already here')
       if (!r.kept) app.slip(said)
-      else app.bar({ k: 'note', title: back ? said : t('З копії нічого не повернуто', 'Nothing was restored from the backup'), text: t(`Змінене або прибране після копії лишилося таким, як тут: ${entries(r.kept)}.`, `Changed or removed since the backup, so left as it is here: ${entries(r.kept)}.`) })
-    } catch (e) {
-      app.bar({ k: 'note', title: e instanceof BackupError && e.code === 'newer-version' ? t('Копію зроблено новішою програмою. Спершу онови цю.', 'This backup was made by a newer version. Update the app first.') : e instanceof BackupError && e.code === 'damaged' ? t('Файл копії пошкоджено, дані не змінено.', `The backup file is damaged. Your data wasn't changed.`) : t('Це не копія Плавника, дані не змінено.', `This isn't a Driftwood backup. Your data wasn't changed.`) })
-      app.set({ over: null })
-    }
+      else app.bar({ k: 'note', title: back ? said : t('З копії нічого не повернуто', 'Nothing was restored from the backup'), text: t(`Змінене або прибране після копії лишилося таким, як тут: ${entries(r.kept)}. Щоб узяти їх із файла, натисни «Повернути, як у файлі» в налаштуваннях.`, `Changed or removed since the backup, so left as it is here: ${entries(r.kept)}. To take them from the file, press “Make it match a file” in Settings.`) })
+    } catch (e) { bad(e) }
     if (file.current) file.current.value = ''
   }
-  return <><button type="button" className={className} onClick={() => file.current?.click()}>{t('Повернути з файла', 'Restore from a file')}</button><input ref={file} type="file" accept=".json,application/json" hidden aria-label={t('Файл копії', 'Backup file')} onChange={e => void read(e.target.files?.[0])} /></>
+  return <><button type="button" className={className} onClick={() => file.current?.click()}>{note ? <><span>{t('Повернути з файла', 'Restore from a file')}</span><small>{note}</small></> : t('Повернути з файла', 'Restore from a file')}</button><input ref={file} type="file" accept=".json,application/json" hidden aria-label={t('Файл копії', 'Backup file')} onChange={e => void read(e.target.files?.[0])} /></>
 }
 
-function saveCopy(): boolean {
+/** Те саме, але із заміною: спершу звіряємось із сервером, далі людина бачить, що зміниться. */
+function BackButton() {
+  const file = useRef<HTMLInputElement>(null), [busy, setBusy] = useState(false)
+  const read = async (f: File | undefined) => {
+    const live = app.db.live
+    if (!f || !live) return
+    setBusy(true)
+    try {
+      const copy = await openBackup(await f.text()), engine = live.sync?.account.info() ? live.sync.engine : null
+      if (engine) await Promise.race([engine.sync(), new Promise(r => setTimeout(r, 6000))])
+      app.dropSlip() // «Повернути» з попередньої дії поруч із цим діалогом означало б інше
+      app.over({ k: 'back', at: copy.at, file: copy.world, stale: !!engine && engine.status().phase !== 'idle' })
+    } catch (e) { bad(e) } finally { setBusy(false) }
+    if (file.current) file.current.value = ''
+  }
+  return <><Act disabled={busy} onClick={() => file.current?.click()} note={t('замінить те, що є', 'replaces what is here')}>{t('Повернути, як у файлі', 'Make it match a file')}</Act><input ref={file} type="file" accept=".json,application/json" hidden aria-label={t('Файл, як у якому повернути', 'File to match')} onChange={e => void read(e.target.files?.[0])} /></>
+}
+
+export function saveCopy(): boolean {
   const live = app.own.live, { day } = app.view
   if (live) save(t(`Плавник ${day}.json`, `Driftwood ${day}.json`), exportBackup(live.store.store), 'application/json')
   return !!live
@@ -236,14 +257,20 @@ function saveCopy(): boolean {
 function Copy() {
   const { view, volatile } = useApp(), [last, setLast] = useState(local.get('backup'))
   useEffect(() => { if (last) local.set('backup', last) }, [last])
+  const way = app.before(), back = way && clockOf(way.at, view.now.zone)
   return (
     <Part id="copy" title={t('Копія', 'Backup')}>
       <p className="hint">{volatile ? t('У приватному вікні браузер нічого не зберігає. Забери копію, перш ніж закрити.', 'In a private window the browser keeps nothing. Save a backup before you close it.') : t('У файлі всі твої справи, їх зможе прочитати кожен, хто його відкриє.', 'The file holds all your tasks, and anyone who opens it can read them.')}{last ? t(` Остання копія: ${last}.`, ` Last backup: ${last}.`) : ''}</p>
       <div className="acts">
         <Act onClick={() => { if (saveCopy()) setLast(view.day) }}>{t('Зберегти копію', 'Save a backup')}</Act>
-        <ImportButton />
+        <ImportButton note={t('додасть, чого бракує', 'adds what is missing')} />
+        <BackButton />
         <Act onClick={() => save(t(`Мої справи ${view.day}.md`, `My tasks ${view.day}.md`), worldToText(view.world), 'text/markdown')}>{t('Прочитати текстом', 'Read as text')}</Act>
       </div>
+      {way && back && <div className="ask">
+        <p>{t(`${cap(onDay(back.day, view.day))} ${atTime(back.min)} дані стали такими, як у файлі.`, `Your data was made to match a file ${onDay(back.day, view.day)} ${atTime(back.min)}.`)}</p>
+        <div className="acts"><Act onClick={() => app.goBack()} note={t('крім зміненого відтоді', 'except what you changed since')}>{t('Повернути, як було до того', 'Undo that')}</Act></div>
+      </div>}
     </Part>
   )
 }

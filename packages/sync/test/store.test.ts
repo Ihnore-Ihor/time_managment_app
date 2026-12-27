@@ -213,23 +213,6 @@ describe("копія у файл", () => {
     expect(store.get("cards", "c")).toBeDefined();
   });
 
-  test("«поверни, як було»: значення з файла перемагають, видалене оживає, нове лишається", async () => {
-    const store = await filled();
-    const file = exportBackup(store);
-    await store.mutate((tx) => {
-      tx.set("cards", "a", { title: "Зіпсовано", minutes: 1 });
-      tx.remove("notes", "n");
-      tx.set("cards", "b", { title: "Інша" });
-      tx.create("cards", { title: "Після копії" }, "c");
-    });
-    expect(await importBackup(store, file, "restore")).toMatchObject({ kept: 0 });
-    expect(store.get("cards", "a")).toMatchObject({ title: "Їжак «у тумані» 🦔", minutes: 25 });
-    expect(store.get("notes", "n")?.text).toBe("рядок\nдругий");
-    expect(store.get("cards", "b")).toBeUndefined();
-    expect(store.trash("cards").find((card) => card.id === "b")?.title).toBe("Видалена");
-    expect(store.get("cards", "c")).toBeDefined();
-  });
-
   test("чужий, обрізаний або новіший файл нічого не змінює", async () => {
     const store = await filled();
     const before = fields(store);
@@ -256,7 +239,5 @@ describe("копія у файл", () => {
     now += 60_000;
     await importBackup(store, exportBackup(fast));
     expect(store.get("cards", "a")?.title).toBe("Теперішнє");
-    await importBackup(store, exportBackup(fast), "restore");
-    expect(store.get("cards", "a")?.title).toBe("З майбутнього");
   });
 });

@@ -42,6 +42,7 @@ export { calendarDay, clockOf, eventDay, eventDays, eventEnd, instantAt, isAhead
 export {
   askLeft, firstPace, isEndless, isOpen, isPaceDay, metToday, paceDays, paceState, PIECE, portionOf, setPace, sizeOn, tellLeft, type PaceState, type Rest,
 } from './pace.ts'
+export { backTo, goBack, wayBack, type Way } from './restore.ts'
 export { surface, turnDay, type Stack, type Surface } from './surface.ts'
 export { byDate, every, firstTurn, fixedTurns, nextInWeek, onDays, perWeek, repeatOf, rollRepeats, turnFrom } from './turns.ts'
 export {
