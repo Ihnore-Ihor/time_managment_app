@@ -41,7 +41,8 @@ export type StoreOptions<S extends Schema> = {
 export interface Tx<S extends Schema> {
   /** Новий запис; повертає його ідентифікатор. */
   create<C extends Coll<S>>(coll: C, fields: Partial<S[C]>, id?: string): string;
-  set<C extends Coll<S>>(coll: C, id: string, fields: Partial<S[C]>): void;
+  /** `byItself`: лише ці поля записала програма, а не людина; див. `mutate`. */
+  set<C extends Coll<S>>(coll: C, id: string, fields: Partial<S[C]>, how?: { byItself?: boolean }): void;
   /** Видалити. Вміст лишається, і `restore` його поверне. */
   remove(coll: Coll<S>, id: string): void;
   restore(coll: Coll<S>, id: string): void;
@@ -50,6 +51,8 @@ export interface Tx<S extends Schema> {
   /** Запис разом зі змінами, зробленими в цій самій дії. */
   get<C extends Coll<S>>(coll: C, id: string): Entity<S[C]> | undefined;
 }
+
+interface Staged { c: string; i: string; f: Map<string, string>; quiet: Set<string> }
 
 export interface StoreChange {
   collections: ReadonlySet<string>;
@@ -191,15 +194,17 @@ export class Store<S extends Schema> {
    * всьому, що людина зробила на іншому пристрої, навіть якщо сюди воно ще не дійшло.
    */
   mutate(action: (tx: Tx<S>) => void, options: { byItself?: boolean } = {}): Promise<void> {
-    const staged = new Map<string, { c: string; i: string; f: Map<string, string> }>();
-    const write = (c: string, i: string, name: string, value: unknown) => {
+    const staged = new Map<string, Staged>();
+    const write = (c: string, i: string, name: string, value: unknown, quiet = options.byItself === true) => {
       const key = recordKey(c, i);
       let entry = staged.get(key);
-      if (!entry) staged.set(key, (entry = { c, i, f: new Map() }));
+      if (!entry) staged.set(key, (entry = { c, i, f: new Map(), quiet: new Set() }));
       entry.f.set(name, JSON.stringify(value ?? null));
+      if (quiet) entry.quiet.add(name);
+      else entry.quiet.delete(name);
     };
-    const patch = (c: string, i: string, fields: object) => {
-      for (const [name, value] of Object.entries(fields)) if (name !== "id") write(c, i, name, value);
+    const patch = (c: string, i: string, fields: object, quiet?: boolean) => {
+      for (const [name, value] of Object.entries(fields)) if (name !== "id") write(c, i, name, value, quiet);
     };
     const tx: Tx<S> = {
       create: (coll, fields, id = newId()) => {
@@ -207,8 +212,8 @@ export class Store<S extends Schema> {
         if (this.colls.get(coll)?.has(id)) write(coll, id, DELETED, false);
         return id;
       },
-      set: (coll, id, fields) => {
-        patch(coll, id, fields);
+      set: (coll, id, fields, how) => {
+        patch(coll, id, fields, how?.byItself);
         // Свідомо видалений запис не оживає від випадкової зміни на цьому ж пристрої.
         const record = this.colls.get(coll)?.get(id);
         const pending = staged.get(recordKey(coll, id))?.f.has(DELETED);
@@ -234,23 +239,23 @@ export class Store<S extends Schema> {
       },
     };
     action(tx);
-    const saved = this.write([...staged.values()], options.byItself === true);
+    const saved = this.write([...staged.values()]);
     // Невдалий запис видно в storageProblem; екран може не чекати на обіцянку.
     saved.catch(() => {});
     return saved;
   }
 
-  private write(entries: { c: string; i: string; f: Map<string, string> }[], byItself: boolean): Promise<void> {
+  private write(entries: Staged[]): Promise<void> {
     const tick = this.clock.tick();
     const writes: { record: Rec; fields: [string, Field][] }[] = [];
-    for (const { c, i, f } of entries) {
+    for (const { c, i, f, quiet } of entries) {
       const record = this.colls.get(c)?.get(i) ?? { c, i, f: {} };
       const fields: [string, Field][] = [];
       let size = 0;
       for (const [name, field] of Object.entries(record.f)) if (!f.has(name)) size += byteLength(field.v);
       for (const [name, v] of f) {
         const mine = record.f[name];
-        const stamp = byItself ? stampQuiet(mine?.s, this.clock.now(), this.clock.node) : tick;
+        const stamp = quiet.has(name) ? stampQuiet(mine?.s, this.clock.now(), this.clock.node) : tick;
         const problem = opProblem({ c, i, f: name, v, s: stamp, b: "" });
         if (problem) throw new StoreError(problem, `${c}/${i}.${name}`);
         size += byteLength(v);
