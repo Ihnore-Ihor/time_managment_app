@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  accept, apply, borrow, borrowDays, canFire, capacityOf, closeDay, dayBroke, dayState, finish, laterDay, look, lowPower, noteDone, openDay, overOf,
+  accept, apply, borrow, borrowDays, canFire, canSetToday, capacityOf, closeDay, dayBroke, dayState, finish, freeToday, laterDay, LIMITS, look, lowPower, noteDone, openDay, overOf,
   pickOne, place, placeMany, powerBack, pressing, proposeDay, returnsOf, setToday, start, stop, swap, undo, type Option, type Outcome, type World,
 } from '../src/index.ts'
 import { Kit } from './kit.ts'
@@ -329,6 +329,45 @@ test('межу на сьогодні можна збільшити лише до
   assert.deepEqual(setToday(k.v, 900), [])
   k.do(setToday(k.v, 200))
   assert.equal(capacityOf(k.v).min, 140)
+})
+
+test('початкове число рівне: шість годин, метр близько чотирьох, і без збереженого, і у вибраному кроці', () => {
+  assert.equal(LIMITS.freeWork % 60, 0)
+  assert.equal(LIMITS.freeWork % LIMITS.freeStep, 0)
+  const k = new Kit(MON, 540, { free: null })
+  assert.equal(capacityOf(k.v).min, 250)
+  assert.equal(freeToday(k.v), 360)
+  // Збережене давнішою програмою лишається, як було.
+  assert.equal(capacityOf(new Kit(MON, 540, { free: [345, 345, 345, 345, 345, 0, 0] }).v).min, 240)
+})
+
+test('вільний час сьогодні: уточнений, звичний, за змінами, у вихідний нуль', () => {
+  const k = new Kit(MON, 540, { free: [300, 300, 300, 300, 300, 0, 0] })
+  assert.equal(freeToday(k.v), 300)
+  k.do(setToday(k.v, 150))
+  assert.equal(freeToday(k.v), 150)
+  k.open('2026-03-07')
+  assert.equal(freeToday(k.v), 0)
+  k.do(setToday(k.v, 90))
+  assert.deepEqual([freeToday(k.v), capacityOf(k.v).kind], [90, 'work'])
+  assert.equal(freeToday(new Kit(MON, 540, { shifts: { from: MON, days: [{ free: 60, outside: 600 }, { free: 300, outside: 0 }] } }).v), 60)
+})
+
+test('почату роботу не назвати вихідним: короткий день від цього став би довшим', () => {
+  const k = new Kit(MON, 540, { free: [60, 60, 60, 60, 60, 0, 0] })
+  assert.equal(canSetToday(k.v, 0), true)
+  k.do(noteDone(k.v, 'Щось', 20, k.id))
+  const was = capacityOf(k.v).min
+  assert.deepEqual([0, 30, 60, 90].map(m => canSetToday(k.v, m)), [false, true, true, false])
+  assert.deepEqual(setToday(k.v, 0), [])
+  assert.equal(capacityOf(k.v).min, was)
+  // Сьомий день поспіль став вихідним сам. Після початку роботи звичні години його вже не подовжать.
+  const run = new Kit(MON, 540, { free: Array(7).fill(360) })
+  for (let i = 0; i < 6; i++) run.open(`2026-03-0${2 + i}`).do(noteDone(run.v, 'Робота', 60, run.id))
+  run.open('2026-03-08')
+  assert.deepEqual([freeToday(run.v), canSetToday(run.v, 360)], [0, true])
+  run.do(noteDone(run.v, 'Дрібне', 10, run.id))
+  assert.equal(canSetToday(run.v, 360), false)
 })
 
 /* ---------- перевірка живої програми, 2026-12-24 ---------- */

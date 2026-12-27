@@ -4,6 +4,7 @@ import {
   VOICE, weekday,
   type Card, type Change, type Day, type Me, type Moment, type Option, type View, type World,
 } from '../../packages/rules/src/index.ts'
+import { FOUR } from './people.ts'
 
 export const hm = (min: number): string => {
   const m = Math.round(min)
@@ -34,7 +35,7 @@ export class Story {
   bad = ''
   constructor(title: string, who: string, me: Partial<Me> = {}) {
     this.title = title; this.who = who
-    this.world = emptyWorld(me)
+    this.world = emptyWorld({ free: FOUR, ...me })
   }
   id = () => `n${++this.n}`
   get v(): View { return look(this.world, { at: this.at, zone: this.zone }) }

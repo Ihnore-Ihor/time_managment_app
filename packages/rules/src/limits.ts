@@ -27,7 +27,10 @@ export interface Limits {
   blindSpread: number
 
   // День
+  /** Вільний час у будень, доки людина не сказала свого: рівне число, те саме, що стоїть у першому знайомстві. */
   freeWork: number
+  /** Крок, яким вільний час вибирає людина й радить програма. Точніше свій день наперед не знає ніхто. */
+  freeStep: number
   share: number
   /** Стеля дня як частка межі. */
   ceil: number
@@ -112,7 +115,7 @@ export const LIMITS: Limits = {
   kStart: 1.4, kMin: 0.5, kMax: 4, kPrior: 4, historyCards: 20, historyDays: 180,
   wSaid: 0.5, wAbout: 0.25, wFixed: 0.5, spreadStart: 0.5, smallMin: 15, blindMin: 45, blindSpread: 0.9,
 
-  freeWork: 345, share: 0.7, ceil: 1.25, pushesPer7: 2, blockAt: 1, carryFloor: 0.5,
+  freeWork: 360, freeStep: 30, share: 0.7, ceil: 1.25, pushesPer7: 2, blockAt: 1, carryFloor: 0.5,
   restMin: 120, dayAll: 600, dayAllMax: 660, weekAll: 2880, weekRed: 3300, careWeekAll: 2400, crumbs: 45, workRun: 6, nightRest: 660, firesPer7: 2,
   lowShare: 0.5, nearAt: 0.85, heavyFree: 2, heavyFactor: 1.5, cutFrom: 240,
   proposeFill: 0.85, proposeCards: 5, coldDays: 2, coldBite: 30,

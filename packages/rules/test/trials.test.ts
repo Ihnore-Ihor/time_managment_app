@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  accept, addDays, canFire, capacityOf, closeDay, coldStart, deadlines, finish, forecastOf, goalDates, instantOf, isEasy, kindOf, lowPower, noteDone, openDay,
+  accept, addDays, canFire, capacityOf, closeDay, coldStart, deadlines, finish, forecastOf, goalDates, instantOf, isEasy, kindOf, LIMITS, lowPower, noteDone, openDay,
   opponent, place, placeMany, proposeDay, returnsOf, reviewList, rhythm, setCare, setFree, setHours, setStrict, setToday, start, stop, STRICT, stuckToAsk, suggestTune, weekHours, welcome,
 } from '../src/index.ts'
 import { Kit } from './kit.ts'
@@ -113,6 +113,25 @@ test('порада зменшити межу звучить лише тоді, �
     }
     k.open(addDays(MON, 14))
     assert.equal(suggestTune(k.v)?.kind ?? null, want)
+  }
+})
+
+test('порада про метр називає лише ті години, які людина й сама може вибрати', () => {
+  // Скільки щодня зроблено запланованого, скільки прилетіло збоку, звичні години, чого чекати.
+  for (const [own, extra, free, want] of [[45, 0, 360, 'lower'], [250, 0, 360, 'raise'], [240, 0, 345, 'raise'], [120, 65, 360, 'reserve'], [130, 80, 300, 'reserve']] as const) {
+    const k = new Kit(MON, 540, { free: [free, free, free, free, free, 0, 0] })
+    for (let i = 0; i < 12; i++) {
+      k.open(addDays(MON, i))
+      if (capacityOf(k.v).kind !== 'work') continue
+      const id = k.card(`Справа ${i}`, { estimateMin: want === 'lower' ? 240 : own, timebox: true })
+      k.do(accept(k.v, [{ cardId: id, portionMin: null, costMin: own, why: 'any' }]))
+      k.run(id).wait(own); k.do(finish(k.v, id)!.changes)
+      if (extra) k.wait(1).do(noteDone(k.v, 'Збоку', extra, k.id))
+    }
+    k.open(addDays(MON, 14))
+    const t = suggestTune(k.v)
+    assert.equal(t?.kind, want, `${own}+${extra} з ${free}`)
+    assert.ok(t && 'free' in t && t.free % LIMITS.freeStep === 0 && (want === 'raise' ? t.free > free : t.free < free), JSON.stringify(t))
   }
 })
 

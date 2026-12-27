@@ -1,5 +1,6 @@
 /** Перше знайомство. Три короткі запитання, кожне можна проминути. */
 import { useState } from 'react'
+import { LIMITS } from '@app/rules'
 import { SIGN } from '@promysel/fish3d'
 import { app, homeGoal, passed, useApp } from '../data/app.ts'
 import { dur } from '../text.ts'
@@ -18,7 +19,7 @@ export const Sign = () => <svg className="sign" viewBox="0 0 96 48" aria-hidden=
 const signPath = (): string => [SIGN.skull, SIGN.eye, SIGN.jaw, SIGN.spine, ...SIGN.ribs, SIGN.tail].join('')
 
 export function Start() {
-  const { demo } = useApp(), [step, setStep] = useState(0), [free, setFree] = useState(360), [out, setOut] = useState(0), [rest, setRest] = useState<Rest>('both'), [text, setText] = useState('')
+  const { demo } = useApp(), [step, setStep] = useState(0), [free, setFree] = useState(LIMITS.freeWork), [out, setOut] = useState(0), [rest, setRest] = useState<Rest>('both'), [text, setText] = useState('')
   const finish = (withText: boolean) => {
     const off = REST[rest], days = (v: number) => Array.from({ length: 7 }, (_, i) => (off.includes(i) ? 0 : v))
     app.act([{ table: 'me', id: 'me', set: { free: days(free), outside: days(out) } }, ...homeGoal(app.view)])

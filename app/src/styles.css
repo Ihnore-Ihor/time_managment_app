@@ -142,7 +142,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 .sizes button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
 .sizes button:disabled { opacity: .45; cursor: default; }
 .sizes .unknown { border-bottom-color: transparent; }
-.free-row button { min-width: 46px; }
+.free-now { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 17px; color: var(--ink-2); } .free-now span { flex: 1 1 200px; } .free-now select { flex: 0 1 190px; }
 .sizes.spans button { flex-basis: 30%; padding: 4px 8px; line-height: 1.15; border-bottom-width: 3px; }
 .sizes.even { display: grid; grid-template-columns: repeat(3, 1fr); } .sizes.even .unknown { grid-column: 1 / -1; }
 .parts { display: grid; gap: 4px; font-size: 17px; }
@@ -378,7 +378,7 @@ input[type=checkbox]:checked { background: linear-gradient(currentColor, current
 .dirs > div { display: flex; flex-wrap: wrap; gap: 7px; }
 .line-field { display: grid; gap: 5px; font-weight: 600; }
 .line-field .long { field-sizing: content; width: 100%; resize: none; overflow: hidden; min-height: 48px; }
-.paper-box :is(input[type=text], input[type=date], input[type=time], textarea, select) { width: 100%; min-width: 0; min-height: 48px; padding: 8px 12px; border: 0; border-bottom: 2px solid var(--ink); background: color-mix(in srgb, var(--paper), #fff 42%); font-weight: 400; color: var(--ink); }
+:is(.paper-box :is(input[type=text], input[type=date], input[type=time], textarea, select), .free-now select) { width: 100%; min-width: 0; min-height: 48px; padding: 8px 12px; border: 0; border-bottom: 2px solid var(--ink); background: color-mix(in srgb, var(--paper), #fff 42%); font-weight: 400; color: var(--ink); }
 .paper-box textarea { resize: vertical; }
 .hint { font-size: 16px; color: var(--ink-2); }
 .last-day { margin: 14px 0 0; } .last-day + .tick { margin-top: 12px; } .tick + .hint { margin-top: 6px; } .hint + .hint { margin-top: 6px; }

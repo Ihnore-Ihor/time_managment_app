@@ -8,6 +8,7 @@ import { count, dur, shortDay } from '../text.ts'
 import { Act, Choice, Dialog, newsWords, Part } from '../ui/bits.tsx'
 import { LANGS } from '../ui/lang.ts'
 import { serverSays, words } from '../ui/server.ts'
+import { HourPick } from '../ui/Hours.tsx'
 import { setMotion, setSound, setTheme, useTheme } from '../ui/theme.ts'
 import { lang, t } from '@app/lang'
 import { Claude } from './Claude.tsx'
@@ -47,7 +48,6 @@ export function Settings() {
 
 /* ---------- час ---------- */
 
-const STEPS = [0, 60, 120, 180, 240, 300, 360, 420, 480, 600, 720]
 type Shift = { free: number; outside: number }
 const ON: Shift = { free: 60, outside: 600 }, OFF: Shift = { free: 300, outside: 0 }
 type Cycle = 'two' | 'day' | 'week'
@@ -55,14 +55,16 @@ const CYCLES: Record<Cycle, Shift[]> = { two: [ON, ON, OFF, OFF], day: [{ free: 
 const cycles = (): [Cycle, string][] => [['two', t('Два через два', 'Two on, two off')], ['day', t('Доба через три', 'A day on, three off')], ['week', t('Тиждень через тиждень', 'A week on, a week off')]]
 
 function Hours({ view, me, started }: { view: View; me: Me; started: boolean }) {
-  const free = me.free ?? [345, 345, 345, 345, 345, 0, 0], out = me.outside ?? [0, 0, 0, 0, 0, 0, 0], n = me.shifts?.days.length ?? 0
+  const work = view.limits.freeWork, free = me.free ?? [work, work, work, work, work, 0, 0], out = me.outside ?? [0, 0, 0, 0, 0, 0, 0], n = me.shifts?.days.length ?? 0
   // Цикл показуємо від сьогодні: тоді не треба питати, котрий це день.
   const turn = me.shifts && n ? ((daysBetween(me.shifts.from, view.day) % n) + n) % n : 0, days = me.shifts ? me.shifts.days.map((_, i) => me.shifts!.days[(turn + i) % n]!) : null
   const put = (list: Shift[] | null) => app.act(setHours(view, { shifts: list && { from: view.day, days: list } }))
   const rows: { name: string; now: Shift; set: (v: Shift) => void }[] = days
     ? days.map((d, i) => ({ name: i === 0 ? t('Сьогодні', 'Today') : i === 1 ? t('Завтра', 'Tomorrow') : `${shortDay(weekday(addDays(view.day, i)))}${t(',', '')} ${Number(addDays(view.day, i).slice(8))}`, now: d, set: v => put(days.map((x, k) => (k === i ? v : x))) }))
     : free.map((f, i) => ({ name: shortDay(i), now: { free: f, outside: out[i] ?? 0 }, set: v => app.act(setHours(view, { free: free.map((x, k) => (k === i ? v.free : x)), outside: out.map((x, k) => (k === i ? v.outside : x)) })) }))
-  const pick = (r: typeof rows[number], key: keyof Shift) => <select value={r.now[key]} aria-label={`${r.name}, ${key === 'free' ? t('вільний час', 'free time') : t('інша робота', 'other work')}`} onChange={e => r.set({ ...r.now, [key]: Number(e.target.value) })}>{[...new Set([...STEPS, r.now[key]])].sort((a, b) => a - b).map(m => <option key={m} value={m}>{m ? dur(m) : key === 'free' ? t('вихідний', 'day off') : t('немає', 'none')}</option>)}</select>
+  // Що стояло, коли налаштування відкрили, лишається у списках, хоч би що вибрали потім.
+  const [was] = useState(() => rows.map(r => r.now))
+  const pick = (r: typeof rows[number], key: keyof Shift) => <HourPick value={r.now[key]} own={[...was, ...rows.map(x => x.now)].map(x => x[key])} label={`${r.name}, ${key === 'free' ? t('вільний час', 'free time') : t('інша робота', 'other work')}`} zero={key === 'free' ? t('вихідний', 'day off') : t('немає', 'none')} onPick={m => r.set({ ...r.now, [key]: m })} />
   const ends = me.endsAt === null ? '' : `${String(Math.floor(me.endsAt / 60)).padStart(2, '0')}:${String(me.endsAt % 60).padStart(2, '0')}`
   return (
     <Part title={t('Мій час', 'My time')}>
