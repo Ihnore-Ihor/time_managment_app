@@ -122,12 +122,15 @@ export class WorldStore {
     return () => this.listeners.delete(listener);
   }
 
-  /** Записати зміни, які повернули правила. Одна дія людини є одним викликом. */
-  apply(changes: readonly Change[]): Promise<void> {
+  /**
+   * Записати зміни, які повернули правила. Одна дія людини є одним викликом.
+   * `byItself`: змінила не людина, а програма на початку дня; див. `Store.mutate`.
+   */
+  apply(changes: readonly Change[], options: { byItself?: boolean } = {}): Promise<void> {
     if (changes.length === 0) return Promise.resolve();
     return this.store.mutate((tx) => {
       for (const change of changes) this.write(tx, change);
-    });
+    }, options);
   }
 
   private write(tx: Tx<WorldSchema>, change: Change): void {

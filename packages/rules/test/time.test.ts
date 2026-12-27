@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  addDays, dayAt, dayState, daysBetween, finish, forgotten, instantOf, running, stop, timer, today, weekday, weekOf, workedOn,
+  addDays, borrow, borrowDays, capacityOf, dayAt, dayState, daysBetween, finish, forgotten, instantOf, running, setToday, stop, takeOffDays, timer, today, undo, weekday, weekOf, workedOn,
 } from '../src/index.ts'
 import { Kit } from './kit.ts'
 
@@ -133,4 +133,25 @@ test('дні тижня', () => {
   assert.equal(weekOf('2026-12-27'), '2026-12-21')
   assert.equal(weekOf('2027-01-01'), '2026-12-28')
   assert.equal(addDays('2028-02-28', 1), '2028-02-29')
+})
+
+test('«Повернути» про майбутній день не переносить людину в завтра', () => {
+  const k = new Kit('2026-05-04'), was = k.world
+  for (const ch of [setToday(k.v, 120, '2026-05-05'), takeOffDays(k.v, '2026-05-05', '2026-05-08').changes, borrow(k.v, null, '2026-05-05')]) {
+    assert.ok(ch.length > 0)
+    k.world = was
+    k.do(ch).do(undo(was, ch))
+    assert.equal(k.v.day, '2026-05-04')
+    assert.deepEqual(k.v.seen, ['2026-05-04'])
+    assert.equal(capacityOf(k.v, '2026-05-05').min, 240)
+  }
+  assert.ok(borrowDays(k.v).length > 0)
+})
+
+test('«Повернути» знімає й тихий тиждень', () => {
+  const k = new Kit('2026-05-04'), was = k.world, ch = [{ table: 'weeks', id: '2026-05-04', set: { quiet: true } }] as const
+  k.do([...ch])
+  assert.equal(capacityOf(k.v).min, 120)
+  k.do(undo(was, ch))
+  assert.equal(capacityOf(k.v).min, 240)
 })

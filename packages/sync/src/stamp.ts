@@ -58,6 +58,20 @@ export function stampAfter(after: Stamp, node: string): Stamp {
   return counter >= COUNTER_MAX ? packStamp(ms + 1, 0, node) : packStamp(ms, counter + 1, node);
 }
 
+const HOUR = 3_600_000;
+
+/**
+ * Мітка для того, що програма зробила сама, без людини: одразу за версією, яку вона замінила, або
+ * найдавніша, якщо не замінила нічого. Тож будь-яка справжня дія людини на іншому пристрої, про яку
+ * тут ще не знають, перемагає. З двох таких самостійних змін перемагає пізніша.
+ */
+export function stampQuiet(over: Stamp | undefined, now: number, node: string): Stamp {
+  if (over === undefined) return packStamp(Math.min(now / 1000, ANCIENT_MS - 1), 0, node);
+  const next = stampAfter(over, node);
+  const hours = Math.min(COUNTER_MAX, Math.floor((now - stampMs(over)) / HOUR));
+  return stampMs(next) === stampMs(over) && hours > stampCounter(next) ? packStamp(stampMs(over), hours, node) : next;
+}
+
 /**
  * Хто перемагає. Однакова мітка з різним значенням можлива лише тоді, коли
  * сховище пристрою скопіювали; тоді вирішує саме значення, щоб усі дійшли одного.
