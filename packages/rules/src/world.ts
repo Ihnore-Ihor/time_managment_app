@@ -92,7 +92,10 @@ export function undo(before: World, changes: readonly Change[]): Change[] {
     } else if (c.table === 'sessions') {
       out.push({ table: 'sessions', id: c.id, set: { end: (c.set as { start: number }).start, fixedMin: 0 } })
     } else if (c.table === 'days') {
-      out.push({ table: 'days', id: c.id, set: { ...emptyDay(c.id), seen: true } })
+      // Дня ще не торкались, тож і побаченим він не стає: побачене завтра програма вважала б сьогоднішнім.
+      out.push({ table: 'days', id: c.id, set: emptyDay(c.id) })
+    } else if (c.table === 'weeks') {
+      out.push({ table: 'weeks', id: c.id, set: emptyWeek(c.id) })
     } else if (c.table === 'directions') {
       out.push({ table: 'directions', id: c.id, set: { state: 'done' } })
     } else if (c.table === 'goals') {
