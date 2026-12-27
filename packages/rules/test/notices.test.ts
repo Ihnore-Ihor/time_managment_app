@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   addDays, calendarDay, clockOf, dayState, finish, instantAt, keysOf, later, letGo, nextRing, noticePrefs, openDay, place, placementId, proposeDay,
-  pickOne, ringing, rollEvents, setBell, setEvent, stop, tomorrowBell, undo, waitFor, apply, lowPower, dayBroke,
+  deadlines, isLive, pickOne, reviewList, ringing, surface, waitOn, rollEvents, setBell, setEvent, stop, tomorrowBell, undo, waitFor, apply, lowPower, dayBroke,
   type Notice, type NoticePrefs,
 } from '../src/index.ts'
 import { Kit } from './kit.ts'
@@ -421,4 +421,30 @@ test('перехід на літній час і чужий пояс не зсу
   event(z, z.card('Дзвінок'), at(TUE, 14 * H))
   z.now = { ...z.now, zone: 'America/New_York' }
   assert.deepEqual(live(z, z.now.at + 3 * 24 * H * 60_000).filter(x => x.n.kind === 'event').map(x => x.min), ['03 13:45'], 'за місцевим годинником')
+})
+
+/* ---------- подія минула, а її не відмітили ---------- */
+
+test('подію, що минула, наступного дня не пропонують робити, і часу до строку цілі вона не просить', () => {
+  const k = new Kit(MON), { goal, dirs } = k.goal('Курс')
+  k.do([{ table: 'goals', id: goal, set: { due: '2026-03-20' } }])
+  const past = k.card('Перший залік', { directionId: dirs[0]!, estimateMin: 180 }), next = k.card('Конспект', { directionId: dirs[0]!, estimateMin: 60 })
+  event(k, past, at(TUE, 10 * H))
+  k.open(TUE, 8 * H).do(openDay(k.v)).open(WED).do(openDay(k.v))
+  assert.deepEqual(proposeDay(k.v).map(p => p.cardId), [next])
+  assert.deepEqual(deadlines(k.v).map(r => r.cardIds), [[next]])
+  assert.equal(surface(k.v).up.filter(id => id === next).length, 1)
+  assert.deepEqual(reviewList(k.v).map(r => [r.cardId, r.why]), [[past, 'passed']], 'про неї питає огляд тижня')
+})
+
+test('справа «після уроку» дочікується його, хоч сам урок щотижневий і його не відмітили', () => {
+  const k = new Kit(MON), lesson = k.card('Урок', { repeat: { everyDays: 7, from: 'calendar', days: [1] } }), after = k.card('Розібрати записи')
+  event(k, lesson, at(TUE, 18 * H))
+  k.do(waitOn(k.v, after, { id: lesson }))
+  k.open(TUE).do(openDay(k.v))
+  assert.equal(isLive(k.world, k.c(after), TUE), false)
+  k.open(WED).do(openDay(k.v))
+  assert.equal(k.c(lesson).at!.day, '2026-03-10')
+  assert.equal(isLive(k.world, k.c(after), WED), true)
+  assert.deepEqual(openDay(k.v), [], 'повторний виклик нічого не міняє')
 })

@@ -36,7 +36,7 @@ export {
   takeOffDays, weekState, welcome,
   type ReviewItem, type ReviewWhy, type StuckMap, type Tune, type WeekState, type Welcome,
 } from './week.ts'
-export { calendarDay, clockOf, eventDay, eventDays, eventEnd, instantAt, isAhead, isEventOn, isLong, moveEvent, nextTurn, rollEvents } from './event.ts'
+export { calendarDay, clockOf, eventDay, eventDays, eventEnd, instantAt, isAhead, isEventOn, isLong, isPast, moveEvent, nextTurn, rollEvents } from './event.ts'
 export {
   askLeft, firstPace, isEndless, isOpen, isPaceDay, metToday, paceDays, paceState, PIECE, portionOf, setPace, sizeOn, tellLeft, type PaceState, type Rest,
 } from './pace.ts'
