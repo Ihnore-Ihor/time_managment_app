@@ -1,6 +1,6 @@
 /** Правила гри поверх синхронізації: два пристрої однієї людини, справжній сервер. */
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { finish, look, newCard, newGoal, start, type Change, type Now } from "../../packages/rules/src/index.ts";
+import { addDays, finish, look, newCard, newGoal, openDay, setEvent, start, takeOff, type Change, type Now } from "../../packages/rules/src/index.ts";
 import { Account, HttpTransport, MemoryStorage, SyncEngine, newId } from "../../packages/sync/src/index.ts";
 import { WorldStore, worldToText } from "../../packages/sync/src/world.ts";
 import { OWNER_CODE, TestServer } from "./harness.ts";
@@ -83,6 +83,25 @@ test("ту саму повторювану справу закрито на об
   const cards = Object.values(mac.world.world().cards);
   expect(cards.filter((entry) => entry.state === "done")).toHaveLength(1);
   expect(cards.filter((entry) => entry.state === "sleeping")).toHaveLength(1);
+});
+
+test("ранкове прибирання на пристрої, що ще не бачив змін, не перекриває зробленого людиною на іншому", async () => {
+  const see = (on: Device, days = 0) => look(on.world.world(), { ...on.now(), at: on.now().at + days * 86_400_000 }), today = see(mac).day;
+  const at = (days: number) => ({ day: addDays(today, days), min: 840, roadMin: 0 });
+  await mac.world.apply([card(mac, "a", "Урок", { repeat: { everyDays: 7, from: "calendar" }, at: at(1) }), card(mac, "b", "Зустріч", { at: at(2) })]);
+  await meet();
+  // На Mac урок перенесли на день, а зустріч зняли з аркуша.
+  await mac.world.apply(setEvent(see(mac), "a", at(2)));
+  await mac.world.apply(openDay(see(mac, 2)), { byItself: true });
+  await mac.world.apply(takeOff(see(mac, 2), "b", "back"));
+  await mac.sync();
+  await pause();
+  await phone.world.apply(openDay(see(phone, 2)), { byItself: true });
+  expect(phone.world.world().cards["a"]!.at!.day).toBe(addDays(today, 8));
+  await meet();
+  const { cards, placements } = phone.world.world();
+  expect(cards["a"]!.at!.day).toBe(addDays(today, 2));
+  expect(placements[`b@${addDays(today, 2)}`]!.offAt).not.toBeNull();
 });
 
 test("ту саму картку покладено на день із двох пристроїв: місце одне, відрізки обидва", async () => {

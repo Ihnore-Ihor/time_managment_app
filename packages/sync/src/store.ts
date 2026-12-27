@@ -11,7 +11,7 @@ import {
   type Op, type OpProblem, type RecordChange, type RejectedOp,
 } from "./protocol.ts";
 import { isAlive, isDirty, mergeField, mergeRecord, mustSend, recordKey, type Field, type Rec } from "./record.ts";
-import { ANCIENT_MS, HybridClock, packStamp, stampAfter, stampMs, stampNode, isStamp, type Stamp } from "./stamp.ts";
+import { ANCIENT_MS, HybridClock, packStamp, stampAfter, stampMs, stampNode, stampQuiet, isStamp, type Stamp } from "./stamp.ts";
 import type { Storage } from "./storage.ts";
 
 /** Опис даних: назва колекції → поля її записів. */
@@ -186,8 +186,11 @@ export class Store<S extends Schema> {
    * Одна дія людини. Усе всередині застосовується разом або, якщо сталася
    * помилка, не застосовується зовсім. Екран оновлюється одразу; обіцянка
    * виконується, коли зміна лежить у сховищі пристрою.
+   *
+   * `byItself`: це не людина, а програма прибрала сама (почався новий день). Така зміна поступається
+   * всьому, що людина зробила на іншому пристрої, навіть якщо сюди воно ще не дійшло.
    */
-  mutate(action: (tx: Tx<S>) => void): Promise<void> {
+  mutate(action: (tx: Tx<S>) => void, options: { byItself?: boolean } = {}): Promise<void> {
     const staged = new Map<string, { c: string; i: string; f: Map<string, string> }>();
     const write = (c: string, i: string, name: string, value: unknown) => {
       const key = recordKey(c, i);
@@ -231,14 +234,14 @@ export class Store<S extends Schema> {
       },
     };
     action(tx);
-    const saved = this.write([...staged.values()]);
+    const saved = this.write([...staged.values()], options.byItself === true);
     // Невдалий запис видно в storageProblem; екран може не чекати на обіцянку.
     saved.catch(() => {});
     return saved;
   }
 
-  private write(entries: { c: string; i: string; f: Map<string, string> }[]): Promise<void> {
-    const stamp = this.clock.tick();
+  private write(entries: { c: string; i: string; f: Map<string, string> }[], byItself: boolean): Promise<void> {
+    const tick = this.clock.tick();
     const writes: { record: Rec; fields: [string, Field][] }[] = [];
     for (const { c, i, f } of entries) {
       const record = this.colls.get(c)?.get(i) ?? { c, i, f: {} };
@@ -247,6 +250,7 @@ export class Store<S extends Schema> {
       for (const [name, field] of Object.entries(record.f)) if (!f.has(name)) size += byteLength(field.v);
       for (const [name, v] of f) {
         const mine = record.f[name];
+        const stamp = byItself ? stampQuiet(mine?.s, this.clock.now(), this.clock.node) : tick;
         const problem = opProblem({ c, i, f: name, v, s: stamp, b: "" });
         if (problem) throw new StoreError(problem, `${c}/${i}.${name}`);
         size += byteLength(v);

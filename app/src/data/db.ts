@@ -13,7 +13,8 @@ export interface Live {
 
 export interface Db {
   world(): World
-  apply(changes: readonly Change[]): void
+  /** byItself: прибрала програма, а не людина. Те, що людина зробила на іншому пристрої, таке не перекриває. */
+  apply(changes: readonly Change[], byItself?: boolean): void
   /** local: зміна від цієї людини тут; інакше прийшла з іншого пристрою. */
   subscribe(fn: (local: boolean) => void): () => void
   now(): number
@@ -41,7 +42,7 @@ export async function openDb(name = 'plavnyk'): Promise<Db> {
   }
   return {
     world: () => store.world(),
-    apply(changes) { store.apply(changes).catch(() => { /* видно в problem() */ }) },
+    apply(changes, byItself = false) { store.apply(changes, { byItself }).catch(() => { /* видно в problem() */ }) },
     subscribe: fn => store.subscribe(c => fn(c.local)),
     now: () => store.store.now(),
     problem: () => store.store.storageProblem,
