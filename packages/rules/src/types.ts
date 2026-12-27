@@ -349,10 +349,13 @@ export interface World {
 export type TableName = Exclude<keyof World, 'me'>
 export type RowOf<T extends TableName> = World[T][string]
 
-/** Зміна одного запису. Поля, яких немає в set, лишаються як були. Нічого не стирається. */
-export type Change =
+/**
+ * Зміна одного запису. Поля, яких немає в set, лишаються як були. Нічого не стирається.
+ * byRule: запис випливає з правила, і інший пристрій міг створити такий самий. Змінене там людиною перемагає.
+ */
+export type Change = { byRule?: boolean } & (
   | { [T in TableName]: { table: T; id: Id; set: Partial<RowOf<T>> } }[TableName]
-  | { table: 'me'; id: 'me'; set: Partial<Me> }
+  | { table: 'me'; id: 'me'; set: Partial<Me> })
 
 /** Дає нові унікальні імена записам. Модуль сам нічого випадкового не вигадує. */
 export type NewId = () => Id
