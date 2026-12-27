@@ -223,9 +223,11 @@ export function capacityOf(view: View, day: Day = view.day): Capacity {
   }
   if (rec.low) cutTo('low', b.min * L.lowShare)
   const endsAt = rec.endsAt ?? view.world.me.endsAt
+  let last = Infinity // скільки всього вийде, якщо працювати до названої години без перерви
   if (day === view.day && endsAt !== null) {
-    const left = (instantOf(day, endsAt, view.now.zone, view.world.me.dayStartMin) - view.now.at) / 60_000
-    cutTo('evening', countedOn(view, day) + Math.max(0, left) * L.share)
+    const left = Math.max(0, (instantOf(day, endsAt, view.now.zone, view.world.me.dayStartMin) - view.now.at) / 60_000), done = countedOn(view, day)
+    last = Math.floor((done + left) / 5) * 5
+    cutTo('evening', left > 0 ? done + left * L.share : last)
   } else if (day === view.day && isAuto(view, day)) {
     // Години завершення ніхто не називав, тож вечір лише вкорочує план і нічого не замикає: пів години лишається завжди.
     cutTo('evening', countedOn(view, day) + Math.max(L.freeStep, tillEvening(view) * L.share))
@@ -234,7 +236,8 @@ export function capacityOf(view: View, day: Day = view.day): Capacity {
   const ceil = rec.borrowed ? Math.max(min, r5(borrowedMax(view, day)))
     // Поки число лише здогад, перебирати нема чого: замість «понад метр» людина каже, що часу більше.
     : kind === 'work' && !rec.low && left > 0 && (rec.free !== null || !isAuto(view, day))
-      ? Math.max(min, Math.min(r5(min * L.ceil), Math.max(L.crumbs, L.dayAllMax - outsideOf(view, day)))) : min
+      // Названа година кінчає день: інакше чверть понад метр росла б разом із зробленим, і день тягнувся б до ночі.
+      ? Math.max(min, Math.min(r5(min * L.ceil), last, Math.max(L.crumbs, L.dayAllMax - outsideOf(view, day)))) : min
   return { day, kind, min, ceil, homeMin: homeRoom(view, day), pushesLeft: left, parts }
 }
 

@@ -264,6 +264,14 @@ export function setHours(view: View, set: { free?: Me['free']; outside?: Me['out
   return [asItWas(view), me]
 }
 
+/** О котрій людина зазвичай закінчує. Коли день уже почато, пізніша година діє із завтра, раніша одразу. */
+export function setEnd(view: View, endsAt: Min | null): Change[] {
+  const { me } = view.world, me1: Change = { table: 'me', id: 'me', set: { endsAt } }, was = dayRec(view.world, view.day).endsAt ?? me.endsAt
+  const late = (m: Min | null) => (m === null ? Infinity : m < me.dayStartMin ? m + 1440 : m)
+  if (workedOn(view, view.day) <= 0 || was === null) return [{ table: 'days', id: view.day, set: { endsAt: null } }, me1]
+  return [{ table: 'days', id: view.day, set: { endsAt: late(endsAt) > late(was) ? was : endsAt } }, me1]
+}
+
 /** Сьогоднішній день із тими годинами, які він має зараз: нове діє із завтра. Вихідний лишається вихідним. */
 function asItWas(view: View): Change {
   const rec = dayRec(view.world, view.day), kind = kindOf(view, view.day)

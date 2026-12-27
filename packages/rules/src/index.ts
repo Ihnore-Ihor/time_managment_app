@@ -32,7 +32,7 @@ export {
   answered, around, askAbout, asks, canWaitOn, hazeAsk, isNews, link, notYet, scout, soon, tell, waitOn, weekStarts, type Ask, type AskWhy,
 } from './hazy.ts'
 export {
-  cleanStart, dropDates, endOffDays, reviewList, rhythm, setCare, setFocus, setFree, setHours, setStrict, silentGoals, spanState, stuckMap, stuckToAsk, suggestTune,
+  cleanStart, dropDates, endOffDays, reviewList, rhythm, setCare, setFocus, setFree, setEnd, setHours, setStrict, silentGoals, spanState, stuckMap, stuckToAsk, suggestTune,
   takeOffDays, weekState, welcome,
   type ReviewItem, type ReviewWhy, type StuckMap, type Tune, type WeekState, type Welcome,
 } from './week.ts'
