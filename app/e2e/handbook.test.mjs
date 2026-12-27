@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test, { after, before } from 'node:test'
-import { backend, bar, card, cardOf, data, hit, launch, noServer, onDay, own, person, press, serve, titles, visit } from './kit.mjs'
+import { ask, backend, bar, card, cardOf, data, hit, launch, noServer, onDay, own, person, press, serve, titles, until, visit } from './kit.mjs'
 
 let b, site
 before(async () => { [b, site] = await Promise.all([launch(), serve()]) })
@@ -289,7 +289,7 @@ test('пристрої, друзі, Claude: як написано, так і п�
     let h = await as(me, 'own/device'); await settings(h, 'devices'); await press(h.p, 'Маю запрошення чи код власника'); await enter(h.p, { 'Код запрошення або власника': 'test 0000 test', 'Як тебе називати': 'Я' }); secret = await words(h.p)
     await data(h.p, a => a.capture('Своя справа')); await h.see('Пристрої'); await h.tap('Додати пристрій'); const code = await h.p.locator('.code-box b').innerText()
     const q = await as(phone, 'own/device'); await settings(q, 'devices'); await q.tap('Маю код з іншого пристрою'); h.know('Маю код з іншого пристрою'); await enter(q.p, { 'Код, 8 знаків': code }); await q.p.getByText(/^Я, /).waitFor()
-    await q.p.waitForFunction(() => { void window.plavnyk.db.live.sync.engine.sync(); return Object.values(window.plavnyk.db.world().cards).some(c => c.title === 'Своя справа') }, null, { polling: 400, timeout: 12_000 })
+    await ask(h.p); await until(q.p, 'Своя справа')
     h.know('Докладніше') /* дві версії того самого: e2e/sync.test.mjs */; done(h)
   })
   await t.test('own/friend', async () => {

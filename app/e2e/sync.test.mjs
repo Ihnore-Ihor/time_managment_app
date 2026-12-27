@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { createHash, randomBytes } from 'node:crypto'
 import test, { after, before } from 'node:test'
-import { backend, cardOf, data, launch, noServer, person, press, ready, visit } from './kit.mjs'
+import { ask, backend, cardOf, data, launch, noServer, person, press, ready, until, visit } from './kit.mjs'
 
 const skip = noServer
 let b, server, url
@@ -12,10 +12,6 @@ after(async () => { await b?.close(); await server?.stop() })
 const now = Date.now() // сервер живе за справжнім годинником
 const device = (mode, name) => person(b, mode, { at: now }).then(x => ({ ...x, name }))
 const open = async d => { await visit(d.page, url); return d.page }
-/** Відкрита програма питає сервер раз на хвилину; тут не чекаємо, а кличемо звірку самі. */
-const ask = p => data(p, a => void a.db.live.sync.engine.sync())
-const until = async (p, title) => p.waitForFunction(t => { const a = window.plavnyk; window.asked = (window.asked ?? 0) + 1; if (window.asked % 5 === 0) void a.db.live.sync.engine.sync(); return Object.values(a.db.world().cards).some(c => c.title === t) }, title, { timeout: 12_000, polling: 200 })
-  .catch(async () => { throw new Error(`«${title}» не дійшло: ${await data(p, a => JSON.stringify(a.db.live.sync.engine.status()))}, ${await p.locator('dialog').innerText().catch(() => '')}`.slice(0, 500)) })
 const enter = async (p, way, fields) => {
   await press(p, 'Маю код або запрошення'); await press(p, way)
   for (const [k, v] of Object.entries(fields)) await p.getByLabel(k).fill(v)
@@ -63,7 +59,7 @@ test('власник, другий пристрій, друг і загубле�
 
   await t.test('повернути, як у файлі: те саме стає й на другому пристрої, дорога назад теж', async () => {
     const title = d => data(d, a => Object.values(a.db.world().cards).find(c => /^У літа/.test(c.title)).title), is = (d, x) => d.waitForFunction(x => { void window.plavnyk.db.live.sync.engine.sync(); return Object.values(window.plavnyk.db.world().cards).some(c => c.title === x) }, x, { timeout: 12_000, polling: 300 })
-    const [file] = await Promise.all([p.waitForEvent('download'), press(p, 'Зберегти копію', 'dialog')]), path = join(dir, 'world.json'); await file.saveAs(path)
+    const [file] = await Promise.all([p.waitForEvent('download'), press(p, 'Зберегти копію', 'dialog')]), path = await file.path()
     // На телефоні зіпсували, і Mac дізнається про це аж тоді, коли звіряється перед поверненням.
     await data(q, a => { const c = Object.values(a.db.world().cards).find(c => c.title === 'У літаку'); a.act([{ table: 'cards', id: c.id, set: { title: 'У літа???' } }]) }); await ask(q); await q.waitForTimeout(600)
     await p.getByLabel('Файл, як у якому повернути').setInputFiles(path)
