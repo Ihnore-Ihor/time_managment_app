@@ -20,10 +20,10 @@ export {
 } from './day.ts'
 export {
   cut, enough, finish, fixSession, forgotten, joinBack, keep, letGo, noteDone, partly, reopen, restore, restUntil, SAID, sleep, smaller, start, started,
-  STUCK_NEXT, stop, stuckBecause, timer, waitFor,
+  STUCK_NEXT, stop, stuckBecause, timer, waitFor, woken,
   type Cut, type CutAs, type Finished, type Part, type Said, type Started, type StuckNext, type TimerState,
 } from './timer.ts'
-export { dateAhead, sleepGoal, staysAwake, wakeful } from './asleep.ts'
+export { dateAhead, releaseGoal, sleepGoal, staysAwake, wakeful } from './asleep.ts'
 export { canWake, deadlines, goalDates, goalState, setGoal, sharesOf, type DirectionState, type DueRisk, type GoalState } from './goals.ts'
 export {
   anchorOf, dated, isMonth, isSeason, monthSpan, newWhen, nextMonth, seasonOf, seasonSpan, waiting, waits, whenKind, type Anchor, type Span, type WhenKind,
