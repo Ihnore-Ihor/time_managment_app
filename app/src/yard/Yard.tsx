@@ -27,7 +27,8 @@ export const sides = (w: number) => w < 1060 ? { sx: Math.round(w * 0.3), dw: Ma
 /** Верф: сцена на весь екран позаду аркуша й води. Те саме вікно показує вечір, спуск, розбір і Гавань. */
 export function Yard({ inert, alive }: { inert: boolean; alive: boolean }) {
   const s = useApp(), { view, ui, world } = s, { theme } = useTheme(), over = ui.over
-  const boat = ui.boat === 'harbour' ? 'harbour' : currentBoat(world, view, ui.boat), goal = boat && boat !== 'harbour' && world.goals[boat] ? named(world.goals[boat]) : null
+  // Не спить уже жодна ціль: показуємо Гавань, звідки їх можна розбудити.
+  const boat = ui.boat === 'harbour' ? 'harbour' : currentBoat(world, view, ui.boat) ?? (goalsOf(world, 'asleep').length ? 'harbour' : null), goal = boat && boat !== 'harbour' && world.goals[boat] ? named(world.goals[boat]) : null
   const desk = ui.mode === 'desk', open = ui.place === 'yard' || desk, full = over && ['evening', 'launch', 'stuck', 'welcome', 'start'].includes(over.k) ? over.k : null
   const { sx, dw } = sides(ui.w)
   const st = useMemo(() => dayState(view), [view])
@@ -116,7 +117,7 @@ function YardUi({ goal, harbour, open }: { goal: Goal | null; harbour: boolean; 
   const asleep = goalsOf(world, 'asleep'), moored = goalsOf(world, 'done').length
   return (
     <div className={dir ? 'yard-ui in-sec' : 'yard-ui'}>
-      {harbour ? <header className="boat-head"><h2>{t('Гавань', 'Harbor')}</h2><p>{moored ? t('Тут стоять цілі, які вже на воді.', 'Goals that are already afloat.') : t('Перший човен прийде сюди, коли ти спустиш його на воду.', 'Your first boat comes here once you launch it.')}</p></header>
+      {harbour ? <header className="boat-head"><h2>{t('Гавань', 'Harbor')}</h2><p>{moored ? t('Тут стоять цілі, які вже на воді.', 'Goals that are already afloat.') : asleep.length ? t('Приспані цілі чекають тут. Вибери назву, щоб розбудити.', 'Sleeping goals wait here. Pick a name to wake one.') : t('Перший човен прийде сюди, коли ти спустиш його на воду.', 'Your first boat comes here once you launch it.')}</p></header>
         : goal ? <GoalHead goal={goal} />
           : <header className="boat-head"><h2>{t('Порожній стапель', 'Empty slipway')}</h2><p>{t('Ціль тут росте човном: кожна зроблена справа стає дошкою.', 'A goal grows here as a boat: every task you finish becomes a plank.')}</p><button type="button" className="plate" onClick={() => app.over({ k: 'goal', id: null })}>{t('Закласти першу ціль', 'Lay down your first goal')}</button></header>}
       {aim}
@@ -127,13 +128,15 @@ function YardUi({ goal, harbour, open }: { goal: Goal | null; harbour: boolean; 
             const dirs = dirsOf(world, g.id), fill = dirs.map(d => { const l = inDirection(view, d.id); return l.length ? l.filter(c => c.state === 'done').length / Math.max(3, l.length) : 0 })
             return <button key={g.id} type="button" aria-current={!harbour && goal?.id === g.id ? 'true' : undefined} onClick={() => pick(g.id)}>{g.kind === 'base' ? <span className="pier" aria-hidden="true" /> : <Hull className="hull" of={dirs.length} fill={fill} />}<span>{g.title}</span></button>
           })}
-          {(moored > 0 || goals.length > 0) && <button type="button" aria-current={harbour ? 'true' : undefined} onClick={() => pick('harbour')}><span className="sailmark" aria-hidden="true"><svg viewBox="0 0 34 40" width="34" height="40"><path fill="currentColor" d="M6 5 28 3 30 23 5 25Z" /><path fill="#6b5340" d="M16 1h2.500v28H16zM3 29h28l-4 8H7z" /></svg></span><span>{t('Гавань', 'Harbor')}</span></button>}
+          {(moored > 0 || goals.length > 0 || asleep.length > 0) && <button type="button" className="to-harbour" aria-current={harbour ? 'true' : undefined} onClick={() => pick('harbour')}><span className="sailmark" aria-hidden="true"><svg viewBox="0 0 34 40" width="34" height="40"><path fill="currentColor" d="M6 5 28 3 30 23 5 25Z" /><path fill="#6b5340" d="M16 1h2.500v28H16zM3 29h28l-4 8H7z" /></svg></span><span>{t('Гавань', 'Harbor')}</span></button>}
           <button type="button" onClick={() => app.over({ k: 'goal', id: null })}><span className="keel" aria-hidden="true"><svg viewBox="0 0 34 40" width="34" height="40"><path fill="none" stroke="currentColor" strokeWidth="2.500" d="M17 6V26M7 16H27M5 35H29" /></svg></span><span>{t('Нова ціль', 'New goal')}</span></button>
         </nav>}
       {harbour && asleep.length > 0 && <ul className="ended"><li><b>{t('Сплять', 'Asleep')}</b>{asleep.map(g => <button key={g.id} type="button" onClick={() => app.over({ k: 'goal', id: g.id })}>{g.title}</button>)}</li></ul>}
     </div>
   )
 }
+
+const MOON = <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M11 1 5 3 2 8l1 6 5 4 6-.500 4-3.500-5-.500-4-3.500L8.500 5z" /></svg>
 
 function GoalHead({ goal }: { goal: Goal }) {
   const { view } = useApp(), st = goalState(view, goal.id), when = goal.kind === 'goal' ? goalDates(view, goal.id) : null
@@ -144,6 +147,7 @@ function GoalHead({ goal }: { goal: Goal }) {
       <p>{goal.kind === 'base' ? t('Те, що тримає все інше. Кінця тут немає.', `What holds up everything else. There's no finish line here.`) : goal.doneWhen ? t(`Готово, коли ${goal.doneWhen}.`, `Done when ${goal.doneWhen}.`) : t('Запиши, коли вона буде готова.', 'Write down when it counts as done.')}</p>
       {when && <p className="soft">{t(`Радше до ${date(when.likely)}, майже напевно до ${date(when.safe)}.`, `Likely by ${date(when.likely)}, almost certainly by ${date(when.safe)}.`)}</p>}
       {ready && <button type="button" className="plate" onClick={() => app.launch(goal.id)}>{t('Спустити на воду', 'Launch')}</button>}
+      {!ready && <button type="button" className="nap" onClick={() => app.nap(goal.id)}>{MOON}{t('Приспати', 'Let it sleep')}</button>}
     </header>
   )
 }

@@ -170,6 +170,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 .free-now { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 17px; color: var(--ink-2); } .free-now span { flex: 1 1 200px; } .free-now select { flex: 0 1 190px; }
 .sizes.spans button { flex-basis: 30%; padding: 4px 8px; line-height: 1.15; border-bottom-width: 3px; }
 .sizes.even { display: grid; grid-template-columns: repeat(3, 1fr); } .sizes.even .unknown { grid-column: 1 / -1; }
+.but { margin-top: 10px; } .awake { display: grid; gap: 8px; margin: 10px 0 6px; } .awake li { display: grid; padding-left: 12px; box-shadow: inset 4px 0 0 var(--brass-lo); }
 .parts { display: grid; gap: 4px; font-size: 17px; }
 .parts li { padding-left: 16px; position: relative; } .parts li::before { content: ''; position: absolute; left: 0; top: .52em; width: 8px; height: 4px; background: var(--brass-lo); }
 .days-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(44px, 1fr); gap: 5px; overflow-x: auto; scrollbar-width: none; }
@@ -234,7 +235,11 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 .keel { opacity: .8; }
 .tabs { overflow-x: auto; scrollbar-width: none; }
 .tabs button > span:last-child { text-align: center; padding: 0 3px; max-width: 100%; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.in-sec .boat-head p { display: none; }
+.in-sec .boat-head :is(p, .nap) { display: none; }
+.nap { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 8px; padding: 0 14px 0 11px; font-weight: 600; text-shadow: none; background: rgb(12 28 34 / .86); color: #f3ecd8; clip-path: polygon(4px 0, 100% 2px, calc(100% - 3px) 100%, 0 calc(100% - 2px)); }
+.nap svg { color: #f0b45c; }
+/* Гавань завжди на видноті: приспані цілі будять лише там, а човнів може бути більше, ніж влазить у смужку. */
+.tabs .to-harbour { position: sticky; right: -4px; z-index: 1; flex: none; min-width: 76px; background: #0f232b; opacity: 1; }
 .sea-labels button { color: #f3ecd8; background: rgb(12 28 34 / .88); }
 .sea-labels span { color: #b9cfc4; }
 [data-theme=day] .sea-labels { --lamp: #f0b45c; }
@@ -256,8 +261,10 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 .row.pixel small { font: 600 16px/1 var(--body); }
 .row.pixel { font: 600 22px/1.05 var(--pixel); background: #10272f; color: #e6dfca; box-shadow: inset 0 0 0 3px #3c6a6c; padding: 9px 14px; }
 .row.later { display: grid; justify-content: stretch; justify-items: start; gap: 4px; background: rgb(8 20 26 / .3); box-shadow: inset 0 0 0 3px #28494e; } .row.later small { white-space: normal; text-align: left; font-weight: 400; color: #b9cfc4; }
-.ended { position: absolute; left: 14px; bottom: calc(var(--foot) + 100px); display: grid; gap: 6px; }
-.ended button { min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.ended { position: absolute; left: 14px; bottom: calc(var(--foot) + 100px); display: grid; gap: 6px; max-width: calc(100% - 28px); max-height: calc(100% - var(--foot) - 200px); overflow: auto; }
+/* Рядок «що сталося» стоїть над смужкою човнів: доки він є, перелік вище. */
+#app:not([data-mode=desk]):has(> .slip) .ended { bottom: calc(var(--foot) + 172px); max-height: calc(100% - var(--foot) - 272px); }
+.ended button { min-height: 44px; padding: 5px 0; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 .ended li { background: rgb(12 28 34 / .86); color: #f3ecd8; padding: 8px 12px; display: grid; }
 .ended b { font: 700 18px/1.2 var(--head); }
 .ended span { font-size: 15px; color: #b9cfc4; }
@@ -362,7 +369,7 @@ input[type=checkbox]:checked { background: linear-gradient(currentColor, current
 [data-mode=desk][data-place=yard] .panel { left: auto; width: 380px; height: 100%; clip-path: none; }
 [data-mode=desk] .boat-head { left: 24px; top: 20px; }
 [data-mode=desk] .boat-head h2 { font-size: 36px; }
-[data-mode=desk] .ended { bottom: 118px; left: 24px; }
+[data-mode=desk] .ended { bottom: 118px; left: 24px; } [data-mode=desk] .tabs .to-harbour { right: -10px; }
 [data-mode=desk] :is(.eve, .launch, .start) { padding: 110px 64px 48px; }
 [data-mode=desk] .eve h2, [data-mode=desk] .launch h2 { font-size: 48px; }
 [data-mode=desk] .two { grid-template-columns: 1fr 1fr; }
@@ -385,7 +392,7 @@ input[type=checkbox]:checked { background: linear-gradient(currentColor, current
 .paper-box::backdrop { background: rgb(6 14 18 / .72); }
 .paper-in { max-height: calc(100dvh - max(6dvh, var(--sat) + 8px)); display: flex; flex-direction: column; background: var(--paper) var(--fibre); clip-path: polygon(0 6px, 22% 0, 55% 5px, 83% 1px, 100% 6px, 100% 100%, 0 100%); }
 .paper-in > header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 12px 6px 18px; }
-.paper-in > header h2 { font-size: 25px; } .paper-in > header h2:focus { outline: none; }
+.paper-in > header h2 { font-size: 25px; min-width: 0; overflow-wrap: anywhere; } .paper-in > header .x { flex: none; } .paper-in > header h2:focus { outline: none; }
 .paper-body { overflow: auto; overscroll-behavior: contain; padding: 4px 18px 20px; display: grid; gap: 16px; align-content: start; }
 .paper-body:last-child { padding-bottom: max(20px, var(--sab)); }
 .paper-foot { flex: none; padding: 10px 14px max(14px, var(--sab)); border-top: 2px solid color-mix(in srgb, var(--ink) 16%, transparent); }
@@ -416,7 +423,7 @@ input[type=checkbox]:checked { background: linear-gradient(currentColor, current
 .bubble { display: grid; gap: 2px; max-width: 380px; padding: 11px 15px; background: color-mix(in srgb, var(--paper), #fff 60%); box-shadow: inset 5px 0 0 var(--brass); overflow-wrap: anywhere; } .bubble b { font-weight: 600; } .bubble span { font-size: 16px; color: var(--ink-2); white-space: pre-line; }
 .add-line input { flex: 1; }
 .dirs-edit { display: grid; grid-template-columns: 62px 1fr; gap: 14px; align-items: start; }
-.dirs-edit ol { display: grid; gap: 7px; } .dirs-edit li { display: flex; gap: 6px; }
+.dirs-edit ol { display: grid; gap: 7px; } .dirs-edit li { display: flex; gap: 6px; } .dirs-edit input { min-width: 0; } .dirs-edit .x { flex: none; white-space: nowrap; }
 .dirs-edit + .hint { margin-top: 8px; }
 .part { display: grid; gap: 10px; padding-bottom: 18px; border-bottom: 2px solid color-mix(in srgb, var(--ink) 14%, transparent); }
 .part:last-child { border: 0; padding: 0; }

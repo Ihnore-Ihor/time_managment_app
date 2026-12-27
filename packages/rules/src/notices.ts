@@ -6,7 +6,7 @@ import { asks, isNews, weekStarts, type AskWhy } from './hazy.ts'
 import { addDays, dayAt, daysBetween, instantOf } from './time.ts'
 import { restUntil, stop, timer } from './timer.ts'
 import { isPaceDay, metToday, portionOf } from './pace.ts'
-import { dayRec, goalAwake, goalOf, isHome } from './world.ts'
+import { dayRec, goalAwake, goalOf, isHome, speaks } from './world.ts'
 import { returnsOf, running, type View } from './view.ts'
 import type { Card, Change, Clock, Day, Id, Min, Ms, NoticePrefs, World } from './types.ts'
 
@@ -17,6 +17,8 @@ import type { Card, Change, Clock, Day, Id, Min, Ms, NoticePrefs, World } from '
  * Дзвонить лише те, що має годину або строк, і лише тоді, коли з цим ще можна щось зробити.
  * Справа без дня дзвонить, якщо людина сама сказала, що про неї пам'ятати (Card.when): щойно стала відома дата,
  * на яку вона чекала, а так одна на тиждень. Те саме запитання двічі не звучить. Прості справи без дня й «колись» мовчать.
+ * Ціль спить, а її події, строки й власні нагадування дзвонять: заснути вони не можуть. Братися за роботу, давати частку чи
+ * питати про дату така ціль не просить.
  * Прострочене, застрягле, порожній аркуш, «давно не заходив» не дзвонять ніколи: це видно в програмі.
  */
 
@@ -74,7 +76,7 @@ export type Heard = (key: string) => boolean
 
 /* ---------- події й власні нагадування ---------- */
 
-const open = (view: View, c: Card) => (c.state === 'open' || c.state === 'waiting' || c.state === 'sleeping') && goalAwake(view.world, c)
+const open = (view: View, c: Card) => (c.state === 'open' || c.state === 'waiting' || c.state === 'sleeping') && speaks(view.world, c)
 const stamp = (c: Clock) => `${c.day}T${String(Math.floor(c.min / 60)).padStart(2, '0')}${String(c.min % 60).padStart(2, '0')}`
 
 /** За скільки хвилин до виходу дзвонити. Цілі доби дзвонять не о тій самій годині, а разом із ранковим списком. */
@@ -172,7 +174,7 @@ export function morningItems(view: View, prefs: NoticePrefs = noticePrefs(view.w
     }
     for (const id in world.goals) {
       const g = world.goals[id]!
-      if (g.state === 'active' && g.due && g.due >= day && mark(g.due, null, id, false)) said.add(id)
+      if ((g.state === 'active' || g.state === 'asleep') && g.due && g.due >= day && mark(g.due, null, id, false)) said.add(id)
     }
     // Час братися: якщо не почати сьогодні, решта дня за днем уже не вміщає роботи з запасом.
     if (kind === 'work') {
@@ -191,7 +193,7 @@ export function morningItems(view: View, prefs: NoticePrefs = noticePrefs(view.w
         }
       }
     }
-    const part = cards.filter(c => c.pace && !c.at && c.due && c.due > day && daysBetween(day, c.due) <= PART_WITHIN && !said.has(c.id) && isPaceDay(view, c.pace, day) && !metToday(view, c)
+    const part = cards.filter(c => c.pace && goalAwake(world, c) && !c.at && c.due && c.due > day && daysBetween(day, c.due) <= PART_WITHIN && !said.has(c.id) && isPaceDay(view, c.pace, day) && !metToday(view, c)
       && returnsOf(view, c) < view.limits.returnsToAsk) // тричі промовчали у відповідь: далі не дзвонимо, про строк скажемо напередодні
       .map(c => ({ c, min: portionOf(view, c) })).filter(x => x.min > 0).sort((a, b) => (a.c.due! < b.c.due! ? -1 : a.c.due! > b.c.due! ? 1 : b.min - a.min))
       .map(({ c, min }): NoticeItem => ({ key: `part:${c.id}:${day}`, why: 'part', cardId: c.id, goalId: null, day: c.due!, min }))
@@ -199,7 +201,7 @@ export function morningItems(view: View, prefs: NoticePrefs = noticePrefs(view.w
   }
   if (prefs.morning && kind === 'work') {
     for (const c of cards) {
-      if (c.state !== 'open' && c.until === day && !c.repeat && !c.at && !c.when && c.due !== day) add('back', `back:${c.id}:${day}`, day, c.id)
+      if (c.state !== 'open' && goalAwake(world, c) && c.until === day && !c.repeat && !c.at && !c.when && c.due !== day) add('back', `back:${c.id}:${day}`, day, c.id)
     }
   }
   // Без точного дня: щонайбільше одна. Стала відома дата, на яку чекали: сьогодні ж. Решта лише на початку тижня.

@@ -6,7 +6,7 @@ import { fitOf } from './data/cards.ts'
 import { Bar } from './bar/Bar.tsx'
 import { Coach } from './lesson/Coach.tsx'
 import { Guide } from './lesson/Guide.tsx'
-import { CardSheet, Forgot, GoalSheet, Sort } from './over/Cards.tsx'
+import { CardSheet, Forgot, GoalSheet, Nap, Sort } from './over/Cards.tsx'
 import { Evening, Focus, Launch, Low, Stuck, Welcome } from './over/Full.tsx'
 import { Review } from './over/Review.tsx'
 import { Settings } from './over/Settings.tsx'
@@ -37,6 +37,7 @@ function Overlay({ over }: { over: Over }) {
     case 'settings': return <Settings />
     case 'card': return <CardSheet key={over.id} id={over.id} />
     case 'goal': return <GoalSheet key={over.id ?? 'new'} id={over.id} />
+    case 'nap': return <Nap key={over.id} id={over.id} />
     case 'forgot': return <Forgot key={over.id} id={over.id} />
     case 'help': return <Guide />
   }

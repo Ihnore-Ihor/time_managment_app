@@ -7,9 +7,9 @@ import { firstPace, isPaceDay, metToday, paceState, PIECE, portionOf, sizeOn } f
 import { fixedTurns, onDays, perWeek, rollRepeats } from './turns.ts'
 import { addDays, daysBetween, instantOf, weekday, weekOf } from './time.ts'
 import { freed, waits } from './when.ts'
-import { apply, dayRec, energyOf, goalAwake, goalOf, isHome, isLive, repeatRoot, weekRec } from './world.ts'
+import { apply, dayRec, energyOf, goalOf, isHome, isLive, repeatRoot, speaks, weekRec } from './world.ts'
 import {
-  dueMatters, forecastOf, leftOf, liveCards, look, returnsOf, running, spentOn, stageOf, workedOn, type View,
+  dueMatters, forecastOf, leftOf, liveCards, look, returnsOf, running, spentOn, spokenCards, stageOf, workedOn, type View,
 } from './view.ts'
 import type { Card, Change, Day, Happening, Id, Min, Ms, OffWhy, Placement } from './types.ts'
 
@@ -101,7 +101,7 @@ export function awayHits(view: View, cardId: Id, at: Happening): { back: Id[]; d
   const days = eventDays(view.world, at).filter(d => d >= view.day), end = eventEnd(view.world, at)
   return {
     back: [...new Set(days.flatMap(d => inTheWay(view, cardId, d)))],
-    due: days.length ? liveCards(view).filter(c => c.id !== cardId && c.due && c.due >= days[0]! && c.due <= addDays(end, 1)).map(c => c.id) : [],
+    due: days.length ? spokenCards(view).filter(c => c.id !== cardId && c.due && c.due >= days[0]! && c.due <= addDays(end, 1)).map(c => c.id) : [],
   }
 }
 
@@ -485,8 +485,8 @@ function settled(view: View, card: Card, day: Day): boolean {
  * але мовчати про завтрашній строк було б нечесно.
  */
 export function pressing(view: View, day: Day = view.day): Card[] {
-  const till = addDays(day, 1), held = Object.values(view.world.cards).filter(c => c.state === 'waiting' && c.when && c.due && !isLive(view.world, c, view.day) && goalAwake(view.world, c))
-  return [...liveCards(view), ...held] // чекає на щось, а строк уже поруч: про це теж треба знати
+  const till = addDays(day, 1), held = Object.values(view.world.cards).filter(c => c.state === 'waiting' && c.when && c.due && !isLive(view.world, c, view.day) && speaks(view.world, c))
+  return [...spokenCards(view), ...held] // чекає на щось, а строк уже поруч: про це теж треба знати
     .filter(c => c.due !== null && c.due >= day && c.due <= till && !(view.byCard.get(c.id) ?? []).some(p => p.offAt === null && p.day >= view.day && p.day <= c.due!))
     .sort((a, b) => (a.due! < b.due! ? -1 : a.due! > b.due! ? 1 : 0) || scoreOf(view, b, day).score - scoreOf(view, a, day).score || (a.id < b.id ? -1 : 1))
 }
@@ -684,7 +684,7 @@ export function openDay(view: View): Change[] {
   const moved = [...rollEvents(view.world, view.day), ...endTrips(view.world, view.day, view.now.at), ...rollRepeats(view.world, view.day)]
   changes.push(...moved)
   const world = apply(view.world, moved)
-  for (const { id } of liveCards(view)) {
+  for (const { id } of spokenCards(view)) {
     const c = world.cards[id]!
     if (c.at && isEventOn(world, c, view.day) && !world.placements[placementId(id, view.day)]) changes.push(...putEvent(view, c, c.at, view.day))
   }

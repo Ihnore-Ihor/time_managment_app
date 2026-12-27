@@ -6,7 +6,7 @@ import { byDate, every, onDays, perWeek } from './turns.ts'
 import { addDays, daysBetween, weekday, weekOf } from './time.ts'
 import { LIMITS, STRICT, type Strict } from './limits.ts'
 import { apply, dayRec, goalAwake, isLive, repeatRoot, weekRec } from './world.ts'
-import { ageOf, dueMatters, leftOf, liveCards, look, returnsOf, stageOf, workedOn, type View } from './view.ts'
+import { ageOf, dueMatters, leftOf, liveCards, look, returnsOf, spokenCards, stageOf, workedOn, type View } from './view.ts'
 import type { Card, Change, Day, Id, Me, Min, StuckWhy } from './types.ts'
 
 /* ---------- Повернення після перерви ---------- */
@@ -61,7 +61,7 @@ export function takeOffDays(view: View, from: Day, to: Day): { changes: Change[]
       if (!c?.at?.to || !isEventOn(view.world, c, d)) changes.push(...takeOff(view, p.cardId, 'broke', d)) // саму поїздку відпустка не скасовує
     }
   }
-  const due = liveCards(view).filter(c => c.due && c.due >= from && c.due <= addDays(to, 2)).map(c => c.id)
+  const due = spokenCards(view).filter(c => c.due && c.due >= from && c.due <= addDays(to, 2)).map(c => c.id)
   return { changes, due }
 }
 

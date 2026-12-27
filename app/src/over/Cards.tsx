@@ -1,7 +1,7 @@
 /** Паперові діалоги про справи й цілі: картка докладно, розбір думок, ціль, забутий таймер. */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { canWake, estimated, firstPace, forecastOf, goalState, isLong, joinBack, keep, monthSpan, similar, type Card, type Direction, type Energy, type Goal, type Id, type WorkType } from '@app/rules'
-import { app, dirsOf, goalsOf, HOME, HOUSE, looksHome, named, rawThoughts, useApp } from '../data/app.ts'
+import { canWake, estimated, firstPace, forecastOf, goalState, isLong, joinBack, keep, monthSpan, similar, sleepGoal, type Card, type Direction, type Energy, type Goal, type Id, type WorkType } from '@app/rules'
+import { app, awakeIn, dirsOf, goalsOf, HOME, HOUSE, looksHome, named, rawThoughts, useApp } from '../data/app.ts'
 import { count, dur, guess, onDay, whenWords } from '../text.ts'
 import { Hull } from '@app/cards'
 import { Act, Choice, Dialog } from '../ui/bits.tsx'
@@ -122,29 +122,50 @@ export function Sort() {
 
 /* ---------- ціль ---------- */
 
+/** Що не засне разом із ціллю. Людина бачить це до того, як приспить. */
+function Awake({ id }: { id: Id }) {
+  const { view } = useApp(), list = awakeIn(view, id)
+  return list.length ? <><p className="but">{t('Не засне те, що має свою дату. Про це нагадаю, як завжди:', `What has its own date won't fall asleep. I'll still remind you as usual:`)}</p><ul className="awake">{list.map(x => <li key={x.key}><b>{x.name}</b><span>{x.when}</span></li>)}</ul></> : null
+}
+
+export function Nap({ id }: { id: Id }) {
+  const goal = useApp().world.goals[id]
+  if (!goal) return null
+  return (
+    <Dialog title={t(`Приспати «${named(goal).title}»?`, `Let “${named(goal).title}” sleep?`)} onClose={() => app.over(null)} foot={<><Act main onClick={() => app.sleepGoal(id)}>{t('Приспати', 'Let it sleep')}</Act><Act onClick={() => app.over(null)}>{t('Хай не спить', 'Keep it awake')}</Act></>}>
+      <p>{t('Її справи зійдуть з аркушів і мовчатимуть, доки не розбудиш її в Гавані.', `Its tasks leave your sheets and stay quiet until you wake it in the Harbor.`)}</p>
+      <Awake id={id} />
+    </Dialog>
+  )
+}
+
 export function GoalSheet({ id }: { id: Id | null }) {
   const { view, world } = useApp(), goal = id && world.goals[id] ? named(world.goals[id]) : undefined
   const [title, setTitle] = useState(goal?.title ?? ''), [doneWhen, setDoneWhen] = useState(goal?.doneWhen ?? ''), [why, setWhy] = useState(goal?.why ?? ''), [due, setDue] = useState(goal?.due ?? '')
   const [kind, setKind] = useState<Goal['kind']>(goal?.kind ?? 'goal')
   const [dirs, setDirs] = useState<{ id: Id | null; title: string }[]>(() => { const d = id ? dirsOf(world, id).map(x => ({ id: x.id as Id | null, title: x.title })) : []; return [...d, ...Array.from({ length: Math.max(1, 3 - d.length) }, () => ({ id: null, title: '' }))] })
-  const wake = canWake(view, id ?? undefined), full = kind === 'goal' && !goal && !wake.ok
+  // Три цілі вже на стапелях: щоб закласти чи розбудити ще одну, котрась має заснути.
+  const wake = canWake(view, id ?? undefined), full = kind === 'goal' && goal?.state !== 'active' && !wake.ok
   const [sleepId, setSleep] = useState<Id | null>(null)
   const st = id ? goalState(view, id) : null
   const setDir = (i: number, v: string) => setDirs(l => { const n = l.map((d, k) => (k === i ? { ...d, title: v } : d)); if (n.length < 8 && n[n.length - 1]!.title) n.push({ id: null, title: '' }); return n })
   const move = (i: number, by: number) => setDirs(l => { const n = [...l], [x] = n.splice(i, 1); n.splice(i + by, 0, x!); return n })
   const save = () => {
-    if (!title.trim() || (full && !sleepId)) return
-    if (sleepId) app.act([{ table: 'goals', id: sleepId, set: { state: 'asleep' } }])
+    if (!title.trim() || (full && !goal && !sleepId)) return
+    if (!goal && sleepId) app.act(sleepGoal(view, sleepId))
     app.saveGoal(id, { title: title.trim(), doneWhen: doneWhen.trim().replace(/\.$/, ''), why: why.trim(), due: due || null, kind }, dirs)
     app.over(null)
   }
   const filled = dirs.filter(d => d.title.trim()).length
+  const swap = full && <fieldset className="choice"><legend>{goal ? t('Три цілі вже на стапелях. Яку приспати замість цієї?', 'Three goals are already on the slipways. Which one should sleep instead?') : t('Три цілі вже на стапелях. Яку приспати, щоб закласти цю?', 'Three goals are already on the slipways. Which one should sleep to make room?')}</legend><div>{wake.active.map(g => <button key={g} type="button" className="chip" aria-pressed={sleepId === g} onClick={() => setSleep(g)}>{world.goals[g]!.title}</button>)}</div>{sleepId && <Awake id={sleepId} />}</fieldset>
+  const rouse = goal && goal.state !== 'active' && <Act main={goal.state === 'asleep'} disabled={full && !sleepId} note={full && !sleepId ? t('вибери, яку приспати', 'pick one to let sleep') : undefined} onClick={() => app.wakeGoal(goal.id, full ? sleepId : null)}>{goal.state === 'done' ? t('Ще не завершено', 'Not finished yet') : t('Розбудити', 'Wake up')}</Act>
   return (
-    <Dialog title={goal ? t('Ціль', 'Goal') : t('Закласти кіль', 'Lay the keel')} onClose={() => app.over(null)} wide foot={<><Act main onClick={save} disabled={!title.trim() || (full && !sleepId)}>{goal ? t('Зберегти', 'Save') : t('Закласти', 'Lay it')}</Act>
-      {goal?.state === 'active' && <Act onClick={() => app.goalState(goal.id, 'asleep')}>{t('Приспати', 'Let it sleep')}</Act>}
-      {goal && goal.state !== 'active' && <Act disabled={goal.kind === 'goal' && !wake.ok} note={goal.kind === 'goal' && !wake.ok ? t('спершу приспи одну з трьох', 'first let one of the three sleep') : undefined} onClick={() => app.goalState(goal.id, 'active')}>{goal.state === 'done' ? t('Ще не завершено', 'Not finished yet') : t('Розбудити', 'Wake up')}</Act>}
+    <Dialog title={goal ? t('Ціль', 'Goal') : t('Закласти кіль', 'Lay the keel')} onClose={() => app.over(null)} wide foot={<>{goal?.state === 'asleep' && rouse}<Act main={goal?.state !== 'asleep'} onClick={save} disabled={!title.trim() || (full && !goal && !sleepId)}>{goal ? t('Зберегти', 'Save') : t('Закласти', 'Lay it')}</Act>
+      {goal?.state === 'active' && <Act onClick={() => app.nap(goal.id)}>{t('Приспати', 'Let it sleep')}</Act>}
+      {goal?.state === 'done' && rouse}
       {goal?.state === 'active' && goal.kind === 'goal' && st && st.done > 0 && <Act onClick={() => app.launch(goal.id)}>{t('Спустити на воду', 'Launch')}</Act>}
       {goal && goal.state !== 'done' && <Act onClick={() => app.goalState(goal.id, 'released')}>{t('Відпустити', 'Let go')}</Act>}</>}>
+      {goal && swap}
       {!goal && <Choice label={t('Що це', 'What is it')} value={kind} options={[['goal', t('Ціль, має кінець', 'A goal, it has an end')], ['base', t('Опора, триває завжди', 'A mainstay, it never ends')]]} onPick={setKind} />}
       <label className="line-field"><span>{t('Назва', 'Name')}</span><input type="text" value={title} onChange={e => setTitle(e.target.value)} placeholder={kind === 'base' ? t('Наприклад: Дім і здоровʼя', 'For example: Home and health') : t('Наприклад: Диплом', 'For example: Thesis')} /></label>
       {kind === 'goal' && <label className="line-field"><span>{t('Готово, коли', 'Done when')}</span><input type="text" value={doneWhen} onChange={e => setDoneWhen(e.target.value)} placeholder={t('захищено перед комісією', 'defended before the committee')} /></label>}
@@ -155,7 +176,7 @@ export function GoalSheet({ id }: { id: Id | null }) {
       </fieldset>
       <label className="line-field"><span>{t('Навіщо це тобі', 'Why it matters to you')}</span><textarea rows={2} value={why} onChange={e => setWhy(e.target.value)} placeholder={t('Необовʼязково. Допоможе в сірий день', 'Optional. Helps on a grey day')} /></label>
       {kind === 'goal' && <label className="line-field"><span>{t('Строк, якщо він справжній', `Deadline, if it's a real one`)}</span><input type="date" value={due} onChange={e => setDue(e.target.value)} /></label>}
-      {full && <fieldset className="choice"><legend>{t('Три цілі вже на стапелях. Яку приспати, щоб закласти цю?', 'Three goals are already on the slipways. Which one should sleep to make room?')}</legend><div>{wake.active.map(g => <button key={g} type="button" className="chip" aria-pressed={sleepId === g} onClick={() => setSleep(g)}>{world.goals[g]!.title}</button>)}</div></fieldset>}
+      {!goal && swap}
     </Dialog>
   )
 }

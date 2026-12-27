@@ -3,7 +3,7 @@ import { limitsOf, type Limits } from './limits.ts'
 import { eventDays, eventEnd, isLong } from './event.ts'
 import { isOpen, openLeft } from './pace.ts'
 import { daysBetween, instantOf, today } from './time.ts'
-import { goalAwake, isLive } from './world.ts'
+import { goalAwake, isLive, speaks } from './world.ts'
 import type { Card, Day, Id, Min, Now, Placement, Session, World } from './types.ts'
 
 /** Світ, побачений в одну мить. Рахується один раз на показ, усі правила читають звідси. */
@@ -154,6 +154,9 @@ export function liveCards(view: View): Card[] {
   }
   return out
 }
+
+/** Те саме разом із датованими справами цілей, які сплять: про концерт і строк треба знати завжди. */
+export const spokenCards = (view: View): Card[] => Object.values(view.world.cards).filter(c => isLive(view.world, c, view.day) && speaks(view.world, c))
 
 function presenceAt(view: View, day: Day): number {
   const s = view.seen

@@ -9,7 +9,7 @@
 import {
   addDays, anchorOf, apply, around, awayHits, canWaitOn, canWake, cut, dayRec, dayState, daysBetween, deadlines, energyOf, enough, estimated, eventDay, eventDays, eventEnd, finish, firstPace, firstTurn,
   forecastOf, goalDates, goalOf, goalState, hazeAsk, instantAt, isEventOn, isLive, isLong, laterDay, leftOf, look, metToday, minuteOfDay, needOn, newCard, newDirection, newGoal, noteDone, onDays, paceState,
-  partly, perWeek, place, placementId, portionOf, proposeDay, reopen, repeatOf, restore, roughOf, running, scoreOf, setEvent, setPace, sizeOn, sleep, soon, surface, takeOff, tell, tellLeft, turnDay, waitFor, waitOn, waits, weekday,
+  partly, perWeek, place, placementId, portionOf, proposeDay, reopen, repeatOf, restore, roughOf, running, scoreOf, setEvent, setPace, sizeOn, sleep, sleepGoal, soon, staysAwake, surface, takeOff, tell, tellLeft, turnDay, waitFor, waitOn, waits, weekday,
   type AskWhy, type Card, type Change, type Clock, type Day, type Goal, type Happening, type Id, type Min, type NewId, type Option, type Repeat, type Rest, type Rough, type View,
 } from "../../packages/rules/src/index.ts";
 import { hhmm } from "../../packages/lang/src/days.ts";
@@ -858,7 +858,7 @@ export const TOOLS: readonly Tool[] = [
   {
     name: "update_goal", replaces: true,
     title: { uk: "Змінити ціль", en: "Change a goal" },
-    description: "Changes the given fields of one goal; null clears a field. Can add and rename sections, put the goal to sleep or wake it. Finishing a goal is left to the person.",
+    description: "Changes the given fields of one goal; null clears a field. Can add and rename sections, put the goal to sleep or wake it. When a goal falls asleep its tasks leave the coming days and stay quiet until it wakes, but its events, deadlines and reminders stay on and still remind the person: the answer lists them in still_awake, tell the person. Finishing a goal is left to the person.",
     input: object({
       id: id("Goal id."),
       title: text(300),
@@ -889,14 +889,14 @@ export const TOOLS: readonly Tool[] = [
       const open = sections.filter((each) => each.state !== "done");
       const added = (args["add_sections"] ?? []) as string[];
       if (open.length + added.length > 8) return "A goal can hold 8 sections. Nothing was changed.";
-      const changes: Change[] = Object.keys(set).length > 0 ? [{ table: "goals", id: goal.id, set }] : [];
+      const changes: Change[] = [...(set.state === "asleep" ? sleepGoal(view, goal.id) : []), ...(Object.keys(set).length > 0 ? [{ table: "goals" as const, id: goal.id, set }] : [])];
       for (const each of (args["rename_sections"] ?? []) as Args[]) {
         if (!open.some((section) => section.id === each["id"])) return `rename_sections: the goal has no section "${each["id"]}". Nothing was changed.`;
         changes.push({ table: "directions", id: each["id"], set: { title: oneLine(each["title"]) } });
       }
       added.forEach((title, n) => changes.push(newDirection(view.now, newId(), goal.id, oneLine(title), { order: `a${String(sections.length + n).padStart(2, "0")}` })));
       if (changes.length === 0) return "Nothing to change: give at least one new value.";
-      return { changes, data: (after) => ({ goal: goalInfo(after, after.world.goals[goal.id]!) }) };
+      return { changes, data: (after) => ({ goal: goalInfo(after, after.world.goals[goal.id]!), ...(set.state === "asleep" && { still_awake: staysAwake(after, goal.id).map((card) => tidy({ id: card.id, title: card.title, event: card.at && eventInfo(card.at), due: card.due })) }) }) };
     },
   },
 ];

@@ -136,4 +136,17 @@ export function goalAwake(world: World, card: Card): boolean {
   return !goal || goal.state === 'active'
 }
 
+/** Справа має власну дату: подію, нагадування, яке людина поставила сама, або строк. День ритму строком не є. */
+export const ownDate = (card: Card): boolean => !!card.at || !!card.bell || !!card.due && !card.repeat
+
+/**
+ * Чи каже справа про свою дату. Ціль може спати, а концерт від цього не переноситься: те, що має власну дату,
+ * не засинає. Мовчить лише в цілі, яку відпустили або завершили.
+ */
+export function speaks(world: World, card: Card): boolean {
+  if (goalAwake(world, card)) return true
+  const goal = goalOf(world, card)
+  return ownDate(card) && (!goal || goal.state === 'active' || goal.state === 'asleep')
+}
+
 export { limitsOf }

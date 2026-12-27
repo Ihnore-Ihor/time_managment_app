@@ -2,11 +2,11 @@ export * from './types.ts'
 export { LIMITS, limitsOf, STRICT, type Limits, type Strict } from './limits.ts'
 export { addDays, dayAt, daysBetween, instantOf, minuteOfDay, today, weekday, weekOf } from './time.ts'
 export {
-  apply, dayRec, emptyWorld, energyOf, goalAwake, goalOf, isHome, isLive, newCard, newDirection, newGoal, newMe, undo, weekRec,
+  apply, dayRec, emptyWorld, energyOf, goalAwake, goalOf, isHome, isLive, newCard, newDirection, newGoal, newMe, speaks, undo, weekRec,
 } from './world.ts'
 export { estimated, forecast, midOf, roughOf, roundMin, similar, sumForecast, type Forecast, type History } from './forecast.ts'
 export {
-  ageOf, dueMatters, forecastOf, isForgotten, leftOf, liveCards, look, returnsOf, running, spentOn, stageOf, workedOn,
+  ageOf, dueMatters, forecastOf, isForgotten, leftOf, liveCards, look, returnsOf, running, spentOn, spokenCards, stageOf, workedOn,
   type Stage, type View,
 } from './view.ts'
 export {
@@ -22,6 +22,7 @@ export {
   STUCK_NEXT, stop, stuckBecause, timer, waitFor,
   type Cut, type CutAs, type Finished, type Part, type Said, type Started, type StuckNext, type TimerState,
 } from './timer.ts'
+export { dateAhead, sleepGoal, staysAwake, wakeful } from './asleep.ts'
 export { canWake, deadlines, goalDates, goalState, setGoal, sharesOf, type DirectionState, type DueRisk, type GoalState } from './goals.ts'
 export {
   anchorOf, dated, isMonth, isSeason, monthSpan, newWhen, nextMonth, seasonOf, seasonSpan, waiting, waits, whenKind, type Anchor, type Span, type WhenKind,

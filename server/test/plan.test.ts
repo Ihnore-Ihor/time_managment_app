@@ -55,3 +55,15 @@ test("з пʼяти десятків справ Claude бачить по одн�
   for (const goal of awake) expect(up.includes(goal.next_step.id) || !!goal.next_step.comes_on, goal.next_step.title).toBe(true);
   expect(goals.find((goal: any) => goal.state === "asleep").next_step).toBeUndefined();
 });
+
+test("приспана ціль звільняє дні, а її подія лишається, і Claude про це каже", () => {
+  const day = addDays(see().day, 1), { goal } = call("add_goal", { title: "Хор", sections: ["Концерт"] }), section_id = goal.sections[0].id;
+  const { added: [show, song] } = call("add_tasks", { tasks: [{ title: "Концерт", event: { day, time: "18:00" }, section_id }, { title: "Вивчити пісню", estimate_min: 30, day, section_id }] });
+  const planned = (id: string) => call("list_tasks", {}).tasks.find((task: any) => task.id === id).planned_on ?? [];
+  expect(planned(song.id)).toEqual([day]);
+  const { goal: asleep, still_awake } = call("update_goal", { id: goal.id, state: "asleep" });
+  expect(asleep.state).toBe("asleep");
+  expect(still_awake).toMatchObject([{ id: show.id, title: "Концерт", event: { day } }]);
+  expect([planned(show.id), planned(song.id)]).toEqual([[day], []]);
+  expect(call("update_goal", { id: goal.id, state: "active" }).still_awake).toBeUndefined();
+});
