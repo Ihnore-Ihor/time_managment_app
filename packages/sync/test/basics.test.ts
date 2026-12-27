@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { byOrder, keyBetween, normalizeCode, formatCode, parseWords, suggestWords } from "../src/index.ts";
 import { newCode } from "../src/codes.ts";
 import { opProblem } from "../src/protocol.ts";
-import { HybridClock, isStamp, packStamp, stampAfter, stampMs, wins } from "../src/stamp.ts";
+import { ANCIENT_MS, HybridClock, isStamp, packStamp, stampAfter, stampMs, stampQuiet, wins } from "../src/stamp.ts";
 import { WORDS, WORDS_EN, entropyToWords, newEntropy, recoveryProof } from "../src/words.ts";
 
 describe("мітка часу", () => {
@@ -166,4 +166,19 @@ test("перевірка зміни", () => {
   expect(opProblem({ ...good, v: 5 })).toBe("value");
   expect(opProblem({ ...good, s: "x" })).toBe("stamp");
   expect(opProblem({ ...good, v: JSON.stringify("ї".repeat(40_000)) })).toBe("value-size");
+});
+
+test("зроблене самою програмою поступається людині, а з двох таких перемагає пізніше", () => {
+  const hour = 3_600_000, base = packStamp(5000 * hour, 7, "macmacm0"), later = 5000 * hour + 50 * hour;
+  const human = packStamp(5000 * hour + 1, 0, "aaaaaaa0"), quiet = stampQuiet(base, later, "phonephn"), quieter = stampQuiet(base, later + 24 * hour, "aaaaaaa0");
+  expect(quiet > base).toBe(true);
+  expect(human > quiet).toBe(true);
+  expect(quieter > quiet).toBe(true);
+  expect(human > quieter).toBe(true);
+  expect(stampQuiet(quiet, later, "phonephn") > quiet).toBe(true);
+  // Нове: старіше за все, що зробила людина.
+  const now = Date.UTC(2026, 11, 27), fresh = stampQuiet(undefined, now, "zzzzzzz0");
+  expect(stampMs(fresh)).toBeLessThan(ANCIENT_MS);
+  expect(stampQuiet(undefined, now + 24 * hour, "aaaaaaa0") > fresh).toBe(true);
+  expect(isStamp(quieter) && isStamp(fresh)).toBe(true);
 });
