@@ -3,6 +3,7 @@ import { limitsOf, type Limits } from './limits.ts'
 import { eventDays, eventEnd, isLong } from './event.ts'
 import { isOpen, openLeft } from './pace.ts'
 import { daysBetween, instantOf, today } from './time.ts'
+import { anchorOf, ripe, tied, waits } from './when.ts'
 import { goalAwake, isLive, speaks } from './world.ts'
 import type { Card, Change, Day, Id, Min, Now, Placement, Session, World } from './types.ts'
 
@@ -39,9 +40,9 @@ function addDay(view: View, day: Day, id: Id, min: Min): void {
   add(m, id, min)
 }
 
-export function look(world: World, now: Now): View {
+export function look(raw: World, now: Now): View {
+  const day = today(raw, now), world = tied(raw, day)
   const limits = limitsOf(world)
-  const day = today(world, now)
   const view: View = {
     world, now, day, limits, history: historyOf(world, now),
     spent: new Map(), spentDay: new Map(), worked: new Map(), byDay: new Map(), byCard: new Map(), away: new Map(),
@@ -190,7 +191,9 @@ function presenceAt(view: View, day: Day): number {
  * тому ні хвороба, ні відпустка нічого не псують.
  */
 export function ageOf(view: View, card: Card): number {
-  return Math.max(0, presenceAt(view, view.day) - presenceAt(view, card.touchedDay))
+  const open = card.when && card.state !== 'open' && waits(card.when) && ripe(view.world, card, view.day) ? anchorOf(view.world, card.when, view.day, card).day : null
+  // Доки справа чекала на іншу, вона не лежала без діла: вік іде від дня, коли за неї стало можна взятись.
+  return Math.max(0, presenceAt(view, view.day) - presenceAt(view, open && open <= view.day && open > card.touchedDay ? open : card.touchedDay))
 }
 
 export type Stage = 'fresh' | 'faded' | 'stale'

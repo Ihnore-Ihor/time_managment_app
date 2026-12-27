@@ -1,6 +1,6 @@
 /** Картки для показу: правила рахують числа, тут вони стають тим, що вміє малювати packages/cards. */
 import {
-  ageOf, capacityOf, clockOf, doneInWeek, eventDay, isEventOn, dayState, daysBetween, fixedTurns, forecastOf, goalAwake, isLive, isLong, isOpen, leftOf, goalOf, loadOf, place, placementId, returnsOf, sizeOn, stageOf, surface, timer, turnDay, waits, weekOf,
+  ageOf, capacityOf, clockOf, doneInWeek, eventDay, isEventOn, dayState, daysBetween, fixedTurns, forecastOf, goalAwake, isLive, isLong, isOpen, leftOf, goalOf, loadOf, place, placementId, returnsOf, sizeOn, stageOf, surface, chained, openedAt, ripe, timer, turnDay, waits, weekOf,
   type Capacity, type Card, type Day, type DayState, type Id, type View, type World,
 } from '@app/rules'
 import type { CardView, Fit, GoalRef } from '@app/cards'
@@ -43,7 +43,7 @@ export function sheetOf(s: Snap): SheetView {
       goal: goalRef(view.world, c), blind: !done && c.estimateMin === null && r.portionMin === null, guessMin: c.estimateMin, firstStep: c.firstStep || null,
       timer: live ? { startedAt: run.session.start, spentMs: Math.max(0, worked - Math.round((view.now.at - run.session.start) / 1000) * 1000) } : worked >= 60_000 ? { startedAt: null, spentMs: worked } : null,
       due: long ? eventWhen(c.at!, day) : c.at || part ? null : soon(view, c),
-      tag: part ? t('На сьогодні все', 'Done for today') : r.portionMin !== null && !done ? c.pace ? t('Потроху', 'Little by little') : t('Шматок', 'Piece') : c.at && isEventOn(view.world, c, day) ? c.at.noHour || eventDay(view.world, c.at) !== day ? t('Подія', 'Event') : hhmm(c.at.min) : null,
+      tag: part ? t('На сьогодні все', 'Done for today') : r.portionMin !== null && !done ? c.pace ? t('Потроху', 'Little by little') : t('Шматок', 'Piece') : !done && day === view.day && chained(view.world, c) && !ripe(view.world, c, day) ? t('Ще чекає', 'Still waiting') : c.at && isEventOn(view.world, c, day) ? c.at.noHour || eventDay(view.world, c.at) !== day ? t('Подія', 'Event') : hhmm(c.at.min) : null,
       ask: !done && !c.pace && returnsOf(view, c) >= view.limits.returnsToAsk ? t('Поверталась тричі. Чому?', 'Came back three times. Why?') : null,
     }
   })
@@ -73,6 +73,7 @@ export function wordOf(view: View, card: Card): string | null {
   if (planned) return card.at ? '' : plainDay(planned, view.day)
   if (!goalAwake(view.world, card)) { const state = goalOf(view.world, card)?.state; return state === 'done' ? t('ціль завершено', 'goal is complete') : state === 'released' ? t('ціль відпущено', 'goal was let go') : t('ціль спить', 'goal is asleep') }
   if (tag && !(card.when && waits(card.when))) return tag
+  if (view.now.at - openedAt(view.world, card, view.day) < 12 * 3600_000) return t('тепер можна', 'ready now')
   if (card.pace) return isOpen(card) ? t('на день', 'a day') : t('потроху', 'little by little')
   if (card.repeat?.times) { const n = doneInWeek(view, card, weekOf(view.day)); return t(`${n} з ${card.repeat.times} цього тижня`, `${n} of ${card.repeat.times} this week`) }
   return card.touchedAt <= card.createdAt && view.now.at - card.createdAt < 12 * 3600_000 && card.directionId ? t('щойно', 'just now') : null

@@ -7,10 +7,11 @@
  */
 import type { Card, Change, Check, TableName, World } from "../../rules/src/types.ts";
 import { roughOf } from "../../rules/src/forecast.ts";
+import { linksOf } from "../../rules/src/when.ts";
 import { emptyDay, emptyWeek, newCard, newDirection, newGoal, newMe, emptyWorld } from "../../rules/src/world.ts";
 import { CONFLICTS } from "./protocol.ts";
 import { Store, type CollectionOptions, type Entity, type StoreChange, type StoreOptions, type Tx } from "./store.ts";
-import { t } from "../../lang/src/index.ts";
+import { count, t } from "../../lang/src/index.ts";
 import { durRange, hhmm, paceWords, repeatWords } from "../../lang/src/days.ts";
 
 type Row<T extends TableName> = Omit<World[T][string], "id">;
@@ -204,8 +205,11 @@ export function worldToText(world: World): string {
     a.order < b.order ? -1 : a.order > b.order ? 1 : a.id < b.id ? -1 : 1;
   // Рядок людини не має перетворитися на заголовок чи список.
   const plain = (text: string) => text.replace(/\s+/g, " ").trim();
-  /** На що чекає: назва справи чи цілі або слова людини. */
-  const after = (w: NonNullable<Card["when"]>) => { const on = plain((w.id ? (world.cards[w.id] ?? world.goals[w.id])?.title : w.what) ?? ""); return on && t(`чекає на: ${on}`, `waits for: ${on}`); };
+  /** На що чекає: назви справ чи цілей або слова людини, і скільки днів після того. */
+  const after = (w: NonNullable<Card["when"]>) => {
+    const on = (w.id ? linksOf(w).map((id) => (world.cards[id] ?? world.goals[id])?.title) : [w.what]).filter((x): x is string => !!x).map(plain).join(", ");
+    return on && t(`чекає на: ${on}`, `waits for: ${on}`) + (w.gap ? t(", ще ", ", plus ") + count(w.gap, ["день", "дні", "днів"], ["day", "days"]) + t(" після", "") : "");
+  };
   const line = (card: Card) => {
     const mark = card.state === "done" ? "x" : " ", rough = roughOf(card);
     const extra = [

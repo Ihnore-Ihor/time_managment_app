@@ -26,8 +26,10 @@ export {
 export { dateAhead, releaseGoal, sleepGoal, staysAwake, wakeful } from './asleep.ts'
 export { canWake, deadlines, goalDates, goalState, setGoal, sharesOf, type DirectionState, type DueRisk, type GoalState } from './goals.ts'
 export {
-  anchorOf, dated, isMonth, isSeason, monthSpan, newWhen, nextMonth, seasonOf, seasonSpan, waiting, waits, whenKind, type Anchor, type Span, type WhenKind,
+  anchorOf, chained, dated, dayOf, dueBehind, freed, isMonth, isSeason, isStep, laterThan, linksOf, monthSpan, newWhen, nextMonth, openedAt, readyFor, ripe, seasonOf, seasonSpan, tied, waiting, waits, whenKind,
+  type Anchor, type Span, type WhenKind,
 } from './when.ts'
+export { canBefore, canOrder, canTie, DAYS_BEFORE, GAPS, opened, order, setBefore, setGap, tie, untie, type Opened } from './links.ts'
 export {
   answered, around, askAbout, asks, canWaitOn, hazeAsk, isNews, link, notYet, scout, soon, tell, waitOn, weekStarts, type Ask, type AskWhy,
 } from './hazy.ts'

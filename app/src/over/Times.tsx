@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { addDays, awayHits, clockOf, eventEnd, isLong, moveEvent, noticePrefs, repeatOf, type Card, type Clock, type Happening } from '@app/rules'
 import { app, useApp } from '../data/app.ts'
 import { calendarFile } from '../data/ics.ts'
-import { and, count, dur, hhmm, whenWords } from '../text.ts'
+import { and, count, dueWords, dur, hhmm, whenWords } from '../text.ts'
 import { Act, Choice } from '../ui/bits.tsx'
 import { save } from './Settings.tsx'
 import { t } from '@app/lang'
@@ -48,7 +48,8 @@ export function Times({ card }: { card: Card }) {
     </fieldset>
     {card.at && !card.at.noHour && <Choice label={t('Дорога туди', 'Getting there')} value={card.at.roadMin} options={[0, 15, 30, 45, 60, 90].map(m => [m, m ? dur(m) : t('Без дороги', 'No trip')] as const)} onPick={roadMin => app.setEvent(card.id, { ...card.at!, roadMin })} />}
     <label className="line-field"><span>{t('Зробити до (строк)', 'Due by')}</span><input type="date" value={card.due ?? ''} onChange={e => dueOn(e.target.value || null)} /></label>
-    {!card.due && <p className="hint">{t('Знаєш строк лише приблизно? Постав найраніший можливий.', 'Only know the deadline roughly? Set the earliest one it could be.')}</p>}
+    {card.before && <p className="hint">{t(`Рахується від чужої дати: ${dueWords(view.world, card.before)}. Інша дата тут цей звʼязок скасує.`, `Counted from another date: ${dueWords(view.world, card.before)}. Setting a date here breaks that link.`)}</p>}
+    {!card.due && !card.before && <p className="hint">{t('Знаєш строк лише приблизно? Постав найраніший можливий.', 'Only know the deadline roughly? Set the earliest one it could be.')}</p>}
     {!card.at && !card.repeat && card.state !== 'done' && card.state !== 'released' && <div className="acts"><Act note={whenWords(view.world, card, view.day) || undefined} onClick={() => { app.over(null); app.bar({ k: 'vague', id: card.id }) }}>{t('Дня ще не знаю', `Don't know the day yet`)}</Act></div>}
     {(card.at || card.due) && <fieldset className="choice"><legend>{card.at ? t('Коли нагадати про подію', 'When to remind about the event') : t('Коли нагадати про строк', 'When to remind about the deadline')}</legend>
       <div>
