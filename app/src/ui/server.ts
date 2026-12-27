@@ -34,6 +34,8 @@ export function words(e: unknown): string {
   if (e instanceof ServerError) return serverSays(e.code, e.message)
   if (e instanceof NetworkError) return t('Немає звʼязку із сервером. Спробуй ще раз, коли буде мережа.', `Can't reach the server. Try again when you're online.`)
   if (e instanceof RecoveryWordsError) return t('Якесь слово не так. Має бути дванадцять слів зі списку, у тому самому порядку.', 'One of the words is off. It should be twelve words from the list, in the same order.')
-  if (e instanceof AccountError) return e.code === 'bad-code-shape' ? t('Код записано не повністю.', 'The code is incomplete.') : e.code === 'other-person' ? t('На цьому пристрої лежать дані іншої людини. Спершу збережи копію й вийди зі стиранням.', `This device holds someone else's data. Save a backup first, then sign out and erase.`) : t('Спершу вийди на цьому пристрої.', 'Sign out on this device first.')
+  if (e instanceof AccountError) return e.code === 'bad-code-shape' ? t('Код записано не повністю.', 'The code is incomplete.') : e.code === 'other-person' ? t('На цьому пристрої лежать дані іншої людини. Щоб увійти, їх треба стерти тут; якщо вони ще потрібні, спершу збережи копію.', `This device holds someone else's data. To sign in, it has to be erased here; if it's still needed, save a backup first.`)
+    : e.code === 'unsent' ? t('Не все ще дійшло до сервера, тож стирати рано. Зачекай на мережу або збережи копію.', `Not everything has reached the server yet, so it's too early to erase. Wait for a connection or save a backup.`)
+    : t('Спершу вийди на цьому пристрої.', 'Sign out on this device first.')
   return t('Не вийшло. Спробуй ще раз.', `That didn't work. Try again.`)
 }
