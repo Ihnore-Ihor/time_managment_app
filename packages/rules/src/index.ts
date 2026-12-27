@@ -4,13 +4,13 @@ export { addDays, dayAt, daysBetween, instantOf, minuteOfDay, today, weekday, we
 export {
   apply, dayRec, emptyWorld, energyOf, goalAwake, goalOf, isHome, isLive, newCard, newDirection, newGoal, newMe, undo, weekRec,
 } from './world.ts'
-export { forecast, roundMin, similar, sumForecast, type Forecast, type History } from './forecast.ts'
+export { estimated, forecast, midOf, roughOf, roundMin, similar, sumForecast, type Forecast, type History } from './forecast.ts'
 export {
   ageOf, dueMatters, forecastOf, isForgotten, leftOf, liveCards, look, returnsOf, running, spentOn, stageOf, workedOn,
   type Stage, type View,
 } from './view.ts'
 export {
-  capacityOf, countedOn, dayState, homeOn, kindOf, loadOf, outsideOf, overOf, usualFree, weekHours,
+  capacityOf, countedOn, dayState, homeOn, kindOf, loadOf, needOn, outsideOf, overOf, usualFree, weekHours,
   type Capacity, type CapWhy, type DayKind, type DayState, type Level, type OnDay,
 } from './capacity.ts'
 export {

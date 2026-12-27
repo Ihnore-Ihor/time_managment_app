@@ -3,13 +3,13 @@
  * Розуміє лише час, день і годину наприкінці, решту лишає як є. Обидві мови працюють завжди:
  * людина може записати думку українською і в англійській програмі.
  */
-import { addDays, daysBetween, monthSpan, nextMonth, repeatOf, seasonSpan, weekday, type Clock, type Day, type Happening, type Min, type Pace, type Repeat, type Span } from '@app/rules'
+import { addDays, daysBetween, estimated, monthSpan, nextMonth, repeatOf, seasonSpan, weekday, type Clock, type Day, type Happening, type Min, type Pace, type Repeat, type Rough, type Span } from '@app/rules'
 
 /**
  * due: «до п'ятниці», тобто строк. on: «у п'ятницю», «завтра», тобто день, коли робити.
  * «На п'ятницю» й "for Friday" лишаються в назві: «квитки на п'ятницю» і «звіт на п'ятницю» означають різне.
  */
-export interface Thought { title: string; estimateMin: Min | null; due: Day | null; on: Day | null; /** «О 14:00»: подія, що станеться сама. День тут за календарем. */ at: Clock & Pick<Happening, 'noHour' | 'to' | 'along'> | null; /** «Щовівторка», «тричі на тиждень». */ repeat: Repeat | null; /** «По годині на день», «потроху». */ pace: Pace | null; /** «Колись», «у лютому», «після екзамену». */ vague: Vague | null }
+export interface Thought { title: string; estimateMin: Min | null; /** «1–3 год»; у estimateMin тоді його середина. */ rough: Rough | null; due: Day | null; on: Day | null; /** «О 14:00»: подія, що станеться сама. День тут за календарем. */ at: Clock & Pick<Happening, 'noHour' | 'to' | 'along'> | null; /** «Щовівторка», «тричі на тиждень». */ repeat: Repeat | null; /** «По годині на день», «потроху». */ pace: Pace | null; /** «Колись», «у лютому», «після екзамену». */ vague: Vague | null }
 type When = { day: Day; due: boolean; used: number }
 /**
  * Дня ще немає, але щось уже відомо. span: «у лютому», «влітку», «наступного тижня». after: «після останнього екзамену», «коли будуть гроші»,
@@ -52,6 +52,8 @@ function dayWord(words: string[], today: Day): When | null {
 }
 
 const H = '(?:год(?:ин[аиу]?)?|h(?:ours?|rs?)?)\\.?', M = '(?:хв(?:илин[аиу]?)?|min(?:ute)?s?)\\.?', FROM = '(?:^|\\s)(?:for\\s+)?'
+/** Числа словами перед годинами: «чотири години», "three hours". */
+const WORDS: Record<string, number> = { одну: 1, дві: 2, двох: 2, три: 3, трьох: 3, чотири: 4, чотирьох: 4, "п'ять": 5, 'пʼять': 5, шість: 6, півтори: 1.5, півтора: 1.5, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 }
 const TIMES: [RegExp, (m: RegExpMatchArray) => number][] = [
   [new RegExp(`${FROM}(\\d+)\\s*${H}\\s*(?:and\\s+)?(\\d+)\\s*(?:${M}|m)$`), m => +m[1]! * 60 + +m[2]!],
   [new RegExp(`${FROM}(\\d+(?:[.,]\\d)?)\\s*${H}$`), m => Math.round(+m[1]!.replace(',', '.') * 60)],
@@ -59,22 +61,56 @@ const TIMES: [RegExp, (m: RegExpMatchArray) => number][] = [
   [/(?:^|\s)(?:на\s+)?пів\s*години$/, () => 30],
   [/(?:^|\s)(?:на\s+)?годин[ауі]$/, () => 60],
   [/(?:^|\s)(?:на\s+)?(?:півтори\s*години|півтора\s*години|півтори\s*год)$/, () => 90],
-  [/(?:^|\s)(?:на\s+)?дві\s*години$/, () => 120],
-  [/(?:^|\s)(?:на\s+)?три\s*години$/, () => 180],
-  [/(?:^|\s)(?:for\s+)?two hours$/, () => 120],
+  [new RegExp(`(?:^|\\s)(?:на\\s+|for\\s+)?(${Object.keys(WORDS).join('|')})\\s*${H}$`), m => WORDS[m[1]!]! * 60],
   [/(?:^|\s)(?:for\s+)?half an? hour$/, () => 30],
   [/(?:^|\s)(?:for\s+)?an hour and a half$/, () => 90],
   [/(?:^|\s)(?:for\s+)?(?:an|one) hour$/, () => 60],
 ]
-function timeWord(words: string[]): { min: Min; used: number } | null {
-  const s = words.slice(-6).join(' ').toLowerCase()
+/** Тривалість наприкінці рядка: скільки хвилин і де вона починається. */
+function timeAt(s: string): { min: Min; from: number } | null {
   for (const [r, f] of TIMES) {
     const m = s.match(r)
     if (!m) continue
     const min = f(m)
-    return min < 1 || min > 100 * 60 ? null : { min, used: m[0].trim().split(/\s+/).length }
+    return min < 1 || min > 100 * 60 ? null : { min, from: m.index! + m[0].length - m[0].trimStart().length }
   }
   return null
+}
+const words1 = (s: string) => s.trim().split(/\s+/).length
+/** Стоїть перед оцінкою й лише каже, що вона на око: іде з назви разом із нею. */
+const NEARLY = /^(десь|приблизно|орієнтовно|близько|мабуть|може|~|about|around|roughly|approximately|maybe)$/
+/** Після цього «3–5» є номерами, а не годинами. */
+const NUMBERED = /^(розділ\p{L}*|глав\p{L}*|тем[аиу]|урок\p{L}*|задач\p{L}*|вправ\p{L}*|частин\p{L}*|лаб\p{L}*|квитк\p{L}*|білет\p{L}*|стор\p{L}*|пункт\p{L}*|№|§|chapters?|units?|lessons?|parts?|tasks?|pages?|sections?|exercises?)$/u
+
+/**
+ * «1–3 год», «30 хв – 1 год», «від 1 до 3 годин», «годину-дві», "an hour or two". Одиниця може стояти лише з одного боку.
+ * Кінці читаються тими самими правилами, що й звичайна тривалість.
+ */
+function roughWord(words: string[]): { rough: Rough; used: number } | null {
+  const s = words.slice(-9).join(' ').toLowerCase()
+  for (const link of [...s.matchAll(/\s*[-–—]\s*|\s(?:до|або|чи|to|or|and)\s/g)].reverse()) {
+    const left = s.slice(0, link.index), right = s.slice(link.index + link[0].length), num = (x: string | undefined) => (x === undefined ? 0 : WORDS[x] ?? (/^\d+([.,]\d)?$/.test(x) ? Number(x.replace(',', '.')) : 0))
+    const b = timeAt(right), a = timeAt(left), last = left.split(' ').at(-1), bare = num(last), more = num(right)
+    let from = 0, to = 0, start = 0
+    if (b?.from === 0) {
+      to = b.min
+      if (a) { from = a.min; start = a.from } else { from = bare * (new RegExp(`${M}$`).test(right) ? 1 : 60); start = left.length - last!.length }
+    } else if (a && more && /\p{L}/u.test(right)) { from = a.min; to = more * 60; start = a.from } // «годину-дві»
+    if (from < 1 || to <= from || to > 100 * 60) continue
+    if (!a && from >= 13 * 60 && to <= 24 * 60) return null // «лекція 14–16 год» є годинами на годиннику
+    let used = words1(s.slice(start)), pre = clean(words.at(-used - 1))
+    if (link[0].trim() === 'and' && pre !== 'between') continue
+    if (NUMBERED.test(pre)) return null
+    if (/^(від|з|із|from|between|for)$/.test(pre)) { used++; pre = clean(words.at(-used - 1)) }
+    return { rough: { from: Math.round(from), to: Math.round(to) }, used }
+  }
+  return null
+}
+function timeWord(words: string[]): { min: Min; rough: Rough | null; used: number } | null {
+  const s = words.slice(-6).join(' ').toLowerCase(), r = roughWord(words), t = r ? null : timeAt(s)
+  if (!r && !t) return null
+  const used = r ? r.used : words1(s.slice(t!.from)), near = NEARLY.test(clean(words.at(-used - 1))) ? 1 : 0
+  return { min: r ? estimated(r.rough).estimateMin! : t!.min, rough: r?.rough ?? null, used: used + near }
 }
 
 /** «О 14:00», «о 9 ранку», «14:00–15:30», "at 2 pm". Від першої до шостої без уточнення вважаємо пополудні: уночі подій майже не буває. */
@@ -330,7 +366,7 @@ const NONE: Vague = { span: null, after: null, someday: false }
 export function parseThought(line: string, today: Day, now: Clock = { day: today, min: 0 }): Thought | null {
   let words = line.trim().split(/\s+/).filter(Boolean)
   if (!words.length) return null
-  let estimateMin: Min | null = null
+  let estimateMin: Min | null = null, rough: Rough | null = null
   let when: When | null = null
   let clock: ReturnType<typeof clockWord> = null
   let hour: string[] = []
@@ -353,7 +389,7 @@ export function parseThought(line: string, today: Day, now: Clock = { day: today
     // «До 14:00» і «після 14:00» не подія о цій годині: вона лишається в назві.
     if (c && c.used < words.length && !AROUND.test(words.at(-c.used - 1)!.toLowerCase())) { clock = c; hour = words.slice(-c.used); words = words.slice(0, -c.used); continue }
     const t: ReturnType<typeof timeWord> = estimateMin === null && words.length > 1 ? timeWord(words) : null
-    if (t && t.used < words.length) { estimateMin = t.min; words = words.slice(0, -t.used); if (words.length > 1 && clean(words.at(-1)) === 'по') { each = true; words = words.slice(0, -1) } continue }
+    if (t && t.used < words.length) { estimateMin = t.min; rough = t.rough; words = words.slice(0, -t.used); if (words.length > 1 && clean(words.at(-1)) === 'по') { each = true; words = words.slice(0, -1) } continue }
     // Точний день або година вже є: приблизне тут нічого не додає.
     const cur = vague as Vague | null, free: boolean = clock === null && trip === null && words.length > 1 && !cur?.someday
     const g: ReturnType<typeof spanWord> = free && !cur?.span && (when === null || when.due) ? spanWord(words, today) : null
@@ -371,7 +407,7 @@ export function parseThought(line: string, today: Day, now: Clock = { day: today
     break
   }
   if (clock && when?.due) { words.push(...hour); clock = null } // «здати до п'ятниці о 18:00»: годину строку людина бачить у назві
-  const title = words.join(' ').replace(/[,;\s]+$/, '').slice(0, 300)
+  const title = words.join(' ').replace(/(?:[,;\s]|\s[-–—])+$/, '').slice(0, 300)
   if (!title) return null
   // «Підготовка до тесту 15 січня потроху»: названий день тут є строком, а не днем, коли все зробити.
   if (when && !when.due && !clock && (pace || each)) when = { ...when, due: true }
@@ -387,7 +423,7 @@ export function parseThought(line: string, today: Day, now: Clock = { day: today
   else if (repeat && slow) { min ??= slow.min; slow = null } else if (each && !repeat && !slow && !at) { slow = { min, days: null }; min = null }
   // День, названий для повторюваної справи, є її першим разом.
   const due = when?.due ? when.day : repeat && on ? on : null
-  return { title: title[0]!.toUpperCase() + title.slice(1), estimateMin: min, due, on: at || repeat ? null : on, at, repeat, pace: slow, vague }
+  return { title: title[0]!.toUpperCase() + title.slice(1), estimateMin: min, rough: min !== null && min === estimateMin ? rough : null, due, on: at || repeat ? null : on, at, repeat, pace: slow, vague }
 }
 
 /** Кілька думок одразу: по одній на рядок або через крапку з комою. */

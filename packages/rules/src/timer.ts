@@ -295,7 +295,7 @@ const doneOn = (view: View, card: Card, day: Day): boolean => Object.values(view
 
 const nextOne = (view: View, card: Card, day: Day, set: Partial<Card>): Change => newCard(view.world, view.now, `${repeatRoot(card.id)}~${day}`, card.title, {
   directionId: card.directionId, type: card.type, energy: card.energy, pull: card.pull,
-  estimateMin: card.estimateMin, timebox: card.timebox, repeat: card.repeat, pace: card.pace, order: card.order, remind: card.remind,
+  estimateMin: card.estimateMin, estimateRange: card.estimateRange, timebox: card.timebox, repeat: card.repeat, pace: card.pace, order: card.order, remind: card.remind,
   state: 'sleeping', checks: card.checks.map(c => ({ ...c, done: false })), ...set,
 })
 
@@ -430,7 +430,7 @@ export function smaller(view: View, cardId: Id, title?: string): Change[] {
   const less = (n: Min) => [240, 120, 60, 30, 15].find(s => s < n) ?? 15
   // У справі «по годині щодня» меншою стає щоденна частка.
   if (card.pace?.min && (!card.estimateMin || !card.due)) return [touch(view, cardId, { pace: { ...card.pace, min: less(card.pace.min) }, ...(title?.trim() ? { title: title.trim() } : {}) })]
-  return [touch(view, cardId, { estimateMin: less(now), left: null, ...(title?.trim() ? { title: title.trim() } : {}) })]
+  return [touch(view, cardId, { estimateMin: less(now), estimateRange: null, left: null, ...(title?.trim() ? { title: title.trim() } : {}) })]
 }
 
 /* ---------- Чому буксує ---------- */

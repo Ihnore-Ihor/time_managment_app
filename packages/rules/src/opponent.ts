@@ -1,6 +1,6 @@
 import { capacityOf, dayState } from './capacity.ts'
 import { lastDay, scoreOf } from './day.ts'
-import { similar } from './forecast.ts'
+import { roughOf, similar } from './forecast.ts'
 import { deadlines, goalState } from './goals.ts'
 import { daysBetween } from './time.ts'
 import { stuckToAsk, welcome } from './week.ts'
@@ -51,7 +51,8 @@ export function opponent(view: View, moment: Moment): Move | null {
     const f = forecastOf(view, card)
     const past = similar(view.world, card, 1)[0]
     // Приклад замість голого числа. Без прикладу програма показує діапазон, а опонент мовчить.
-    if (card.estimateMin && past && f.min >= card.estimateMin * 1.5 && !yields(view, card.type)) {
+    // Доки міра лишається в названому проміжку, заперечувати нема чого.
+    if (card.estimateMin && past && f.min >= Math.max(card.estimateMin * 1.5, roughOf(card)?.to ?? 0) && !yields(view, card.type)) {
       say(1, 'low', card.id, { min: f.min, pastTitle: past.title, pastMin: past.actualMin! }, true)
     }
   }

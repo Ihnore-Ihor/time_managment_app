@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import {
   accept, addDays, another, answered, around, askLeft, asks, apply, awayHits, borrow, borrowDays, cleanStart, closeDay, comeBack, cut, dayBroke, dayState, deadlines, emptyWorld, endOffDays, enough, finish, fixSession,
   forgotten, goalDates, hazeAsk, instantOf, joinBack, keep, later, letGo, link, look, lowPower, newCard, newDirection, newGoal, nextRing, noteDone, notYet, openDay, opponent, paceState, pickOne, place, placeMany,
-  powerBack, proposeDay, reopen, restore, reviewList, ringing, running, said, scout, setEvent, setFree, setPace, setStrict, setToday, sleep, smaller, soon, start, stop, stuckBecause, stuckMap, stuckToAsk,
+  powerBack, estimated, proposeDay, reopen, restore, reviewList, ringing, running, said, scout, setEvent, setFree, setPace, setStrict, setToday, sleep, smaller, soon, start, stop, stuckBecause, stuckMap, stuckToAsk,
   suggestTune, swap, takeOffDays, tell, tellLeft, timer, todayParts, undo, waitFor, waitOn, weekHours, weekState, welcome,
   type Change, type StuckWhy, type World,
 } from '../src/index.ts'
@@ -82,7 +82,7 @@ test('200 випадкових життів по 60 дій: жодна обіц�
       let ch: Change[] = []
       switch (Math.floor(r() * 43)) {
         case 0: case 1: case 2: case 3: ch = [newCard(w, v.now, id(), `Справа ${ids}`, {
-          estimateMin: any([null, 5, 15, 60, 240, 6000]), type: any([null, 'craft', 'routine', 'talk']), due: r() < 0.3 ? addDays(v.day, Math.floor(r() * 9) - 2) : null,
+          ...estimated(any([null, 5, 15, 60, 240, 6000, { from: 5, to: 10 }, { from: 60, to: 180 }, { from: 15, to: 6000 }])), type: any([null, 'craft', 'routine', 'talk']), due: r() < 0.3 ? addDays(v.day, Math.floor(r() * 9) - 2) : null,
           directionId: any([null, null, 'd', 'h']), repeat: r() < 0.2 ? { everyDays: any([0, 1, 7]), from: any(['done', 'calendar']), ...any([{}, {}, { days: [1, 3] }, { days: [] }, { times: 3 }, { times: 99 }, { date: 31 }, { date: 29, month: 1 }]) } : null, timebox: r() < 0.1,
           pace: r() < 0.15 ? { min: any([null, 30, 600]), days: any([null, [0, 2], [6]]) } : null,
         })]; break

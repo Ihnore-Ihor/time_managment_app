@@ -1,6 +1,6 @@
 import { roundMin } from './forecast.ts'
 import {
-  capacityOf, countedOn, dayState, kindOf, levelOf, loadOf, usualFree, type Level,
+  capacityOf, countedOn, dayState, kindOf, levelOf, loadOf, needOn, usualFree, type Level,
 } from './capacity.ts'
 import { calendarDay, endTrips, eventDay, eventDays, eventEnd, isAhead, isEventOn, isLong, moveEvent, rollEvents } from './event.ts'
 import { firstPace, isPaceDay, metToday, paceState, PIECE, portionOf, sizeOn } from './pace.ts'
@@ -434,7 +434,7 @@ export function proposeDay(view: View, max = view.limits.proposeCards, skip: rea
     const room = work + (atHome ? home : 0) + (x.card.pace && x.card.due ? air : 0)
     if (room < 10) continue
     if (strong && x.score < 5 && out.length >= 3) break // порожнє місце є нормою
-    const size = sizeOn(view, x.card, day), left = size ?? leftOf(view, x.card)
+    const size = sizeOn(view, x.card, day), left = size ?? needOn(view, x.card, day)
     if (low && !isEasy(view, x.card)) continue
     const isHeavy = energyOf(x.card) === 'heavy'
     // Третя важка лише заради строку, що вже пече, і займає вона в півтора раза більше.
@@ -470,7 +470,7 @@ export function todayParts(view: View, max = 3): Pick[] {
     .filter(c => !on.has(c.id) && !c.at && spentOn(view, c.id, view.day) <= 0 && returnsOf(view, c) < view.limits.returnsToAsk + (c.pace && c.due ? 99 : 0) && !settled(view, c, view.day)
       && (c.pace ? !resting(view, c, view.day) : kind === 'work' && !!c.repeat && c.due === view.day))
     .map(c => ({ c, ...scoreOf(view, c) })).sort((a, b) => b.score - a.score || (a.c.id < b.c.id ? -1 : 1))
-    .map(({ c, why }) => { const portionMin = sizeOn(view, c); return { cardId: c.id, portionMin, costMin: portionMin ?? leftOf(view, c), why } })
+    .map(({ c, why }) => { const portionMin = sizeOn(view, c); return { cardId: c.id, portionMin, costMin: portionMin ?? needOn(view, c), why } })
     // Кликати покласти те, що вже не влізе, означало б кликати перебрати.
     .filter(p => { if (p.costMin > room + TOLERANCE) return false; room -= p.costMin; return true }).slice(0, max)
 }
@@ -507,7 +507,7 @@ export function coldStart(view: View): boolean {
 
 /** Найменша легка справа, щоб зрушити, і пів години головної. Що пече, те перше. */
 function smallDay(view: View, list: { card: Card; score: number; why: Reason }[], room: Min): Pick[] {
-  const left = (x: { card: Card }) => sizeOn(view, x.card) ?? leftOf(view, x.card)
+  const left = (x: { card: Card }) => sizeOn(view, x.card) ?? needOn(view, x.card)
   const easy = list.filter(x => isEasy(view, x.card) && left(x) <= room).sort((a, b) => left(a) - left(b) || b.score - a.score)[0]
   const main = list.find(x => x !== easy)
   const out: Pick[] = easy ? [{ cardId: easy.card.id, portionMin: sizeOn(view, easy.card), costMin: left(easy), why: easy.why }] : []
@@ -544,7 +544,7 @@ export function another(view: View, cardId: Id): { changes: Change[]; next: Pick
 /** Під силу втомленому: легка або невідома й коротка. */
 export function isEasy(view: View, card: Card): boolean {
   const e = energyOf(card)
-  const left = sizeOn(view, card) ?? leftOf(view, card)
+  const left = sizeOn(view, card) ?? needOn(view, card)
   return e === 'light' ? left <= 60 : e === null ? left <= 45 : false
 }
 
@@ -581,7 +581,7 @@ export function lowPower(view: View): { changes: Change[]; picks: Pick[]; bite: 
     .sort((a, b) => scoreOf(view, b).score + b.pull * 20 - scoreOf(view, a).score - a.pull * 20)
   const keep = easy.slice(0, 3)
   for (const c of open) if (!keep.includes(c)) changes.push(...takeOff(view, c.id, 'low'))
-  const asPick = (c: Card): Pick => { const p = sizeOn(view, c); return { cardId: c.id, portionMin: p, costMin: p ?? leftOf(view, c), why: scoreOf(view, c).why } }
+  const asPick = (c: Card): Pick => { const p = sizeOn(view, c); return { cardId: c.id, portionMin: p, costMin: p ?? needOn(view, c), why: scoreOf(view, c).why } }
   const picks = keep.map(asPick)
   if (!picks.length) {
     const more = liveCards(view).filter(c => isEasy(view, c) && stageOf(view, c) !== 'stale' && !c.at)

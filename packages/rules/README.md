@@ -65,6 +65,7 @@ run(finish(view(), cards[0].cardId).changes)                  // готово, �
 |:--|:--|
 | `dayState(view, day?)` | стан дня: `loadMin`, `workedMin`, `freeMin`, `capacity`, `level` |
 | `capacityOf(view, day?)` | межа `min`, стеля `ceil` і `parts`: з чого вона склалась. Саме це показати на дотик «чому стільки?» |
+| `needOn(view, card, day?)` | скільки ціла справа ще забере цього дня; гості на кілька днів беруть своє щодня |
 | `capacity.homeMin`, `homeLeft` | окреме місце лише для побуту: справи сталої цілі (`kind: 'base'`) спершу займають його, а межу лише потім. `loadMin` і `workedMin` уже без нього |
 | `kindOf(view, day)` | `work`, `rest` чи `off` |
 | `weekHours(view)` | години роботи за 7 днів разом із роботою поза програмою, без побуту; `red` понад 55: один раз пояснити |
@@ -118,6 +119,7 @@ run(finish(view(), cards[0].cardId).changes)                  // готово, �
 | Функція | Навіщо |
 |:--|:--|
 | `forecastOf(view, card)` | прогноз `min`, від `low` до `high`, `unsure` («ще не знаю тебе») |
+| `estimated(x)`, `roughOf(card)` | оцінка для запису: число, проміжок `{ from, to }` або `null`, «не знаю»; чинний проміжок картки. `estimateMin` завжди тримає середину, тож давніша програма теж має число. Чому так: [research/rough.md](../../research/rough.md) |
 | `similar(world, card)` | схожа справа з минулого: приклад замість голого числа |
 | `cut(view, id, parts, newId)`, `joinBack` | розрізати на стопку, перелік або новий напрямок; скласти назад |
 | `letGo`, `restore`, `keep`, `smaller`, `waitFor`, `sleep`, `reopen` | відпустити, повернути, лишити, зменшити, чекати, приспати, відкрити знову |

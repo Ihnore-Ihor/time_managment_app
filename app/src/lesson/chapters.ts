@@ -51,7 +51,7 @@ function atSheet(s: Snap, hint: Hint): Hint {
   if (wide(s) || s.ui.place === 'day') return hint
   return s.ui.place === 'yard' ? toSheet() : { say: t(`Час на аркуш. ${cap(uk('«До аркуша»'))}.`, `Time for the sheet. ${cap(en('“To the sheet”'))}.`), aim: [SWITCH] }
 }
-const sizing = (): Hint => ({ say: t('Скільки це забере? Приблизної відповіді досить.', 'How long will it take? A rough answer is enough.'), aim: ['.tc-bar .sizes'] })
+const sizing = (): Hint => ({ say: t('Скільки це забере? Приблизної відповіді досить.', 'How long will it take? A rough answer is enough.'), aim: ['.tc-bar .size'] })
 
 /* ---------- розділи ---------- */
 

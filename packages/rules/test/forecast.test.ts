@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { apply, finish, forecastOf, look, newCard, roundMin, similar, sumForecast, type Change } from '../src/index.ts'
+import { apply, estimated, finish, forecastOf, look, midOf, newCard, roughOf, roundMin, similar, smaller, sumForecast, type Change } from '../src/index.ts'
 import { gauss, Kit, rng } from './kit.ts'
 
 /** Закрити n карток, які тривали в ratio разів довше за оцінку. */
@@ -128,4 +128,61 @@ test('5 000 карток рахуються швидко', () => {
   const t = performance.now()
   look(w, k.now)
   assert.ok(performance.now() - t < 400)
+})
+
+/* ---------- оцінка проміжком ---------- */
+
+const rough = (from: number, to: number) => estimated({ from, to })
+
+test('проміжок лягає в день серединою з поправкою і не виходить за власний верх, поки історії немає', () => {
+  const at = (from: number, to: number) => f(new Kit(), rough(from, to)).min
+  assert.deepEqual([at(15, 30), at(30, 60), at(60, 120), at(60, 180), at(120, 240), at(240, 480)], [30, 55, 120, 150, 225, 480])
+  assert.deepEqual([midOf({ from: 60, to: 180 }), midOf({ from: 30, to: 60 })], [105, 40])
+})
+
+test('ширший проміжок дає більший розкид, але не більший за «не знаю»', () => {
+  const k = new Kit(), wide = (set: object) => { const x = f(k, set); return x.high / x.low }
+  assert.ok(wide(rough(60, 180)) > wide(rough(60, 120)) * 1.2)
+  assert.ok(wide(rough(15, 480)) <= wide({ estimateMin: null }) * 1.05)
+  assert.ok(wide(rough(60, 75)) >= wide({}) * 0.95, 'вузький проміжок не робить програму певнішою, ніж дозволяє історія')
+})
+
+test('число й проміжок не сперечаються: змінили число окремо, проміжок уже нічого не означає', () => {
+  const k = new Kit(), id = k.card('Звіт', rough(60, 180))
+  assert.deepEqual(roughOf(k.c(id)), { from: 60, to: 180 })
+  k.do([{ table: 'cards', id, set: { estimateMin: 30 } }]) // так пише давніша версія програми
+  assert.equal(roughOf(k.c(id)), null)
+  assert.equal(forecastOf(k.v, k.c(id)).min, 40)
+  assert.deepEqual(estimated({ from: 90, to: 90 }), estimated(90))
+  assert.deepEqual(estimated({ from: 180, to: 60 }), rough(60, 180))
+  assert.equal(roughOf({ ...k.c(id), ...rough(60, 180), timebox: true }), null)
+})
+
+test('широкий проміжок учить поправку слабше, ніж точне число', () => {
+  const learn = (set: object, actual: number) => { const k = new Kit(); past(k, 6, 1, { actualMin: actual, ...set }); return f(k).min }
+  const exact = learn({ estimateMin: 105 }, 420), wide = learn(rough(60, 180), 420), narrow = learn(rough(85, 130), 420)
+  assert.ok(exact >= 150 && wide > 90 && wide < exact, `${exact} ${wide}`)
+  assert.equal(narrow, exact)
+})
+
+test('хто завжди каже проміжками й завжди занизько, за місяць отримує чесну міру', () => {
+  const k = new Kit(), r = rng(11), off: number[] = []
+  for (let i = 0; i < 60; i++) {
+    k.wait(60)
+    const low = [15, 30, 60, 120][Math.floor(r() * 4)]!, range = { from: low, to: low * (r() < 0.5 ? 2 : 3) }
+    const id = k.card(`Р${i}`, estimated(range)), said = forecastOf(k.v, k.c(id)).min, truth = Math.sqrt(range.from * range.to) * 1.9 * Math.exp(0.4 * gauss(r))
+    if (i >= 30) off.push(Math.log(truth / said))
+    k.do([{ table: 'cards', id, set: { state: 'done', doneAt: k.now.at, doneDay: '2026-03-02', actualMin: Math.round(truth), actualFrom: 'timer', shownMin: said } }])
+  }
+  const mid = off.sort((a, b) => a - b)[Math.floor(off.length / 2)]!
+  assert.ok(Math.abs(mid) < 0.2, `медіана похибки ${mid.toFixed(2)}`)
+})
+
+test('повторювана справа забирає проміжок із собою, менша версія його скидає', () => {
+  const k = new Kit(), id = k.card('Прибирання', { ...rough(30, 60), repeat: { everyDays: 7, from: 'done' } })
+  k.do(finish(k.v, id, { min: 50 })!.changes)
+  const next = Object.values(k.world.cards).find(c => c.id !== id)!
+  assert.deepEqual(roughOf(next), { from: 30, to: 60 })
+  k.do(smaller(k.v, next.id))
+  assert.deepEqual([k.c(next.id).estimateMin, k.c(next.id).estimateRange], [30, null])
 })

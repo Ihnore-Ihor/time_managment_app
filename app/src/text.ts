@@ -1,12 +1,17 @@
 /** Усі слова про час, дні й місця. Числа рахує packages/rules, тут вони лише стають реченнями. */
-import { addDays, anchorOf, daysBetween, waits, weekday, type Ask, type CapWhy, type Card, type Day, type Direction, type Goal, type Min, type Move, type Reason, type When, type World } from '@app/rules'
+import { addDays, anchorOf, daysBetween, roughOf, waits, weekday, type Ask, type CapWhy, type Card, type Day, type Direction, type Goal, type Min, type Move, type Reason, type When, type World } from '@app/rules'
 import { count, isEn, plural, t } from '@app/lang'
-import { cap, date, dayName, dur, month, MONTHS_EN, num, onDay, plainDay, spanWords, type Week } from '@app/lang/days'
+import { cap, date, dayName, dur, durRange, month, MONTHS_EN, num, onDay, plainDay, spanWords, type Week } from '@app/lang/days'
 import { named } from './data/home.ts'
 
-export { cap, count, date, dayName, dur, onDay, plainDay, plural, spanWords }
+export { cap, count, date, dayName, dur, durRange, onDay, plainDay, plural, spanWords }
 export { and, atTime, daysWords, eventWhen, fromTo, hhmm, paceWords, repeatWords, timesWords } from '@app/lang/days'
 
+/** Що думала людина: «1 год», «1–3 год». Порожньо, якщо не оцінювала. */
+export function guess(card: Card): string {
+  const r = roughOf(card)
+  return r ? durRange(r.from, r.to) : card.estimateMin ? dur(card.estimateMin) : ''
+}
 /** Для місць, де точність зайва: до п'яти хвилин. */
 export const about = (min: Min): string => dur(Math.max(5, Math.round(min / 5) * 5))
 export const hours = (min: Min): string => (min < 60 ? dur(min) : `${Math.round(min / 60)} ${t('год', 'h')}`)
