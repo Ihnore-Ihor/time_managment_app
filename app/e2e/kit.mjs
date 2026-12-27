@@ -1,7 +1,9 @@
 /** Спільне для наскрізних перевірок: сервер зі збіркою app/dist, браузер, зсунутий годинник, дії людини. */
-import { createReadStream, existsSync, statSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+import { cpSync, createReadStream, existsSync, mkdtempSync, rmSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
 import { extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -27,6 +29,20 @@ export async function serve(root = DIST) {
   site.url = `http://127.0.0.1:${server.address().port}/`
   site.stop = () => new Promise(ok => { server.closeAllConnections(); server.close(ok) })
   return site
+}
+
+const SERVER = fileURLToPath(new URL('../../server', import.meta.url))
+export const noServer = !existsSync(join(SERVER, 'node_modules/wrangler')) && 'спершу npm ci у теці server'
+/** Справжній сервер програми на цьому компʼютері: з входом, пристроями й запрошеннями. Код власника TEST-0000-TEST. */
+export async function backend() {
+  const dir = mkdtempSync(join(tmpdir(), 'plavnyk-sync-')), site = join(dir, 'site'), port = 8900 + Math.floor(Math.random() * 900), url = `http://localhost:${port}/`
+  cpSync(DIST, site, { recursive: true }); cpSync(join(SERVER, 'public/_headers'), join(site, '_headers'))
+  let log = ''
+  const server = spawn(process.execPath, [join(SERVER, 'node_modules/wrangler/bin/wrangler.js'), 'dev', '--local', '--port', String(port), '--assets', site, '--persist-to', join(dir, 'state'), '--var', 'OWNER_CODE:TEST-0000-TEST'], { cwd: SERVER, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } })
+  server.stdout.on('data', d => (log += d)); server.stderr.on('data', d => (log += d))
+  const stop = async () => { try { process.kill(-server.pid, 'SIGTERM') } catch {} await new Promise(r => setTimeout(r, 300)); rmSync(dir, { recursive: true, force: true }) }
+  for (let i = 0; i < 160; i++) { if (await fetch(`${url}api/health`).then(r => r.ok, () => false)) return { url, stop }; await new Promise(r => setTimeout(r, 250)) }
+  await stop(); throw new Error(`сервер не піднявся\n${log.slice(-1500)}`)
 }
 
 // LANG: без нього Chromium у контейнері не може назвати файл кирилицею.

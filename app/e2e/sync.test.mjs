@@ -1,28 +1,13 @@
 /** Сервер із тими самими правилами безпеки, що й після публікації: власник, другий пристрій, друг, загублений телефон. */
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
-import { cpSync, existsSync, mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import test, { after, before } from 'node:test'
-import { fileURLToPath } from 'node:url'
-import { DIST, cardOf, data, launch, person, press, ready, visit } from './kit.mjs'
+import { backend, cardOf, data, launch, noServer, person, press, ready, visit } from './kit.mjs'
 
-const SERVER = fileURLToPath(new URL('../../server', import.meta.url)), port = 8900 + Math.floor(Math.random() * 90), url = `http://localhost:${port}/`
-const skip = !existsSync(join(SERVER, 'node_modules/wrangler')) && 'спершу npm ci у теці server'
-let b, dir, server, log = ''
-before(async () => {
-  if (skip) return
-  dir = mkdtempSync(join(tmpdir(), 'plavnyk-sync-')); const site = join(dir, 'site')
-  cpSync(DIST, site, { recursive: true }); cpSync(join(SERVER, 'public/_headers'), join(site, '_headers'))
-  server = spawn(process.execPath, [join(SERVER, 'node_modules/wrangler/bin/wrangler.js'), 'dev', '--local', '--port', String(port), '--assets', site, '--persist-to', join(dir, 'state'), '--var', 'OWNER_CODE:TEST-0000-TEST'], { cwd: SERVER, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } })
-  server.stdout.on('data', d => (log += d)); server.stderr.on('data', d => (log += d))
-  b = await launch({ full: true })
-  for (let i = 0; i < 120; i++) { if (await fetch(`${url}api/health`).then(r => r.ok, () => false)) return; await new Promise(r => setTimeout(r, 250)) }
-  throw new Error(`сервер не піднявся\n${log.slice(-1500)}`)
-})
-after(async () => { await b?.close(); try { process.kill(-server.pid, 'SIGTERM') } catch {} await new Promise(r => setTimeout(r, 300)); if (dir) rmSync(dir, { recursive: true, force: true }) })
+const skip = noServer
+let b, server, url
+before(async () => { if (!skip) [b, server] = await Promise.all([launch({ full: true }), backend()]); url = server?.url })
+after(async () => { await b?.close(); await server?.stop() })
 
 const now = Date.now() // сервер живе за справжнім годинником
 const device = (mode, name) => person(b, mode, { at: now }).then(x => ({ ...x, name }))

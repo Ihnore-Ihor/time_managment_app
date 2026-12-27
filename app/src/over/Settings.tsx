@@ -20,13 +20,19 @@ export const LangChoice = () => <Choice label="Мова / Language" hideLabel va
 
 export function Settings() {
   const { view, demo, ui } = useApp(), look = useTheme(), me = view.world.me
+  const { at, back } = ui.over?.k === 'settings' ? ui.over : {}
+  // З довідника приходять по одне: перегортаємо до нього. Чого тут ще немає (Claude до входу), те починається з «Пристроїв».
+  useEffect(() => {
+    const part = at && [at, 'devices'].map(id => document.querySelector<HTMLElement>(`dialog [data-part=${id}] > h3`)).find(Boolean)
+    if (part) { part.parentElement!.dataset.here = ''; part.scrollIntoView(); part.focus({ preventScroll: true }) }
+  }, [at])
   return (
-    <Dialog title={t('Налаштування', 'Settings')} wide onClose={() => app.shutOver()}>
+    <Dialog title={t('Налаштування', 'Settings')} wide onClose={() => app.shutOver()} foot={back && <Act main onClick={() => app.over({ k: 'help', ...back })}>{t('Назад до довідника', 'Back to the handbook')}</Act>}>
       <Part title="Мова / Language"><LangChoice /></Part>
       {ui.news && !ui.lesson && <Part title={newsWords()}><p className="hint">{t('Записи лишаться на місці.', 'Everything you wrote stays in place.')}</p><div className="acts"><Act main onClick={() => app.takeNews()}>{t('Оновити', 'Update')}</Act></div></Part>}
       {ui.lesson && <Part title={t('Пробне плавання', 'Sea trial')}><p className="hint">{t('Зараз видно навчальну воду. Твої справи лежать недоторкані.', 'This is the training water. Your own tasks are untouched.')}</p><div className="acts"><Act main onClick={() => app.leaveLesson()}>{t('Вийти з навчання', 'Leave the lesson')}</Act></div></Part>}
       {demo && !ui.lesson && <Part title={t('Приклад', 'Example')}><p className="hint">{t('Зараз видно вигадані справи. Твої дані лежать недоторкані.', 'These are made-up tasks. Your own data is untouched.')}</p><div className="acts"><Act main onClick={() => app.demo(false)}>{t('Вийти з прикладу', 'Leave the example')}</Act></div></Part>}
-      <Part title={t('Вигляд', 'Look')}>
+      <Part id="look" title={t('Вигляд', 'Look')}>
         <Choice label={t('Тема', 'Theme')} value={look.wish} options={[['night', t('Синька, ніч', 'Blueprint, night')], ['day', t('Калька, день', 'Tracing paper, day')], ['auto', t('Як у системі', 'Match system')]]} onPick={setTheme} />
         <Choice label={t('Рух', 'Motion')} value={look.motion} options={[['auto', t('Як у системі', 'Match system')], ['full', t('Повний', 'Full')], ['calm', t('Спокійний', 'Calm')]]} onPick={setMotion} />
         {!calm() && <Choice label={t('Море на тлі', 'Sea in the background')} value={look.sea} options={[['alive', t('Живе', 'Alive')], ['still', t('Нерухоме', 'Still')]]} onPick={setSea} />}
@@ -35,12 +41,12 @@ export function Settings() {
       <Hours view={view} me={me} started={workedOn(view, view.day) > 0} />
       <Limits view={view} />
       <Notices view={view} demo={demo} />
-      <Part title={t('Майстер', 'Shipwright')}>
+      <Part id="master" title={t('Майстер', 'Shipwright')}>
         <label className="tick"><input type="checkbox" checked={!me.mute} onChange={e => app.act([{ table: 'me', id: 'me', set: { mute: !e.target.checked } }])} /><span>{t('Хай радить, коли є що сказати (до двох разів на день)', `Give advice when there's something to say (up to twice a day)`)}</span></label>
       </Part>
       {!demo && <Devices />}
       {!demo && <Copy />}
-      <Part title={t('Про програму', 'About')}>
+      <Part id="about" title={t('Про програму', 'About')}>
         <p className="hint">{t(`Плавник ${__APP_VERSION__}${__FILE_BUILD__ ? ', файл для перегляду. Тут немає встановлення й синхронізації, решта справжня.' : ''}`, `Driftwood ${__APP_VERSION__}${__FILE_BUILD__ ? ', preview file. No installing or syncing here, everything else is real.' : ''}`)}</p>
         <div className="acts"><Act onClick={() => app.over({ k: 'help' })}>{t('Як користуватись', 'How it works')}</Act>{!demo && <Act onClick={() => app.demo(true)}>{t('Подивитись на прикладі', 'See an example')}</Act>}</div>
       </Part>
@@ -76,7 +82,7 @@ function Hours({ view, me, started }: { view: View; me: Me; started: boolean }) 
   const pick = (r: typeof rows[number], key: keyof Shift) => <HourPick value={r.now[key]} own={[...was, ...rows.map(x => x.now)].map(x => x[key])} label={`${r.name}, ${key === 'free' ? t('час на справи', 'time for tasks') : t('пари, робота', 'classes, job')}`} auto={key === 'free' ? r.auto : undefined} zero={key === 'free' ? t('вихідний', 'day off') : t('немає', 'none')} onPick={m => r.set({ ...r.now, [key]: m })} />
   const ends = me.endsAt === null ? '' : `${String(Math.floor(me.endsAt / 60)).padStart(2, '0')}:${String(me.endsAt % 60).padStart(2, '0')}`
   return (
-    <Part title={t('Мій час', 'My time')}>
+    <Part id="hours" title={t('Мій час', 'My time')}>
       <Choice<string> label={t('Графік', 'Schedule')} value={days ? 'shift' : 'week'} options={[['week', t('Щотижня однаковий', 'Same every week')], ['shift', t('Зміни', 'Shifts')]]} onPick={v => { if (v === 'week') put(null); else if (!days) put(CYCLES.two) }} />
       {days && <Choice label={t('Готовий цикл', 'Ready-made cycle')} value={cycles().find(([k]) => days.some((_, by) => same(CYCLES[k], days, by)))?.[0] ?? null} options={cycles()} onPick={k => put(CYCLES[k])} />}
       {!days && <Choice<string> label={t('Скільки часу є на справи?', 'How much time is there for tasks?')} value={auto.length ? 'auto' : 'mine'} options={[['mine', t('Кажу я', 'I say')], ['auto', t('Рахує програма', 'The app counts')]]} onPick={v => byApp(v === 'auto' ? (auto.length ? auto : EVERY) : [])} />}
@@ -106,7 +112,7 @@ const how = (): Record<Strict, [string, string]> => ({
 function Limits({ view }: { view: View }) {
   const L = view.limits, now = (Object.keys(STRICT) as Strict[]).find(k => STRICT[k].blockAt === L.blockAt && STRICT[k].pushesPer7 === L.pushesPer7) ?? 'normal', [late, setLate] = useState(false), HOW = how()
   return (
-    <Part title={t('Коли метр скінчився', 'When the ruler runs out')}>
+    <Part id="limit" title={t('Коли метр скінчився', 'When the ruler runs out')}>
       <Choice<Strict> label={t('Що робити', 'What to do')} hideLabel value={now} options={(Object.keys(HOW) as Strict[]).map(k => [k, HOW[k][0]] as const)} onPick={k => { const c = setStrict(view, k); setLate(k !== now && !c.length); app.act(c) }} />
       <p className="hint" role="status">{late ? t('Послабити можна до початку роботи. Сьогодні вже почато, тож спробуй завтра зранку.', 'You can loosen this before work starts. Today is already under way, so try tomorrow morning.') : HOW[now][1]}</p>
       <label className="tick"><input type="checkbox" checked={L.weekAll < LIMITS.weekAll} onChange={e => app.act(setCare(view, e.target.checked))} /><span>{t('Удома багато догляду: малеча, хтось хворіє, ремонт', 'A lot of care at home: little ones, someone ill, renovation')}</span></label>
@@ -121,7 +127,7 @@ const device = () => { const u = navigator.userAgent; return /iPhone/.test(u) ? 
 
 function Devices() {
   const live = app.db.live, sync = live?.sync
-  if (!sync) return <Part title={t('Пристрої', 'Devices')}><p className="hint">{t('У цьому файлі синхронізації немає. Вона зʼявиться, коли програму буде опубліковано за адресою.', `There's no syncing in this file. It will appear once the app is published at an address.`)}</p></Part>
+  if (!sync) return <Part id="devices" title={t('Пристрої', 'Devices')}><p className="hint">{t('У цьому файлі синхронізації немає. Вона зʼявиться, коли програму буде опубліковано за адресою.', `There's no syncing in this file. It will appear once the app is published at an address.`)}</p></Part>
   return <Sync account={sync.account} engine={sync.engine} />
 }
 
@@ -142,7 +148,7 @@ function Sync({ account, engine }: NonNullable<NonNullable<typeof app.db.live>['
   if (secret) return <Part title={t('Дванадцять слів', 'Twelve words')}><p>{t('Запиши їх на папері. Ними можна повернутись, якщо загубиш усі пристрої. Більше ніхто їх не знає, навіть сервер.', 'Write them down on paper. They let you back in if you lose every device. Nobody else knows them, not even the server.')}</p><ol className="words">{secret.map((w, i) => <li key={i}>{w}</li>)}</ol><div className="acts"><Act main onClick={() => run(() => account.confirmWordsSaved())}>{t('Слова записано', `I've written them down`)}</Act></div></Part>
 
   if (!info || status.phase === 'signed-out') return (
-    <Part title={t('Пристрої', 'Devices')}>
+    <Part id="devices" title={t('Пристрої', 'Devices')}>
       <p className="hint">{status.phase === 'signed-out' ? t('Цей пристрій відключено. Дані на місці, можна увійти знову.', 'This device was disconnected. Your data is still here, and you can sign in again.') : t('Усе лежить лише на цьому пристрої. Щоб мати те саме на інших, потрібне запрошення або код.', 'Everything is stored on this device only. To have the same on others, you need an invite or a code.')}</p>
       {!mode && <div className="acts"><Act onClick={() => setMode('link')}>{t('Маю код з іншого пристрою', 'I have a code from another device')}</Act><Act onClick={() => setMode('join')}>{t('Маю запрошення чи код власника', 'I have an invite or owner code')}</Act><Act onClick={() => setMode('recover')}>{t('Маю 12 слів', 'I have 12 words')}</Act></div>}
       {mode && <form onSubmit={e => { e.preventDefault(); void run(async () => {
@@ -168,7 +174,7 @@ function Sync({ account, engine }: NonNullable<NonNullable<typeof app.db.live>['
 
   const line = { local: '', idle: status.unsent ? t(`Ще ${count(status.unsent, ['запис', 'записи', 'записів'], ['entry', 'entries'])} у дорозі`, `${count(status.unsent, ['запис', 'записи', 'записів'], ['entry', 'entries'])} still on the way`) : t('Усе на місці', `Everything's in place`), syncing: t('Звіряю', 'Syncing'), offline: t('Без мережі. Збережено тут, надішлю, коли буде мережа', `Offline. Saved here, will send once you're back online`), waiting: (status.code && status.message && serverSays(status.code, status.message)) ?? t('Сервер просить зачекати', 'The server asks to wait'), 'signed-out': '', blocked: t('Доступ призупинено власником', 'Access paused by the owner'), outdated: t('Онови програму: закрий її й відкрий знову', 'Update the app: close it and open it again') }[status.phase]
   return <>
-    <Part title={t('Пристрої', 'Devices')}>
+    <Part id="devices" title={t('Пристрої', 'Devices')}>
       <p>{info.name}, {info.deviceName}. {line}.</p>
       {code && <div className="code-box"><p>{code.text}</p><b>{formatCode(code.code)}</b></div>}
       {trouble}
@@ -231,7 +237,7 @@ function Copy() {
   const { view, volatile } = useApp(), [last, setLast] = useState(local.get('backup'))
   useEffect(() => { if (last) local.set('backup', last) }, [last])
   return (
-    <Part title={t('Копія', 'Backup')}>
+    <Part id="copy" title={t('Копія', 'Backup')}>
       <p className="hint">{volatile ? t('У приватному вікні браузер нічого не зберігає. Забери копію, перш ніж закрити.', 'In a private window the browser keeps nothing. Save a backup before you close it.') : t('У файлі всі твої справи, їх зможе прочитати кожен, хто його відкриє.', 'The file holds all your tasks, and anyone who opens it can read them.')}{last ? t(` Остання копія: ${last}.`, ` Last backup: ${last}.`) : ''}</p>
       <div className="acts">
         <Act onClick={() => { if (saveCopy()) setLast(view.day) }}>{t('Зберегти копію', 'Save a backup')}</Act>

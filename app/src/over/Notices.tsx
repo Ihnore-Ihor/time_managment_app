@@ -29,7 +29,7 @@ export function Notices({ view, demo }: { view: View; demo: boolean }) {
   const p = noticePrefs(view.world), set = (s: Partial<NoticePrefs>) => app.act([{ table: 'me', id: 'me', set: { notices: { ...view.world.me.notices, ...s } } }])
   const tick = (k: 'event' | 'morning' | 'due' | 'hazy' | 'limit' | 'timer', label: string, hint?: string) => <label className="tick"><input type="checkbox" checked={p[k]} onChange={e => set({ [k]: e.target.checked })} /><span>{label}{hint && <small>{hint}</small>}</span></label>
   return (
-    <Part title={t('Сповіщення', 'Notifications')}>
+    <Part id="notices" title={t('Сповіщення', 'Notifications')}>
       {!demo && <Here />}
       <div className="ticks">
         {tick('event', t('Перед подією', 'Before an event'))}

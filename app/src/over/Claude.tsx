@@ -33,7 +33,7 @@ export function Claude({ account }: { account: Account<WorldSchema> }) {
 
   const since = (a: AgentInfo) => date(dayAt(a.created, app.now().zone, 0))
   return (
-    <Part title="Claude">
+    <Part id="claude" title="Claude">
       <p className="hint">{t('Сплануй щось у розмові з Claude, і він сам занесе це сюди. Він бачить справи й цілі, додає їх, переносить і позначає зробленими. Видалити чи взяти понад метр не може.', `Plan something in a chat with Claude, and it will put it here itself. It sees your tasks and goals, adds and moves them, and marks them done. It can't delete anything or go past the ruler.`)}</p>
       {list.length > 0 && <ul className="rows">{list.map(a => <li key={a.id}>
         <span>{a.host === 'localhost' ? t(`Claude на компʼютері, підключено ${since(a)}`, `Claude on a computer, connected ${since(a)}`) : t(`Claude, підключено ${since(a)}`, `Claude, connected ${since(a)}`)}</span>
