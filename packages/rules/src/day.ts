@@ -369,9 +369,12 @@ export const canSetOutside = (view: View, min: Min, day: Day = view.day): boolea
  */
 export function setOutside(view: View, min: Min, day: Day = view.day): Change[] {
   if (!canSetOutside(view, min, day)) return []
-  const { free } = dayRec(view.world, day), L = view.limits
-  const next = free && Math.max(L.freeStep, Math.min(free + outsideOf(view, day) - min, Math.max(free, L.guessMax)))
-  return [{ table: 'days', id: day, set: { outside: Math.max(0, min), ...(free ? { free: next } : {}) } }]
+  const { free, freeWas } = dayRec(view.world, day), now = outsideOf(view, day), L = view.limits, to = Math.max(0, min)
+  if (!free) return [{ table: 'days', id: day, set: { outside: to } }]
+  const shift = (x: { free: Min; outside: Min }, out: Min) => Math.max(L.freeStep, Math.min(x.free + x.outside - out, Math.max(x.free, L.guessMax)))
+  // Зсув має межі з обох боків, тож рахуємо щоразу від сказаного людиною, а не від попереднього зсуву.
+  const said = freeWas && shift(freeWas, now) === free ? freeWas : { free, outside: now }
+  return [{ table: 'days', id: day, set: { outside: to, free: shift(said, to), freeWas: said } }]
 }
 
 export type Reason = 'event' | 'due' | 'pace' | 'rhythm' | 'leftover' | 'started' | 'focus' | 'freed' | 'span' | 'soon' | 'goal' | 'pull' | 'old' | 'any'
