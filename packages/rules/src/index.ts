@@ -15,7 +15,7 @@ export {
 } from './capacity.ts'
 export {
   accept, another, awayHits, borrow, borrowDays, canFire, closeDay, coldStart, dayBroke, doneInWeek, endOf, isEasy, laterDay, lowPower, openDay, pickOne, place, placeMany, placementId,
-  powerBack, pressing, proposeDay, scoreOf, setEvent, setToday, swap, takeOff, todayParts, type DayEnd, type Option, type Outcome, type Pick, type PlaceAsk, type Reason,
+  canSetToday, freeToday, powerBack, pressing, proposeDay, scoreOf, setEvent, setToday, swap, takeOff, todayParts, type DayEnd, type Option, type Outcome, type Pick, type PlaceAsk, type Reason,
 } from './day.ts'
 export {
   cut, enough, finish, fixSession, forgotten, joinBack, keep, letGo, noteDone, partly, reopen, restore, restUntil, SAID, sleep, smaller, start, started,

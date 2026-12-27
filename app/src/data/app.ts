@@ -910,7 +910,7 @@ export class App {
 
   setFreeToday(min: Min): void {
     const c = setToday(this.view, min)
-    if (c.length) this.act(c, t(`Вільного часу сьогодні ${dur(min)}`, `Free time today: ${dur(min)}`))
+    if (c.length) this.act(c, min ? t(`Вільного часу сьогодні ${dur(min)}`, `Free time today: ${dur(min)}`) : t('Сьогодні вихідний', 'Today is a day off'))
   }
 
   endDay(): void {

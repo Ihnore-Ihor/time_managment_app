@@ -3,13 +3,16 @@ import {
   type Card, type Change, type Day, type Me, type Now, type View, type World,
 } from '../src/index.ts'
 
+/** Метр стенда рівно 4 години (70 % від 345 хв): приклади рахуються в голові й не залежать від початкового числа програми. */
+export const FOUR = [345, 345, 345, 345, 345, 0, 0]
+
 /** Маленький стенд: світ, годинник у руках тесту й послідовні імена. */
 export class Kit {
   world: World
   now: Now
   n = 0
   constructor(day: Day = '2026-03-02', min = 9 * 60, me: Partial<Me> = {}, zone = 'Europe/Kyiv') {
-    this.world = emptyWorld(me)
+    this.world = emptyWorld({ free: FOUR, ...me })
     this.now = { at: instantOf(day, min, zone, me.dayStartMin ?? 240), zone }
     this.world = apply(this.world, [{ table: 'days', id: day, set: { seen: true } }])
   }

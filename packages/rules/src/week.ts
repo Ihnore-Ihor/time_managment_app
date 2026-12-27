@@ -203,15 +203,17 @@ export function suggestTune(view: View): Tune | null {
   const unplanned = mid(days.map(d => d.unplanned))
   const cap = mid(days.map(d => d.cap))
   const r15 = (m: Min) => Math.round(m / 15) * 15
+  // Радимо лише те, що людина й сама може вибрати в налаштуваннях.
+  const step = (m: Min) => Math.max(60, Math.round(m / L.freeStep) * L.freeStep)
   if (unplanned >= 45 && unplanned >= cap * 0.25) {
-    return { kind: 'reserve', unplannedMin: r15(unplanned), free: r15(Math.max(60, free - unplanned / L.share)) }
+    return { kind: 'reserve', unplannedMin: r15(unplanned), free: step(free - unplanned / L.share) }
   }
   const calm = days.filter(d => d.worked <= d.cap + 10).length
   // Мало зроблено, хоча планів було багато. Якщо й планів мало, межа ні до чого.
-  if (worked < cap * 0.6 && mid(days.map(d => d.planned)) >= cap * 0.8 && calm === days.length) return { kind: 'lower', typicalMin: r15(worked), free: r15(Math.max(60, (worked * 1.15) / L.share)) }
+  if (worked < cap * 0.6 && mid(days.map(d => d.planned)) >= cap * 0.8 && calm === days.length) return { kind: 'lower', typicalMin: r15(worked), free: step((worked * 1.15) / L.share) }
   const quiet = quietWeek(view)
   if (quiet) return quiet
-  if (worked >= cap * 0.93 && calm >= days.length * 0.9) return { kind: 'raise', typicalMin: r15(worked), free: r15(free + L.tuneUp / L.share) }
+  if (worked >= cap * 0.93 && calm >= days.length * 0.9) return { kind: 'raise', typicalMin: r15(worked), free: step(free + L.tuneUp / L.share) }
   return null
 }
 

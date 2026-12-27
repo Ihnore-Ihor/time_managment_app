@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  addDays, anchorOf, capacityOf, canWaitOn, clockOf, dayBroke, dayRec, dayState, daysBetween, eventDay, forecastOf, isLive, isLong, isOpen, kindOf, leftOf, loadOf, metToday, monthSpan, morningItems, noticePrefs, paceState, placementId, pressing, proposeDay, returnsOf, rhythm, seasonOf, seasonSpan, sizeOn, spentOn, tomorrowBell, waiting, waits, weekHours, weekday,
+  addDays, anchorOf, canSetToday, capacityOf, canWaitOn, clockOf, dayBroke, dayRec, dayState, daysBetween, eventDay, forecastOf, freeToday, isLive, isLong, isOpen, kindOf, leftOf, loadOf, metToday, monthSpan, morningItems, noticePrefs, paceState, placementId, pressing, proposeDay, returnsOf, rhythm, seasonOf, seasonSpan, sizeOn, spentOn, tomorrowBell, usualFree, waiting, waits, weekHours, weekday,
   type Ask, type Card, type Day, type Id, type Option, type Pick, type Rest, type Span,
 } from '@app/rules'
 import { app, isToday, placeOf, shownDay, useApp, type Bar as BarState } from '../data/app.ts'
@@ -9,6 +9,7 @@ import { ActionBar } from '@app/cards'
 import { Act, cx, Master } from '../ui/bits.tsx'
 import { SPRING, anim, calm } from '../ui/motion.ts'
 import { PaceEdit, Strip } from '../ui/Pace.tsx'
+import { HourPick } from '../ui/Hours.tsx'
 import { sound } from '../ui/sound.ts'
 import { t } from '@app/lang'
 import { itemLine, noticeText } from '@app/lang/notice'
@@ -467,7 +468,8 @@ function Days() {
 
 function Why() {
   const s = useApp(), { view } = s, day = shownDay(s), c = capacityOf(view, day), st = dayState(view, day), w = weekHours(view), today = day === view.day
-  const now = dayRec(view.world, day).free ?? view.world.me.free?.[weekday(day)] ?? 345
+  // Хворобу, поїздку чи відпрацьований відпочинок години не скасовують, тож там і не питаємо.
+  const kind = dayRec(view.world, day).kind, ask = today && (kind === null || kind === 'work')
   const worked = Math.round(st.workedMin), trip = view.world.cards[view.away.get(day) ?? '']
   return <>
     <T>{today ? t('Сьогоднішній метр', `Today's ruler`) : t('Метр цього дня', `This day's ruler`)}: {dur(c.min)}</T>
@@ -476,8 +478,8 @@ function Why() {
       {worked > 0 && <li>{t(`Уже зроблено ${dur(worked)}`, `${dur(worked)} already done`)}</li>}
       {c.homeMin > 0 && <li>{t(`І окремо ${dur(c.homeMin)} для дому: побут метра не займає`, `Plus a separate ${dur(c.homeMin)} for home: chores don't use up the ruler`)}</li>}
       {w.level === 'red' && <li>{t(`За сім днів разом вийшло ${dur(w.min)}. Понад 55 годин на тиждень зроблене вже не додається, а помилок більшає`, `That's ${dur(w.min)} in seven days. Past 55 hours a week the work stops adding up, and mistakes start to`)}</li>}</ul>
-    {today && <><S>{t('Скільки вільного часу сьогодні насправді?', 'How much free time do you really have today?')}</S>
-      <div className="sizes free-row">{[60, 120, 180, 240, 360, 480].map(m => <button key={m} type="button" aria-pressed={m === now} disabled={m > now && worked > 0} onClick={() => app.setFreeToday(m)}>{dur(m)}</button>)}</div>
+    {ask && <><label className="free-now"><span>{t('Скільки вільного часу сьогодні насправді?', 'How much free time do you really have today?')}</span>
+      <HourPick value={freeToday(view)} own={[usualFree(view, day)]} zero={t('вихідний', 'day off')} can={m => canSetToday(view, m)} onPick={m => app.setFreeToday(m)} /></label>
       {worked > 0 && <S>{t('Після початку роботи метр можна лише вкоротити.', 'Once work has started, the ruler can only get shorter.')}</S>}</>}
     <Acts><Act onClick={() => app.over({ k: 'settings' })}>{t('Звичні години', 'Usual hours')}</Act><Act onClick={shut}>{t('Зрозуміло', 'Got it')}</Act></Acts>
   </>
