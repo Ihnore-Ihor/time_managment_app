@@ -147,7 +147,7 @@ export function Launch({ id }: { id: Id }) {
     <Screen name={t(`Ціль «${goal.title}» завершено`, `Goal “${goal.title}” is complete`)} cls="launch">
       <h2 data-first tabIndex={-1}>{t(`«${goal.title}» на воді`, `“${goal.title}” is afloat`)}</h2>
       <p>{goal.doneWhen ? `${goal.doneWhen[0]!.toUpperCase()}${goal.doneWhen.slice(1)}.` : t('Ціль завершено.', 'Goal complete.')}{st ? ` ${st.done} ${plural(st.done, ['дошка', 'дошки', 'дощок'], ['plank', 'planks'])}, ${dur(st.spentMin)}.` : ''}</p>
-      <div className="acts"><Act main onClick={() => { app.over(null); app.set({ place: app.ui.mode === 'desk' ? 'day' : 'yard', boat: 'harbour' }) }}>{t('У Гавань', 'To the Harbor')}</Act><Act onClick={() => app.goalState(id, 'active')}>{t('Ще не завершено', 'Not finished yet')}</Act></div>
+      <div className="acts"><Act main onClick={() => { app.over(null); app.set({ place: app.ui.mode === 'desk' ? 'day' : 'yard', boat: 'harbour' }) }}>{t('У Гавань', 'To the Harbor')}</Act><Act onClick={() => app.wakeGoal(id)}>{t('Ще не завершено', 'Not finished yet')}</Act></div>
     </Screen>
   )
 }

@@ -1,3 +1,4 @@
+import { wakeful } from './asleep.ts'
 import { doneInWeek, scoreOf } from './day.ts'
 import { addDays, daysBetween, weekOf } from './time.ts'
 import { perWeek } from './turns.ts'
@@ -26,7 +27,7 @@ export interface Surface {
   goals: Map<Id, Stack>
   /** Решта справ без цілі. */
   loose: Stack
-  /** Справи цілей, які сплять. */
+  /** Справи цілей, які сплять. Ті, що мають власну дату, не сплять: вони в `loose.later`. */
   asleep: Id[]
 }
 
@@ -71,14 +72,14 @@ export function surface(view: View): Surface {
   const known = memo.get(view)
   if (known) return known
   const { world, day, limits } = view
-  const ready: Card[] = [], later: Card[] = [], asleep: Card[] = [], opens = new Map<Id, number>()
+  const ready: Card[] = [], later: Card[] = [], dates: Card[] = [], asleep: Card[] = [], opens = new Map<Id, number>()
   for (const id in world.cards) {
     const c = world.cards[id]!
     if (c.state === 'done' || c.state === 'released' || c.state === 'split') continue
     if (c.when?.id) opens.set(c.when.id, (opens.get(c.when.id) ?? 0) + 1)
     const planned = plannedOn(view, id), goal = goalOf(world, c)
     if (planned === day) continue
-    if (goal && goal.state !== 'active') asleep.push(c)
+    if (goal && goal.state !== 'active') (goal.state === 'asleep' && wakeful(view, c) ? dates : asleep).push(c)
     else if (planned || !isLive(world, c, day) || !goalAwake(world, c)) later.push(c)
     else ready.push(c)
   }
@@ -114,7 +115,8 @@ export function surface(view: View): Surface {
   }
   for (const c of wanted) if (goalOf(world, c) && !seen.has(c)) stack(c).ready.push(c.id)
   for (const c of loose) if (!seen.has(c)) out.loose.ready.push(c.id)
-  for (const c of later.sort(when)) stack(c).later.push(c.id)
+  for (const c of later.sort(when)) if (goalOf(world, c)) stack(c).later.push(c.id)
+  for (const c of [...later.filter(c => !goalOf(world, c)), ...dates].sort(when)) out.loose.later.push(c.id)
   memo.set(view, out)
   return out
 }

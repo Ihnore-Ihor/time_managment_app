@@ -1,8 +1,8 @@
 /** Стан програми й усі дії людини. Екрани лише показують знімок і кличуть методи звідси. */
 import {
   accept, another, apply, borrow, capacityOf, closeDay, dayBroke, dayRec, dayState, endOf, finish, fixSession, forecastOf, forgotten, goalOf, laterDay, leftOf, letGo,
-  look, lowPower, newCard, newDirection, newGoal, openDay, opponent, place, placementId, powerBack, reopen, restore, running, said, sleep, start, stop, stuckBecause,
-  calendarDay, clockOf, eventDay, isAhead, later, morningItems, setBell, setEvent, swap, timer, tomorrowBell, undo, waitFor, weekOf, weekState, welcome, cut, addDays, placeMany, noteDone, deadlines, liveCards, scoreOf, setToday,
+  look, lowPower, newCard, newDirection, newGoal, openDay, opponent, place, placementId, powerBack, reopen, restore, running, said, sleep, sleepGoal, start, staysAwake, stop, stuckBecause,
+  calendarDay, clockOf, eventDay, eventEnd, isAhead, later, morningItems, setBell, setEvent, swap, timer, tomorrowBell, undo, waitFor, weekOf, weekState, welcome, cut, addDays, placeMany, noteDone, deadlines, liveCards, scoreOf, setToday,
   answered, around, askAbout, asks, estimated, hazeAsk, isNews, link, notYet, scout, soon, tell, waitOn,
   askLeft, awayHits, comeBack, enough, firstPace, firstTurn, metToday, partly, setPace, tellLeft,
   type Ask, type Card, type Change, type Clock, type Day, type Direction, type Finished, type Goal, type Happening, type Id, type Min, type Move, type Now, type Option, type Outcome, type Pace, type Pick, type Repeat, type Rest, type Rough, type Said, type Span, type StuckWhy, type View, type World,
@@ -18,7 +18,7 @@ import { CHAPTERS, stepsOf } from '../lesson/chapters.ts'
 import { lessonWorld } from '../lesson/world.ts'
 import { chooseLang, openLang } from '../ui/lang.ts'
 import { sound } from '../ui/sound.ts'
-import { about, anchorWords, cap, count, dur, eventWhen, onDay, paceWords, repeatWords, spanWords, toDay, untilDay } from '../text.ts'
+import { about, anchorWords, cap, count, dur, eventWhen, lower, onDay, paceWords, repeatWords, spanWords, tillDay, toDay, untilDay } from '../text.ts'
 import { lang, t, type Lang } from '@app/lang'
 
 export type Place = 'day' | 'sea' | 'yard'
@@ -77,6 +77,8 @@ export type Over =
   | { k: 'settings' }
   | { k: 'card'; id: Id }
   | { k: 'goal'; id: Id | null }
+  /** Перед тим, як приспати ціль, у якій є справи з власною датою. */
+  | { k: 'nap'; id: Id }
   | { k: 'forgot'; id: Id }
   | { k: 'help' }
 
@@ -982,9 +984,24 @@ export class App {
     this.set({ boat: gid, sec: null })
     return gid
   }
-  goalState(id: Id, state: Goal['state']): void {
-    this.act([{ table: 'goals', id, set: { state } }], state === 'asleep' ? t('Ціль спить', 'Goal is asleep') : state === 'released' ? t('Ціль відпущено', 'Goal let go') : state === 'active' ? t('Ціль прокинулась', 'Goal is awake') : t('Човен на воді', 'The boat is afloat'), { over: null })
-    this.set({ over: null, bar: null, boat: state === 'active' ? id : state === 'done' ? 'harbour' : null, sec: null })
+  /** Приспати. Коли в цілі є подія чи строк, спершу показуємо, що не засне. Решта засинає одразу: повернути можна одним дотиком. */
+  nap(id: Id): void {
+    if (awakeIn(this.view, id).length) this.over({ k: 'nap', id })
+    else this.sleepGoal(id)
+  }
+  sleepGoal(id: Id): void {
+    this.act(sleepGoal(this.view, id), t('Спить. Розбудити можна в Гавані', 'Asleep. You can wake it in the Harbor'), { over: null, boat: id })
+    // Далі видно сусідній човен, а як не спить уже жоден, то Гавань.
+    this.set({ over: null, bar: null, boat: null, sec: null, sel: null })
+  }
+  /** Розбудити. Активних може бути три, тож замість четвертої засинає та, яку вибрали. */
+  wakeGoal(id: Id, instead: Id | null = null): void {
+    this.act([...(instead ? sleepGoal(this.view, instead) : []), { table: 'goals', id, set: { state: 'active' } }], t('Ціль прокинулась', 'Goal is awake'), { over: null, boat: 'harbour' })
+    this.set({ over: null, bar: null, boat: id, sec: null })
+  }
+  goalState(id: Id, state: 'done' | 'released'): void {
+    this.act([{ table: 'goals', id, set: { state } }], state === 'released' ? t('Ціль відпущено', 'Goal let go') : t('Човен на воді', 'The boat is afloat'), { over: null })
+    this.set({ over: null, bar: null, boat: state === 'done' ? 'harbour' : null, sec: null })
   }
   launch(id: Id): void {
     this.act([{ table: 'goals', id, set: { state: 'done' } }], undefined)
@@ -1035,6 +1052,16 @@ export function placeOf(view: View, card: Card): 'idea' | 'plan' | 'done' {
 export const rawThoughts = (view: View): Card[] => Object.values(view.world.cards)
   .filter(c => c.state === 'open' && c.directionId === null && c.estimateMin === null && c.touchedAt <= c.createdAt && !c.parentId && !c.pace && !c.repeat && !c.at)
   .sort((a, b) => b.createdAt - a.createdAt)
+
+/** Що не засне разом із ціллю, словами: назва й коли. Строк самої цілі останній. */
+export function awakeIn(view: View, id: Id): { key: string; name: string; when: string }[] {
+  const goal = view.world.goals[id], out = staysAwake(view, id).map(c => {
+    const at = c.at && (c.repeat || eventEnd(view.world, c.at) >= view.day) ? c.at : null, bell = c.bell && c.bell.day >= view.day ? c.bell : null
+    return { key: c.id, name: c.title, when: at ? [eventWhen(at, view.day), c.repeat ? repeatWords(c.repeat) : ''].filter(Boolean).join(', ') : c.due && c.due >= view.day && !c.repeat ? lower(tillDay(c.due, view.day)) : t(`нагадати ${eventWhen(bell!, view.day)}`, `remind ${eventWhen(bell!, view.day)}`) }
+  })
+  if (goal?.due && goal.due >= view.day) out.push({ key: id, name: t('Строк самої цілі', 'The goal\'s own deadline'), when: lower(tillDay(goal.due, view.day)) })
+  return out
+}
 
 /** Скільки вільних справ (без цілі) зроблено цього дня: їхні дошки складаються біля вечірнього дому. */
 export const pileOf = (view: View, day: Day): number => Object.values(view.world.cards).filter(c => c.state === 'done' && c.doneDay === day && !goalOf(view.world, c)).length

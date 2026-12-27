@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import {
   accept, addDays, another, answered, around, askLeft, asks, apply, awayHits, borrow, borrowDays, cleanStart, closeDay, comeBack, cut, dayBroke, dayState, deadlines, emptyWorld, endOffDays, enough, finish, fixSession,
   forgotten, goalDates, hazeAsk, instantOf, joinBack, keep, later, letGo, link, look, lowPower, newCard, newDirection, newGoal, nextRing, noteDone, notYet, openDay, opponent, paceState, pickOne, place, placeMany,
-  powerBack, estimated, proposeDay, reopen, restore, reviewList, ringing, running, said, scout, setEvent, setFree, setPace, setStrict, setToday, sleep, smaller, soon, start, stop, stuckBecause, stuckMap, stuckToAsk,
+  powerBack, estimated, proposeDay, reopen, restore, reviewList, ringing, running, said, scout, setEvent, setFree, setGoal, setPace, setStrict, setToday, sleep, sleepGoal, smaller, soon, start, stop, stuckBecause, stuckMap, stuckToAsk,
   suggestTune, swap, takeOffDays, tell, tellLeft, timer, todayParts, undo, waitFor, waitOn, weekHours, weekState, welcome,
   type Change, type StuckWhy, type World,
 } from '../src/index.ts'
@@ -80,7 +80,7 @@ test('200 випадкових життів по 60 дій: жодна обіц�
       const c = cards.length ? any(cards) : 'немає'
       const refuse = (x: { ok: boolean; why?: string; options?: unknown[] }) => { if (!x.ok && x.why !== 'gone') assert.ok(x.options!.length > 0, 'відмова без виходу') }
       let ch: Change[] = []
-      switch (Math.floor(r() * 43)) {
+      switch (Math.floor(r() * 44)) {
         case 0: case 1: case 2: case 3: ch = [newCard(w, v.now, id(), `Справа ${ids}`, {
           ...estimated(any([null, 5, 15, 60, 240, 6000, { from: 5, to: 10 }, { from: 60, to: 180 }, { from: 15, to: 6000 }])), type: any([null, 'craft', 'routine', 'talk']), due: r() < 0.3 ? addDays(v.day, Math.floor(r() * 9) - 2) : null,
           directionId: any([null, null, 'd', 'h']), repeat: r() < 0.2 ? { everyDays: any([0, 1, 7]), from: any(['done', 'calendar']), ...any([{}, {}, { days: [1, 3] }, { days: [] }, { times: 3 }, { times: 99 }, { date: 31 }, { date: 29, month: 1 }]) } : null, timebox: r() < 0.1,
@@ -118,6 +118,7 @@ test('200 випадкових життів по 60 дій: жодна обіц�
         case 40: ch = r() < 0.7 ? enough(v, c, id, any([undefined, undefined, 0, 25])) : w.cards[c] ? comeBack(v, c, 40) : []; break
         case 41: { const day = addDays(v.day, Math.floor(r() * 6) - 2), at = { day, min: any([60, 600]), roadMin: 0, to: addDays(day, any([-1, 0, 2, 9, 400])), along: r() < 0.3 }; awayHits(v, c, at); ch = setEvent(v, c, at); break }
         case 42: ch = endOffDays(v); break
+        case 43: { const g = any(['g', 'b']); ch = r() < 0.5 ? sleepGoal(v, g) : setGoal(g, 'active'); break }
         case 29: ch = r() < 0.5 ? placeMany(v, cards).changes : w.cards[c] ? swap(v, c, cards.slice(0, 1).filter(x => x !== c)) : []; break
       }
       const next = apply(w, ch)
