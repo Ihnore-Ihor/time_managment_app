@@ -80,7 +80,7 @@ if (result.ok) world.apply(result.changes);                          // екра
 
 - `exportBackup(world.store)` → текст JSON. Ключів доступу в ньому немає, але є весь особистий зміст: скажи про це.
 - `importBackup(world.store, text)` зливає: новіше перемагає, нічого не губиться.
-- `importBackup(world.store, text, "restore")` повертає все, як у файлі.
+- `openBackup(text)` дає світ із файла, а `backTo(view, file)` з правил зміни, після яких усе стане, як у ньому; `wayBack` і `goBack` ведуть назад.
 - `worldToText(world.world())` → Markdown для читання людиною.
 
 ### Дві версії тексту

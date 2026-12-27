@@ -76,6 +76,24 @@ test('власник, другий пристрій, друг і загубле�
     await p.waitForFunction(() => window.plavnyk.db.live.store.conflicts().length === 0 && Object.values(window.plavnyk.db.world().cards).some(c => c.firstStep === 'Знайти папку'), null, { timeout: 12_000 })
   })
 
+  await t.test('повернути, як у файлі: те саме стає й на другому пристрої, дорога назад теж', async () => {
+    const title = d => data(d, a => Object.values(a.db.world().cards).find(c => /^У літа/.test(c.title)).title), is = (d, x) => d.waitForFunction(x => { void window.plavnyk.db.live.sync.engine.sync(); return Object.values(window.plavnyk.db.world().cards).some(c => c.title === x) }, x, { timeout: 12_000, polling: 300 })
+    const [file] = await Promise.all([p.waitForEvent('download'), press(p, 'Зберегти копію', 'dialog')]), path = join(dir, 'world.json'); await file.saveAs(path)
+    // На телефоні зіпсували, і Mac дізнається про це аж тоді, коли звіряється перед поверненням.
+    await data(q, a => { const c = Object.values(a.db.world().cards).find(c => c.title === 'У літаку'); a.act([{ table: 'cards', id: c.id, set: { title: 'У літа???' } }]) }); await ask(q); await q.waitForTimeout(600)
+    await p.getByLabel('Файл, як у якому повернути').setInputFiles(path)
+    await p.locator('dialog .back').getByText('У літа???').waitFor()
+    await press(p, 'Повернути, як у файлі', '.paper-foot'); assert.equal(await title(p), 'У літаку')
+    await is(q, 'У літаку')
+    await press(p, 'Налаштування'); await press(p, /^Повернути, як було до того/); await is(q, 'У літа???')
+    await data(p, a => { const c = Object.values(a.db.world().cards).find(c => c.title === 'У літа???'); a.act([{ table: 'cards', id: c.id, set: { title: 'У літаку' } }]) })
+    await press(p, 'Налаштування')
+    // Без мережі програма про це каже.
+    await mac.ctx.setOffline(true); await p.getByLabel('Файл, як у якому повернути').setInputFiles(path)
+    await p.getByText(/Зараз немає звʼязку із сервером/).waitFor()
+    await mac.ctx.setOffline(false); await press(p, 'Закрити', 'dialog')
+  })
+
   await t.test('друг за запрошенням має свій порожній простір', async () => {
     await press(p, 'Запросити'); await press(p, 'Створити код')
     await p.locator('.code-box').getByText(/^Запрошення/).waitFor()

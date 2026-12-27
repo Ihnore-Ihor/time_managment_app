@@ -17,6 +17,7 @@ import { newsWords, Slip } from './ui/bits.tsx'
 import { useTheme } from './ui/theme.ts'
 import { onMove, Wire } from './ui/Wire.tsx'
 import { Water } from './water/Water.tsx'
+import { Back } from './over/Back.tsx'
 import { sides, Yard } from './yard/Yard.tsx'
 import { t } from '@app/lang'
 
@@ -38,6 +39,7 @@ function Overlay({ over }: { over: Over }) {
     case 'card': return <CardSheet key={over.id} id={over.id} />
     case 'goal': return <GoalSheet key={over.id ?? 'new'} id={over.id} />
     case 'nap': return <Nap key={over.id} id={over.id} />
+    case 'back': return <Back at={over.at} file={over.file} stale={over.stale} />
     case 'forgot': return <Forgot key={over.id} id={over.id} />
     case 'help': return <Guide />
   }

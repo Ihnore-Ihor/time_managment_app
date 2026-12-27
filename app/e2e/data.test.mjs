@@ -46,6 +46,43 @@ test('копія: зберегти у файл і повернути на чис
   await one.ctx.close(); await two.ctx.close()
 })
 
+test('повернути, як у файлі: видно, що зміниться, потім міняється, і дорога назад лишається', async () => {
+  const { page: p, ctx } = await person(b, 'phone')
+  await visit(p, site.url); await settle(p)
+  await data(p, a => a.capture('Обпалити миску 30 хв\nПідписати листівки'))
+  const card = id => data(p, (a, id) => a.db.world().cards[id], id), [bowl, cards] = await data(p, a => ['Обпалити миску', 'Підписати листівки'].map(x => Object.values(a.db.world().cards).find(c => c.title === x).id))
+  await press(p, 'Налаштування')
+  const [file] = await Promise.all([p.waitForEvent('download'), press(p, 'Зберегти копію', 'dialog')]), path = join(dir, 'before.json'); await file.saveAs(path)
+
+  // Той самий файл одразу: міняти нема чого.
+  const choose = () => p.getByLabel('Файл, як у якому повернути').setInputFiles(path), box = p.locator('dialog'), go = () => press(p, 'Повернути, як у файлі', '.paper-foot')
+  await choose(); await box.getByText('Твої справи вже такі самі, як у файлі.').waitFor(); await press(p, 'Добре')
+
+  await data(p, (a, [bowl, cards]) => { a.over(null); a.act([{ table: 'cards', id: bowl, set: { title: 'ммм', estimateMin: 400 } }]); a.letGo(cards); a.capture('Помити вікно') }, [bowl, cards])
+  await press(p, 'Налаштування'); await choose()
+  await box.getByText('Ось що стане іншим на всіх твоїх пристроях:').waitFor()
+  const rows = await box.locator('.back li').allInnerTexts()
+  assert.deepEqual(rows.map(r => r.replace(/\s+/g, ' ')), ['Підписати листівки повернеться', 'ммм назва «Обпалити миску», оцінка 30 хв'])
+  await box.getByText(/записано після копії: 1 справа/).waitFor()
+  await press(p, 'Лишити, як є'); assert.equal((await card(bowl)).title, 'ммм', 'саме лише дивитись нічого не міняє')
+  await choose(); await go()
+  await p.getByText('Усе, як у файлі').first().waitFor()
+  assert.deepEqual([(await card(bowl)).title, (await card(bowl)).estimateMin, (await card(cards)).state], ['Обпалити миску', 30, 'open'])
+  assert.ok(await cardOf(p, 'Помити вікно'))
+
+  // Рядок «Повернути» давно зник, програму закрили: дорога назад однаково є.
+  await saved(p); await p.reload(); await ready(p); await data(p, a => a.over(null))
+  await data(p, (a, id) => a.act([{ table: 'cards', id, set: { title: 'Обпалити дві миски' } }]), bowl)
+  await press(p, 'Налаштування'); await press(p, /^Повернути, як було до того/)
+  assert.deepEqual([(await card(bowl)).title, (await card(bowl)).estimateMin, (await card(cards)).state], ['Обпалити дві миски', 400, 'released'])
+  await press(p, 'Налаштування'); assert.equal(await p.getByRole('button', { name: /^Повернути, як було до того/ }).count(), 0)
+  // Чужий файл: нічого не сталось, і видно чому.
+  const bad = join(dir, 'other.json'); writeFileSync(bad, '{"a":1}')
+  await p.getByLabel('Файл, як у якому повернути').setInputFiles(bad); await p.locator('.tc-bar[data-open]').getByText(/не копія Плавника/).waitFor()
+  assert.deepEqual(p.errors, [])
+  await ctx.close()
+})
+
 test('дві вкладки показують те саме', async () => {
   const { page: p, ctx } = await person(b, 'desk')
   await visit(p, site.url); await settle(p); await saved(p)
