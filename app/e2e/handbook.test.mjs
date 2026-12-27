@@ -4,7 +4,7 @@
  * Новий запис у src/guide/entries.ts потребує сценарію тут. Чи є такі назви в програмі взагалі, перевіряє test/guide.test.ts.
  */
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import test, { after, before } from 'node:test'
 import { backend, bar, card, cardOf, data, hit, launch, noServer, onDay, own, person, press, serve, titles, visit } from './kit.mjs'
 
@@ -215,8 +215,16 @@ const DO = {
 
   'own/offline': async h => { await h.p.evaluate(async () => { await navigator.serviceWorker.ready; for (let i = 0; i < 100 && !navigator.serviceWorker.controller; i++) await new Promise(r => setTimeout(r, 50)) }); await h.ctx.setOffline(true); await h.p.reload(); await h.p.waitForSelector('#app'); await h.write('У літаку'); await h.p.keyboard.press('Enter'); ok(await cardOf(h.p, 'У літаку')) },
   'own/copy': async h => {
-    await h.add('Лист'); await settings(h, 'copy'); await h.see('Копія'); const [file] = await Promise.all([h.p.waitForEvent('download'), h.tap('Зберегти копію')]), path = await file.path(); ok(existsSync(path))
-    const [text] = await Promise.all([h.p.waitForEvent('download'), h.tap('Прочитати текстом')]); ok(/\.md$/.test(text.suggestedFilename())); await h.see('Повернути з файла'); await h.p.locator('dialog input[type=file]').setInputFiles({ name: 'копія.json', mimeType: 'application/json', buffer: (await import('node:fs')).readFileSync(path) }); await h.p.locator('.slip', { hasText: 'Усе з цієї копії вже є' }).waitFor()
+    await h.add('Лист'); await settings(h, 'copy'); await h.see('Копія'); const [file] = await Promise.all([h.p.waitForEvent('download'), h.tap('Зберегти копію')]); ok(/\.json$/.test(file.suggestedFilename()))
+    const [text] = await Promise.all([h.p.waitForEvent('download'), h.tap('Прочитати текстом')]); ok(/\.md$/.test(text.suggestedFilename()))
+  },
+  'own/back': async h => {
+    await h.add('Лист'); const id = (await cardOf(h.p, 'Лист')).id, copy = l => h.p.getByLabel(l).setInputFiles({ name: 'копія.json', mimeType: 'application/json', buffer: file }), title = () => data(h.p, (a, id) => a.db.world().cards[id].title, id)
+    await settings(h, 'copy'); const [got] = await Promise.all([h.p.waitForEvent('download'), h.push('Зберегти копію')]), file = readFileSync(await got.path())
+    await h.see('Повернути з файла'); await copy('Файл копії'); await h.p.locator('.slip', { hasText: 'Усе з цієї копії вже є' }).waitFor()
+    await data(h.p, (a, id) => a.edit(id, { title: 'Інше' }), id); await settings(h, 'copy'); await h.see('Повернути, як у файлі'); await copy('Файл, як у якому повернути')
+    await h.p.locator('dialog .back li', { hasText: 'Інше' }).waitFor(); eq(await title(), 'Інше'); await h.tap('Повернути, як у файлі', h.p.locator('.paper-foot')); eq(await title(), 'Лист')
+    await settings(h, 'copy'); await h.tap('Повернути, як було до того'); eq(await title(), 'Інше')
   },
 
   'misc/theme': async h => { await settings(h, 'look'); await h.see('Тема'); for (const x of ['Калька, день', 'Як у системі', 'Синька, ніч']) await h.tap(x); eq(await h.p.evaluate(() => localStorage.getItem('plavnyk:theme')), 'night') },

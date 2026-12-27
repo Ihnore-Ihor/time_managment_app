@@ -102,7 +102,7 @@ describe.each(LANGS)('записи, %s', l => {
 describe('пошук', () => {
   const uk: [string, string][] = [
     ['перенести', 'day/move'], ['перенести справу на завтра', 'day/move'], ['видалити задачу', 'note/drop'], ['не дає почати', 'do/cannot'], ['нагадування', 'time/remind'], ['сповіщення', 'time/ring'], ['немає сил', 'do/low'], ['втома', 'do/low'],
-    ['відпустка', 'time/trip'], ['дедлайн', 'time/due'], ['щодня', 'big/repeat'], ['звичка', 'big/repeat'], ['синхронізація', 'own/device'], ['бекап', 'own/copy'], ['запросити', 'own/friend'], ['темна тема', 'misc/theme'], ['гарячі клавіші', 'misc/keys'],
+    ['відпустка', 'time/trip'], ['дедлайн', 'time/due'], ['щодня', 'big/repeat'], ['звичка', 'big/repeat'], ['синхронізація', 'own/device'], ['бекап', 'own/copy'], ['відновити з копії', 'own/back'], ['запросити', 'own/friend'], ['темна тема', 'misc/theme'], ['гарячі клавіші', 'misc/keys'],
     ['поділити на частини', 'big/cut'], ['підзадачі', 'big/cut'], ['потроху', 'big/pace'], ['таймер', 'do/run'], ['понад метр', 'day/more'], ['ланцюжок', 'big/chain'], ['інтернет', 'own/offline'], ['клод', 'own/claude'], ['заморозити ціль', 'goal/nap'], ['графік змін', 'mine/shifts'], ['скасувати', 'misc/undo'], ['прання', 'do/call'], ['довго', 'big/longer'],
   ]
   const en: [string, string][] = [

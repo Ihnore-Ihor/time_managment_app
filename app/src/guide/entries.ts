@@ -486,7 +486,15 @@ export const sections = (): Section[] => [
       },
       {
         id: 'copy', q: t('Як зберегти копію?', 'How do I save a backup?'),
-        say: [t('У налаштуваннях, у «Копія», «Зберегти копію» кладе все в один файл, а «Повернути з файла» додає з нього те, чого тут бракує, і нічого новішого не затирає. «Прочитати текстом» дає список для очей.', 'In Settings, under “Backup”, “Save a backup” puts everything in one file, and “Restore from a file” adds back what is missing here without overwriting anything newer. “Read as text” gives you a plain list to read.')],
+        say: [t('У налаштуваннях, у «Копія», «Зберегти копію» кладе все в один файл. «Прочитати текстом» дає список для очей: повернутися з нього не вийде.', 'In Settings, under “Backup”, “Save a backup” puts everything in one file. “Read as text” gives you a plain list to read, but you can\'t restore from it.')],
+        go: { k: 'settings', at: 'copy' },
+      },
+      {
+        id: 'back', q: t('Як повернути все з копії?', 'How do I restore from a backup?'),
+        say: [
+          t('Щось зникло: «Повернути з файла» додасть те, чого тут бракує, і нічого новішого не затре.', 'Something is gone: “Restore from a file” adds what is missing here and never overwrites anything newer.'),
+          t('Хочеш усе, як було: «Повернути, як у файлі» спершу покаже, що зміниться, і лише тоді змінить. Передумаєш, там само буде «Повернути, як було до того».', 'You want everything as it was: “Make it match a file” first shows what will change, and only then changes it. If you change your mind, “Undo that” will be in the same place.'),
+        ],
         go: { k: 'settings', at: 'copy' },
       },
       {
