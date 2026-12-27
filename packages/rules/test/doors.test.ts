@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  addDays, apply, capacityOf, dayState, guessOf, freeOn, kindOf, letGo, lowPower, openDay, setEnd, setStrict, start, timer, noteDone, place, powerBack, setFree, setHours, setOutside, setToday, sleep, smaller, stop, takeOff, tellLeft, leftOf, undo, type Id,
+  addDays, apply, borrow, capacityOf, dayState, guessOf, firstPace, freeOn, look, setPace, swap, kindOf, letGo, lowPower, openDay, setEnd, setStrict, start, timer, noteDone, place, powerBack, setFree, setHours, setOutside, setToday, sleep, smaller, stop, takeOff, tellLeft, leftOf, undo, type Id,
 } from '../src/index.ts'
-import { Kit } from './kit.ts'
+import { Kit, rng } from './kit.ts'
 
 const MON = '2026-03-02', TUE = '2026-03-03'
 const put = (k: Kit, id: Id, ask = {}) => { const r = place(k.v, id, ask); assert.ok(r.ok, `не лягло: ${k.c(id).title}`); return k.do(r.changes) }
@@ -141,4 +141,41 @@ test('пари «туди й назад» вертають той самий ч�
     k.do(setToday(k.v, 90)).do(setOutside(k.v, 0))
     assert.equal(freeOn(k.v, MON), Math.min(90 + outside, 480), 'сказане наново головніше за давнє')
   }
+})
+
+test('позичити день пропонують лише тоді, коли сьогодні від цього справді стане більше', () => {
+  // Після зміни на 10 годин позичений день дав би ту саму годину: відпочинок віддано б задарма.
+  const k = new Kit(MON, 1080, { free: Array(7).fill(60), outside: Array(7).fill(600) }), id = k.card('Курс', { estimateMin: 120 })
+  k.do(noteDone(k.v, 'Щось', 60, k.id))
+  const r = start(k.v, id, k.id)
+  assert.ok(!r.ok && r.options.length > 0 && r.options.every(o => o.kind !== 'borrow'), JSON.stringify(r))
+  const wide = new Kit(MON), x = wide.card('Курс', { estimateMin: 300 }); wide.do(noteDone(wide.v, 'Щось', 300, wide.id))
+  const w = start(wide.v, x, wide.id), o = !w.ok && w.options.find(y => y.kind === 'borrow')
+  assert.ok(o && o.kind === 'borrow')
+  wide.do(borrow(wide.v, null, o.payDays[0]!)); assert.ok(start(wide.v, x, wide.id).ok)
+})
+
+test('випадкові дні: кожен запропонований вихід справді кладе справу', () => {
+  const seen = new Set<string>()
+  for (let seed = 1; seed <= 250; seed++) {
+    const r = rng(seed), any = <T>(x: readonly T[]): T => x[Math.floor(r() * x.length)]!, week = (x: number[]) => Array.from({ length: 7 }, () => any(x))
+    const k = new Kit(MON, any([540, 900, 1100]), { free: week([60, 180, 300, 480]), outside: week([0, 0, 240, 480]), auto: r() < 0.4 ? [0, 1, 2, 3, 4, 5, 6] : null, endsAt: r() < 0.3 ? 1200 : null })
+    const { dirs } = k.goal('Ціль'), ids = Array.from({ length: 8 }, (_, i) => k.card(`${i}`, { estimateMin: any([null, 15, 60, 90, 180, 600]), type: any([null, 'craft', 'talk']), directionId: any([null, dirs[0]!]), due: r() < 0.3 ? addDays(MON, 6) : null, pace: r() < 0.2 ? { min: any([null, 30]), days: null } : null }))
+    if (r() < 0.3) k.do(noteDone(k.v, 'Щось', any([20, 90]), k.id))
+    for (const id of ids) {
+      const day = any([MON, MON, TUE]), v = k.v, x = place(v, id, { day })
+      if (x.ok) { k.do(x.changes); continue }
+      const after = (ch: Parameters<Kit['do']>[0]) => look(apply(k.world, ch), v.now)
+      for (const o of x.options) {
+        seen.add(o.kind)
+        const works = o.kind === 'bite' ? place(v, id, { day, portionMin: o.portionMin }).ok : o.kind === 'push' ? place(v, id, { day, push: true }).ok
+          : o.kind === 'later' ? place(v, id, { day: o.day, ...(o.portionMin && { portionMin: o.portionMin }) }).ok
+            : o.kind === 'more' ? place(after(setToday(v, o.freeMin, day)), id, { day }).ok : o.kind === 'pace' ? place(after(setPace(v, id, firstPace(k.c(id)))), id, { day }).ok
+              : o.kind === 'borrow' ? capacityOf(after(borrow(v, null, o.payDays[0]!, day)), day).ceil > capacityOf(v, day).ceil
+                : o.kind === 'swap' ? (s => s.loadMin <= s.capacity.min + 5)(dayState(after(swap(v, id, o.cardIds, day)), day)) : true
+        assert.ok(works, `${seed}: ${JSON.stringify([day, o, k.c(id), capacityOf(v, day)])}`)
+      }
+    }
+  }
+  assert.deepEqual(['bite', 'borrow', 'later', 'more', 'pace', 'push', 'swap'].filter(x => !seen.has(x)), [])
 })
