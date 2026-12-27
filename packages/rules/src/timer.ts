@@ -1,5 +1,5 @@
 import { capacityOf, countedOn, homeOn } from './capacity.ts'
-import { borrowDays, canFire, doneInWeek, laterFor, moreFor, place, placementId, type Option } from './day.ts'
+import { borrowDays, canFire, doneInWeek, laterFor, moreFor, place, placementId, setEvent, type Option } from './day.ts'
 import { mostFree } from './guess.ts'
 import { eventDay, moveEvent, nextTurn } from './event.ts'
 import { PIECE, sizeOn, tellLeft, type Rest } from './pace.ts'
@@ -303,18 +303,24 @@ const nextOne = (view: View, card: Card, day: Day, set: Partial<Card>): Change =
   state: 'sleeping', checks: card.checks.map(c => ({ ...c, done: false })), ...set,
 })
 
-/** «Зробив щойно»: записати вже зроблене. Дозволено завжди, навіть за стелею: правда важливіша за план. */
+/** «Зробив щойно»: записати вже зроблене. Дозволено завжди, навіть за стелею: правда важливіша за план. Ритм іде далі від цього разу. */
 export function noteDone(view: View, title: string, min: Min | null, newId: NewId, set: Partial<Card> = {}): Change[] {
   const id = newId()
-  return [newCard(view.world, view.now, id, title, {
+  const made = newCard(view.world, view.now, id, title, {
     state: 'done', doneAt: view.now.at, doneDay: view.day,
     actualMin: min, actualFrom: min ? 'number' : null, shownMin: min ?? 15, ...set,
-  })]
+  })
+  return set.repeat ? [made, ...again(view, made.set as Card)] : [made]
 }
 
-/** Помилково закрито. */
+/** Помилково закрито. Наступний раз, який з'явився від цього закриття, зникає: у ритмі завжди одна справа. */
 export function reopen(view: View, cardId: Id): Change[] {
-  return [touch(view, cardId, { state: 'open', doneAt: null, doneDay: null, actualMin: null, actualFrom: null, shownMin: null })]
+  const card = view.world.cards[cardId]
+  const next = card?.repeat ? Object.values(view.world.cards).filter(c => c.id !== cardId && c.state === 'sleeping' && c.createdAt === card.doneAt && repeatRoot(c.id) === repeatRoot(cardId)) : []
+  return [
+    touch(view, cardId, { state: 'open', doneAt: null, doneDay: null, actualMin: null, actualFrom: null, shownMin: null }),
+    ...next.flatMap(c => letGo(view, c.id)),
+  ]
 }
 
 /* ---------- Розрізати, скласти, відпустити ---------- */
@@ -409,7 +415,11 @@ export function letGo(view: View, cardId: Id): Change[] {
       .map(p => ({ table: 'placements', id: p.id, set: { offAt: view.now.at, offWhy: 'back' } }) as Change),
   ]
 }
-export const restore = (view: View, cardId: Id): Change[] => [touch(view, cardId, { state: 'open', until: null, when: freed(view.world.cards[cardId]?.when ?? null) })]
+/** Повернути. Подія, що ще попереду, одразу стає на свій день: вона там і буде. */
+export function restore(view: View, cardId: Id): Change[] {
+  const card = view.world.cards[cardId], back = touch(view, cardId, { state: 'open', until: null, when: freed(card?.when ?? null) })
+  return card?.at ? [back, ...setEvent(look(apply(view.world, [back]), view.now), cardId, card.at)] : [back]
+}
 
 /** Чекаю на когось. Не старіє й не займає місця; у названий день повертається сама. Дня не знати: waitOn. */
 export const waitFor = (view: View, cardId: Id, until: Day): Change[] => rest(view, cardId, 'waiting', until)

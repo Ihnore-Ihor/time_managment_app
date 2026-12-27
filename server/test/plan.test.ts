@@ -67,3 +67,9 @@ test("приспана ціль звільняє дні, а її подія ли
   expect([planned(show.id), planned(song.id)]).toEqual([[day], []]);
   expect(call("update_goal", { id: goal.id, state: "active" }).still_awake).toBeUndefined();
 });
+
+test("зроблене з ритмом, про яке розповіли Claude, вертається свого дня", () => {
+  const today = see().day, { added: [run] } = call("add_tasks", { tasks: [{ title: "Пробіжка", done: true, actual_min: 30, repeat: { every_days: 3 } }] });
+  expect(run).toMatchObject({ done: true, comes_back_on: addDays(today, 2) });
+  expect(call("list_tasks", { status: "sleeping" }).tasks).toMatchObject([{ title: "Пробіжка", due: addDays(today, 3), repeat: { every_days: 3 } }]);
+});
