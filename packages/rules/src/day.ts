@@ -317,13 +317,25 @@ export function canFire(view: View): boolean {
   return used < view.limits.firesPer7
 }
 
+/** Вільний час саме сьогодні: сказаний зранку, інакше звичний. У вихідний 0. */
+export const freeToday = (view: View): Min =>
+  kindOf(view, view.day) !== 'work' ? 0 : dayRec(view.world, view.day).free ?? (usualFree(view, view.day) || view.limits.freeWork)
+
+/**
+ * Чи можна тепер сказати, що сьогодні вільно стільки. Після початку роботи лише менше.
+ * Вихідним почате теж не стане: його дві години бувають довші за короткий день.
+ */
+export function canSetToday(view: View, freeMin: Min): boolean {
+  const now = freeToday(view)
+  return workedOn(view, view.day) <= 0 || freeMin === now || (freeMin < now && freeMin > 0)
+}
+
 /**
  * Скільки вільних хвилин є саме сьогодні. Зменшити можна будь-коли,
  * збільшити лише до початку роботи: увечері межу не відсувають.
  */
 export function setToday(view: View, freeMin: Min): Change[] {
-  const now = dayRec(view.world, view.day).free ?? usualFree(view, view.day)
-  if (freeMin > now && workedOn(view, view.day) > 0) return []
+  if (!canSetToday(view, freeMin)) return []
   return [{ table: 'days', id: view.day, set: { free: Math.max(0, freeMin) } }]
 }
 

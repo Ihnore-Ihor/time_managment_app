@@ -25,6 +25,9 @@ export function pick<T>(r: () => number, items: readonly (readonly [T, number])[
   return items[items.length - 1]![0]
 }
 
+/** Вільний час вигаданих людей: їхній метр рівно 4 години, хоч би яке початкове число мала програма. Тож таблиці й історії відтворюються. */
+export const FOUR = [345, 345, 345, 345, 345, 0, 0]
+
 export interface Person {
   /** У скільки разів справи довші за оцінку. */
   bias: number
@@ -73,7 +76,7 @@ export interface Tally {
 /** Прожити n днів. */
 export function live(p: Person, n: number, seed: number, from: Day = '2026-01-05'): { world: World; tally: Tally; at: View } {
   const r = rng(seed)
-  let w = emptyWorld({ ...p.me, tune: p.tune })
+  let w = emptyWorld({ free: FOUR, ...p.me, tune: p.tune })
   const zone = 'Europe/Kyiv'
   let ids = 0
   const newId = () => `i${++ids}`

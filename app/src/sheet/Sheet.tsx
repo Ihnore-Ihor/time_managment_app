@@ -71,7 +71,7 @@ export function Sheet({ inert }: { inert: boolean }) {
     : over > 5 ? t(`Понад метр на ${dur(over)}`, `${dur(over)} past the ruler`)
       : cap.kind === 'off' && view.away.has(day) && load.workedMin <= 0 ? t('День поза справами', 'A day away from tasks')
       : cap.kind !== 'work' && !rows.length ? t('Вихідний', 'Day off')
-        : !rows.length ? `${ui.w < 360 ? t('Чисто', 'Clean') : t('Чистий аркуш', 'Clean sheet')}, ${dur(cap.min)}`
+        : !rows.length ? `${ui.w < (cap.min % 60 ? 430 : 360) ? t('Чисто', 'Clean') : t('Чистий аркуш', 'Clean sheet')}, ${dur(cap.min)}`
           : free < 10 ? t('Аркуш повний', 'The sheet is full') : t(`Вільно ${dur(free)}`, `${dur(free)} free`)
   // Побут має своє місце понад метром; на телефоні про нього досить сказати, коли робота вже не влазить.
   const homeWords = load.homeLeft >= 15 && cap.kind === 'work' && homeLives(view.world) && (ui.mode !== 'phone' || (free < 30 && !pend)) ? t(`, для дому ще ${dur(load.homeLeft)}`, `, ${dur(load.homeLeft)} more for home`) : ''

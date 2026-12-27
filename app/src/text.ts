@@ -148,7 +148,7 @@ export function capReason(why: CapWhy, min: Min): string {
   const h = dur(min), less = t(`мінус ${dur(-min)}`, `minus ${dur(-min)}`)
   switch (why) {
     case 'usual': return t(`Звичайний день: ${h}, це 70 % вільного часу`, `A usual day: ${h}, that's 70% of your free time`)
-    case 'today': return t(`Сьогодні вільного часу інакше: ${h}`, `Your free time is different today: ${h}`)
+    case 'today': return t(`Сьогодні вільного часу інакше, 70 % від нього це ${h}`, `Your free time is different today, and 70% of it is ${h}`)
     case 'outside': return t(`${h}, бо решту дня забирає інша робота`, `${h}, because other work takes the rest of the day`)
     case 'max': return t(`${h}: разом за тиждень виходить не більше 48 годин`, `${h}: that keeps the week within 48 hours in all`)
     case 'run': return t(`Шість робочих днів поспіль, тож сьогодні вихідний. До ${h} можна без питань`, `Six working days in a row, so today is a day off. Up to ${h} is fine, no questions asked`)

@@ -5,14 +5,14 @@ import {
   accept, addDays, apply, capacityOf, closeDay, deadlines, emptyWorld, finish, instantOf, look, newCard, newDirection, newGoal, openDay, opponent, proposeDay,
   said, start, stop, type Change,
 } from '../../packages/rules/src/index.ts'
-import { gauss, rng } from './people.ts'
+import { FOUR, gauss, rng } from './people.ts'
 
 const N = 400
 function project(seed: number, bias: number, skip: number, tight: number) {
   const r = rng(seed)
   const zone = 'Europe/Kyiv'
   const from = '2026-03-02'
-  let w = emptyWorld({ tune: { tightWithin: tight } }), ids = 0
+  let w = emptyWorld({ free: FOUR, tune: { tightWithin: tight } }), ids = 0
   const id = () => `x${++ids}`
   let now = { at: instantOf(from, 540, zone, 240), zone }
   const v = () => look(w, now)
