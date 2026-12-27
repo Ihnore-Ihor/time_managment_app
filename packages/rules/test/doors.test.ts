@@ -235,11 +235,29 @@ test('«Горить» у п\'ятницю забирає половину по�
   b.open(NEXT); assert.equal(capacityOf(b.v).min, 180, 'позичена субота п\'ятничного не списує')
 })
 
-test('огляд тижня і вечір називають той самий перебір, коли мало сил', () => {
+test('огляд тижня і вечір називають той самий перебір, хоч би чому метр був коротший', () => {
   const k = new Kit(MON); k.do(lowPower(k.v).changes).do(noteDone(k.v, 'Щось', 200, k.id))
   const said = endOf(k.v, MON); assert.deepEqual([said.overMin, said.calm], [80, false])
   k.open(TUE).do(noteDone(k.v, 'Інше', 200, k.id))
   const w = spanState(k.v, MON, addDays(MON, 6))
   assert.deepEqual([w.activeDays, w.calmDays, w.overMin], [2, 1, 80])
   assert.equal(capacityOf(k.v).min, 240, 'завтра через утому коротшим не стає, як і раніше')
+  // Після вчорашнього перебору метр 180: повні чотири години того дня вже понад нього.
+  const y = new Kit(MON); y.do(noteDone(y.v, 'Щось', 300, y.id)).open(TUE).do(noteDone(y.v, 'Інше', 240, y.id))
+  assert.equal(endOf(y.v, TUE).overMin, 60)
+  y.open(addDays(MON, 7)); const s = spanState(y.v, MON, addDays(MON, 6)); assert.deepEqual([s.calmDays, s.overMin], [0, 120])
+  // Випадкові тижні: що б не сталося, сума вечорів і є числом огляду.
+  for (let seed = 1; seed <= 60; seed++) {
+    const r = rng(seed), any = <T>(x: readonly T[]): T => x[Math.floor(r() * x.length)]!, z = new Kit(MON, 540, { endsAt: r() < 0.3 ? 1200 : null })
+    let over = 0, calm = 0, active = 0
+    if (r() < 0.2) z.do([{ table: 'weeks', id: MON, set: { quiet: true } }])
+    for (let i = 0; i < 7; i++) {
+      z.open(addDays(MON, i)); if (r() < 0.2) z.do(lowPower(z.v).changes)
+      const pay = addDays(MON, i + 1); if (r() < 0.2) z.do(borrow(z.v, null, pay))
+      if (r() < 0.8) z.do(noteDone(z.v, 'Щось', any([60, 200, 300]), z.id)); else continue
+      z.wait(600); const e = endOf(z.v, z.v.day); over += e.overMin; active++; if (e.calm) calm++
+    }
+    z.open(addDays(MON, 7)); const w = spanState(z.v, MON, addDays(MON, 6))
+    assert.deepEqual([w.activeDays, w.calmDays, w.overMin], [active, calm, Math.round(over)], `${seed}`)
+  }
 })
