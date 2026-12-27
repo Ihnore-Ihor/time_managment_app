@@ -94,6 +94,19 @@ test('у воді датоване стоїть серед тих, що чека
   assert.deepEqual([...s.asleep].sort(), [read, draw].sort())
 })
 
+test('завершена ціль: подія дзвонить, стоїть на аркуші й чекає свого дня у воді, решта мовчить', () => {
+  const { k, goal, show, form, read, draw } = course()
+  k.do(setBell(k.v, read, at(TUE, 12 * H))).do([{ table: 'goals', id: goal, set: { state: 'done' } }])
+  const s = surface(k.v)
+  assert.deepEqual([s.loose.later, [...s.asleep].sort()], [[show], [form, read, draw].sort()])
+  assert.deepEqual(ringing(k.to(TUE, 12 * H).v), [])
+  assert.deepEqual([WED, THU].map(d => why(ringing(morning(k, d).v))), [[], []], 'строк завершеної цілі вже нічого не означає')
+  k.to(FRI); k.do(openDay(k.v))
+  assert.ok(lies(k, show, FRI))
+  assert.ok(ringing(k.to(FRI, 9 * H + 45).v).some(n => n.kind === 'event' && n.cardId === show))
+  assert.deepEqual(surface(k.to('2026-03-09').v).loose.later, [], 'минула подія свого дня вже не чекає')
+})
+
 test('відпущена ціль мовчить уся, разом із датами', () => {
   const { k, goal } = course()
   k.do([{ table: 'goals', id: goal, set: { state: 'released' } }])

@@ -490,8 +490,39 @@ test('«за день», вибране вже після тієї миті, н�
   assert.deepEqual(ringing(k.v, () => false, 0), [])
   assert.deepEqual(ringing(k.to(TUE).v, () => false, 0).flatMap(n => n.items).filter(i => i.cardId === report).map(i => i.why), ['last'])
   assert.deepEqual(ringing(k.open(TUE, 13 * H + 45).v, () => false, 0).filter(n => n.kind === 'event').map(n => n.cardId), [doc])
-  // Записане вчасно дзвонить лише тоді, коли просили.
-  const early = new Kit(MON), trip = early.card('Огляд', { remind: [24 * H] })
-  early.do(setEvent(early.v, trip, at(FRI, 14 * H)))
-  assert.deepEqual(ringing(early.open(FRI, 13 * H + 45).v, () => false, 0).filter(n => n.kind === 'event'), [])
+})
+
+test('«за день» додається до звичного нагадування, а хвилини його замінюють', () => {
+  const rings = (remind: number[] | null, notices: Partial<NoticePrefs> = {}) => {
+    const k = new Kit(MON), id = k.card('Огляд', { remind })
+    prefs(k, notices)
+    event(k, id, at(FRI, 14 * H))
+    return live(k, k.now.at + 6 * 24 * H * 60_000).filter(x => x.n.cardId === id && x.n.kind === 'event').map(x => x.min)
+  }
+  assert.deepEqual(rings(null), rings([1440]))
+  assert.equal(rings([1440]).length, 1)
+  assert.deepEqual(rings([3 * 1440, 1440]), rings([1440]))
+  assert.deepEqual(rings([1440, 60]), rings([60]), 'власна година замість звичних 15 хвилин')
+  assert.deepEqual(rings([1440], { event: false }), [], 'звичні вимкнено: лише те, про що просили')
+  assert.deepEqual(rings([]), [])
+})
+
+test('строк завтра звучить і тоді, коли програму зранку вже відкрили', () => {
+  const k = new Kit(MON), id = k.card('Заява', { due: WED }), { goal } = k.goal('Збірка')
+  k.card('Лист', { due: TUE }); k.card('Папка', { due: WED, state: 'sleeping', until: TUE })
+  k.do([{ table: 'goals', id: goal, set: { due: WED } }])
+  k.open(TUE, 8 * H)
+  assert.deepEqual(what(k), [], 'о восьмій ще рано')
+  assert.equal(clockOf(nextRing(k.v), k.now.zone).min, 9 * H)
+  const [n, ...more] = what(k.to(TUE))
+  assert.deepEqual([n!.kind, more.length, n!.items.map(i => i.why)], ['day', 0, ['eve', 'eve', 'eve']], 'одне сповіщення на всі, без сьогоднішнього: його видно на аркуші')
+  assert.deepEqual(what(k, new Set(keysOf(n!))), [], 'двічі не звучить')
+  assert.deepEqual(what(k.to(TUE, 14 * H)), [], 'після обіду ранкове вже ні до чого')
+  // Записане цього ж ранку після дев'ятої, справа зі своїм днем і вихідний мовчать.
+  k.to(TUE).do([{ table: 'goals', id: goal, set: { state: 'done' } }])
+  put(k, id, TUE)
+  k.to(TUE, 9 * H + 30).card('Довідка', { due: WED })
+  assert.deepEqual(what(k)[0]!.items.map(i => k.c(i.cardId!).title), ['Папка'])
+  k.do([{ table: 'days', id: TUE, set: { kind: 'off' } }])
+  assert.deepEqual(what(k), [])
 })

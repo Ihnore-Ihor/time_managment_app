@@ -501,7 +501,7 @@ const readEstimate = ({ estimate_min: min, estimate_range: range }: Args): Min |
 const PACE_IS = "For a task that takes many days and not one sitting: preparing for an exam over a week, a thesis, a long book. Each day gets a share, counted anew every day from what is left, so a missed day never doubles the next one and the day's limit always holds. Give estimate_min for the whole task and due if they are known. An empty object is enough: the app then picks the share itself.";
 const REMIND_AT = object({ day: date("Calendar day, YYYY-MM-DD."), time: time("24-hour local time of the person, HH:MM.") }, ["day", "time"]);
 const REMIND_AT_IS = "One reminder about this task at an exact time. Only when the person asked to be reminded.";
-const REMIND_BEFORE = list({ type: "integer", minimum: 0, maximum: 43_200 }, 0, 5, "Only when the person asked for something other than their usual settings: how many minutes before leaving to remind, for example [60, 10]. 1440, 2880 and so on mean whole days before the event or the deadline. [] means never.");
+const REMIND_BEFORE = list({ type: "integer", minimum: 0, maximum: 43_200 }, 0, 5, "Only when the person asked for something other than their usual settings: how many minutes before leaving to remind, for example [60, 10]. 1440, 2880 and so on mean whole days before the event or the deadline. For an event at a set time, whole days alone are added to the usual reminder before leaving; any other number replaces it. [] means never.");
 
 export const TOOLS: readonly Tool[] = [
   {

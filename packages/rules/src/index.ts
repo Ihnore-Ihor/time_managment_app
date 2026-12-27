@@ -45,7 +45,7 @@ export {
 export { surface, turnDay, type Stack, type Surface } from './surface.ts'
 export { byDate, every, firstTurn, fixedTurns, nextInWeek, onDays, perWeek, repeatOf, rollRepeats, turnFrom } from './turns.ts'
 export {
-  comeBack, fromApp, keysOf, later, morningItems, nextRing, noticePrefs, NOTICES, ringing, saidToday, setBell, tomorrowBell,
+  comeBack, fromApp, keysOf, later, leadsOf, morningItems, nextRing, noticePrefs, NOTICES, ringing, saidToday, setBell, tomorrowBell,
   type Heard, type ItemWhy, type Notice, type NoticeItem, type NoticeKind,
 } from './notices.ts'
 export { opponent, said, type Moment, type Move } from './opponent.ts'

@@ -34,6 +34,8 @@ export function Times({ card }: { card: Card }) {
   const { view } = useApp(), prefs = noticePrefs(view.world), set = (s: Partial<Card>) => app.edit(card.id, s)
   const long = isLong(view.world, card.at), hits = long ? awayHits(view, card.id, card.at!).due.map(id => view.world.cards[id]!.title) : []
   const leads = card.at && !card.at.noHour ? [5, 15, 30, 60, 120, DAY, 3 * DAY] : [0, DAY, 3 * DAY, 7 * DAY], own = card.remind
+  // Цілі доби додаються до звичного нагадування перед подією, хвилини його замінюють.
+  const far = own?.filter(m => m >= DAY) ?? [], usual = own === null || !!card.at && !card.at.noHour && own.length > 0 && far.length === own.length
   // Щомісячна справа тримається числа: новий строк означає й нове число.
   const dueOn = (due: string | null) => { const r = card.repeat; set({ due, ...(due && r?.date && !card.at && { repeat: repeatOf({ date: Number(due.slice(8)), ...(r.month !== undefined && { month: Number(due.slice(5, 7)) - 1 }) }) }) }) }
   const toggle = (m: number) => { const next = own?.includes(m) ? own.filter(x => x !== m) : [...(own ?? []), m].sort((a, b) => a - b); set({ remind: next.length ? next : null }) }
@@ -53,7 +55,7 @@ export function Times({ card }: { card: Card }) {
     {!card.at && !card.repeat && card.state !== 'done' && card.state !== 'released' && <div className="acts"><Act note={whenWords(view.world, card, view.day) || undefined} onClick={() => { app.over(null); app.bar({ k: 'vague', id: card.id }) }}>{t('Дня ще не знаю', `Don't know the day yet`)}</Act></div>}
     {(card.at || card.due) && <fieldset className="choice"><legend>{card.at ? t('Коли нагадати про подію', 'When to remind about the event') : t('Коли нагадати про строк', 'When to remind about the deadline')}</legend>
       <div>
-        <button type="button" className="chip" aria-pressed={own === null} onClick={() => set({ remind: null })}>{byRule}</button>
+        <button type="button" className="chip" aria-pressed={usual} onClick={() => set({ remind: card.at && !card.at.noHour && far.length ? far : null })}>{byRule}</button>
         {leads.map(m => <button key={m} type="button" className="chip" aria-pressed={!!own?.includes(m)} onClick={() => toggle(m)}>{leadName(m)}</button>)}
         <button type="button" className="chip" aria-pressed={own?.length === 0} onClick={() => set({ remind: [] })}>{t('Не нагадувати', `Don't remind`)}</button>
       </div>

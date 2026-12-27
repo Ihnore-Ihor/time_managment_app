@@ -1,5 +1,5 @@
 /** Подія для календаря телефона чи компʼютера. Календар дзвонить сам, без нашого сервера й без мережі. */
-import { addDays, byDate, every, forecastOf, instantAt, isLong, noticePrefs, onDays, type Card, type Clock, type Repeat, type View } from '@app/rules'
+import { addDays, byDate, every, forecastOf, instantAt, isLong, leadsOf, noticePrefs, onDays, type Card, type Clock, type Repeat, type View } from '@app/rules'
 import { hhmm } from '../text.ts'
 
 const utc = (ms: number) => new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, '')
@@ -20,8 +20,8 @@ function fold(line: string): string {
 const alarm = (min: number, text: string) => ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(text)}`, `TRIGGER:${min > 0 ? '-' : ''}PT${Math.abs(min)}M`, 'END:VALARM']
 /** Подія чи строк на весь день починається опівночі, а нагадують зранку: за стільки днів, скільки просила людина, без її слова напередодні. */
 const mornings = (view: View, card: Card): number[] => {
-  const { morningMin } = noticePrefs(view.world)
-  if (card.remind && card.at && !card.at.noHour) return card.remind.map(m => m + card.at!.roadMin - card.at!.min)
+  const prefs = noticePrefs(view.world), { morningMin } = prefs
+  if (card.remind && card.at && !card.at.noHour) return leadsOf(card, prefs).map(m => m + card.at!.roadMin - card.at!.min)
   return card.remind ? [...new Set(card.remind.map(m => Math.floor(m / 1440)))].map(d => d * 1440 - morningMin) : [1440 - 9 * 60]
 }
 
@@ -50,7 +50,7 @@ export function calendarFile(view: View, card: Card): string | null {
     // Щотижневе лишається о своїй годині й після переведення годинника, тому без поясу: «о сьомій там, де ти є».
     when = card.repeat ? [`DTSTART:${date(card.at.day)}T${hhmm(card.at.min).replace(':', '')}00`, `DURATION:PT${long}M`, rrule(card.repeat)]
       : [`DTSTART:${utc(start)}`, `DTEND:${utc(start + long * 60_000)}`]
-    leads = (card.remind ?? [noticePrefs(view.world).leadMin]).map(m => m + card.at!.roadMin)
+    leads = (card.remind ? leadsOf(card, noticePrefs(view.world)) : [noticePrefs(view.world).leadMin]).map(m => m + card.at!.roadMin)
   } else if (card.bell) {
     const start = at(card.bell)
     when = [`DTSTART:${utc(start)}`, `DTEND:${utc(start + 15 * 60_000)}`]

@@ -147,12 +147,12 @@ export const ownDate = (card: Card): boolean => !!card.at || !!card.bell || !!ca
 
 /**
  * Чи каже справа про свою дату. Ціль може спати, а концерт від цього не переноситься: те, що має власну дату,
- * не засинає. Мовчить лише в цілі, яку відпустили або завершили.
+ * не засинає. У завершеній цілі лишаються події: човен спущено, а захист чи свято все одно настане. Відпущена мовчить уся.
  */
 export function speaks(world: World, card: Card): boolean {
   if (goalAwake(world, card)) return true
   const goal = goalOf(world, card)
-  return ownDate(card) && (!goal || goal.state === 'active' || goal.state === 'asleep')
+  return goal?.state === 'done' ? !!card.at : ownDate(card) && goal?.state !== 'released'
 }
 
 export { limitsOf }

@@ -85,11 +85,17 @@ export type Heard = (key: string) => boolean
 const open = (view: View, c: Card) => (c.state === 'open' || c.state === 'waiting' || c.state === 'sleeping') && speaks(view.world, c)
 const stamp = (c: Clock) => `${c.day}T${String(Math.floor(c.min / 60)).padStart(2, '0')}${String(c.min % 60).padStart(2, '0')}`
 
-/** За скільки хвилин до виходу дзвонити. Цілі доби дзвонять не о тій самій годині, а разом із ранковим списком. */
-function leads(card: Card, prefs: NoticePrefs): Min[] {
-  if (card.remind) return card.remind.filter(m => m >= 0 && m < DAY_MIN)
-  return prefs.event ? [prefs.leadMin] : []
+/**
+ * За скільки хвилин до виходу нагадати про подію, разом із цілими добами. «За день» звичного «за 15 хв» не замінює, а додається до нього:
+ * хто просив сказати напередодні, про вихід теж має почути. Замінюють його лише інші хвилини, вибрані в самій справі.
+ */
+export function leadsOf(card: Card, prefs: NoticePrefs): Min[] {
+  const usual = prefs.event ? [prefs.leadMin] : []
+  if (!card.remind) return usual
+  return card.remind.length && card.remind.every(m => m >= DAY_MIN) ? [...usual, ...card.remind] : card.remind
 }
+/** Цілі доби дзвонять не о тій самій годині, а разом із ранковим списком. */
+const leads = (card: Card, prefs: NoticePrefs): Min[] => leadsOf(card, prefs).filter(m => m >= 0 && m < DAY_MIN)
 const days = (card: Card): number[] => (card.remind ?? []).filter(m => m >= DAY_MIN).map(m => Math.round(m / DAY_MIN))
 
 /** «За день», вибране для завтрашньої події ввечері: та мить минула ще до запису, і без звичайного нагадування не прозвучало б нічого. */
@@ -244,12 +250,15 @@ export function morningItems(view: View, prefs: NoticePrefs = noticePrefs(view.w
   return out
 }
 
+/** Строк завтра, а дня справа не має. Щойно записане чи змінене людина й так пам'ятає; про що просила сама, прозвучить окремо. */
+const unseen = (view: View, i: NoticeItem, at: Ms): boolean => i.why === 'eve' && !i.own && (i.cardId ? view.world.cards[i.cardId]!.touchedAt : view.world.goals[i.goalId!]!.createdAt) < at
+
 function morning(view: View, heard: Heard, prefs: NoticePrefs): Notice | null {
   const rec = dayRec(view.world, view.day)
-  // Програму сьогодні вже відкривали: усе це людина бачила на аркуші.
-  if (rec.seen || rec.closedAt !== null) return null
+  if (rec.closedAt !== null) return null
   const at = morningAt(view, view.day, prefs)
-  const items = morningItems(view, prefs, heard).filter(i => !heard(i.key))
+  // Програму сьогодні вже відкривали: усе це людина бачила на аркуші. Крім завтрашнього строку: його там немає.
+  const items = morningItems(view, prefs, heard).filter(i => !heard(i.key) && (!rec.seen || unseen(view, i, at)))
   if (!items.length) return null
   return { id: `day:${view.day}`, kind: 'day', at, till: at + MORNING_LASTS * MIN, cardId: items.length === 1 ? items[0]!.cardId : null, items, signal: null }
 }

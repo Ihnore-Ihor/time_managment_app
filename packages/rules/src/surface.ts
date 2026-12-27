@@ -84,7 +84,7 @@ export function surface(view: View): Surface {
     for (const x of linksOf(c.when)) opens.set(x, (opens.get(x) ?? 0) + 1)
     const planned = plannedOn(view, id), goal = goalOf(world, c)
     if (planned === day) continue
-    if (goal && goal.state !== 'active') (goal.state === 'asleep' && wakeful(view, c) ? dates : asleep).push(c)
+    if (goal && goal.state !== 'active') (wakeful(view, c) ? dates : asleep).push(c)
     else if (planned || !isLive(world, c, day) || !goalAwake(world, c)) later.push(c)
     else ready.push(c)
   }
