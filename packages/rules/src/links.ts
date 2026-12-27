@@ -1,4 +1,4 @@
-import { spentOn, type View } from './view.ts'
+import { spentOn, stopFor, type View } from './view.ts'
 import { canWaitOn } from './hazy.ts'
 import { anchorOf, chained, dayOf, dozing, dueFrom, freed, laterThan, linksOf, newWhen, ripe, waiting } from './when.ts'
 import { addDays } from './time.ts'
@@ -37,7 +37,7 @@ export function tie(view: View, cardId: Id, id: Id): Change[] {
   })
   // Сьогодні за неї вже не братись. Інший вибраний день лишається: його назвала людина.
   const off = spentOn(view, cardId, day) > 0 ? [] : (view.byCard.get(cardId) ?? []).filter(p => p.offAt === null && p.day === day)
-  return [touch(view, cardId, { state: 'waiting', until: null, when }), ...off.map(p => ({ table: 'placements', id: p.id, set: { offAt: view.now.at, offWhy: 'later' } }) as Change)]
+  return [touch(view, cardId, { state: 'waiting', until: null, when }), ...stopFor(view, cardId), ...off.map(p => ({ table: 'placements', id: p.id, set: { offAt: view.now.at, offWhy: 'later' } }) as Change)]
 }
 
 /** Розв'язати. Коли це було останнє, чекати більше нема чого. */
@@ -68,6 +68,11 @@ export function setBefore(view: View, cardId: Id, before: Before | null): Change
   const b = { id: before.id, days: days(before.days) }
   return [touch(view, cardId, { before: b, due: dueFrom(view.world, b, view.day) })]
 }
+
+/** «Спершу first, тоді second». До події не чекають, а готуються: перша дістає строк за день до неї. */
+export const canOrder = (view: View, first: Id, second: Id): boolean => (view.world.cards[second]?.at ? canBefore(view, first, second) : canTie(view, second, first))
+export const order = (view: View, first: Id, second: Id): Change[] =>
+  (view.world.cards[second]?.at ? setBefore(view, first, { id: second, days: 1 }) : tie(view, second, first))
 
 export interface Opened {
   /** За ці вже можна братись. */

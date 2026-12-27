@@ -4,7 +4,7 @@ import { isPast } from './event.ts'
 import { addDays, daysBetween, weekOf } from './time.ts'
 import { perWeek } from './turns.ts'
 import { dueMatters, stageOf, type View } from './view.ts'
-import { anchorOf, dueBehind, linksOf, openedAt, waits } from './when.ts'
+import { anchorOf, chained, dueBehind, linksOf, openedAt, waits } from './when.ts'
 import { goalAwake, goalOf, isLive } from './world.ts'
 import type { Card, Day, Id } from './types.ts'
 
@@ -130,7 +130,9 @@ export function surface(view: View): Surface {
 export function turnDay(view: View, card: Card): Day | null {
   const planned = plannedOn(view, card.id)
   if (planned) return planned
-  const w = card.when, day = card.until ?? w?.from ?? (w && waits(w) ? anchorOf(view.world, w, view.day, card).day : null)
+  const w = card.when, a = w && waits(w) ? anchorOf(view.world, w, view.day, card) : null
+  // Строк попередньої каже, коли її здати, а не коли відкриється наступна: у ланцюжку день відомий, лише коли решта вже позаду або є подією.
+  const sure = a && (!chained(view.world, card) || a.left.every(id => view.world.cards[id]?.at)), day = card.until ?? w?.from ?? (sure ? a.day : null)
   return day && day >= view.day ? day : null
 }
 

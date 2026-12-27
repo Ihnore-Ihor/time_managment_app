@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  addDays, anchorOf, asks, canBefore, canTie, canWaitOn, cut, deadlines, dueBehind, finish, hazeAsk, isLive, letGo, look, morningItems, notYet, openDay, opened, place, proposeDay, reopen, restore,
-  scoreOf, setBefore, setEvent, setGap, setGoal, sleep, stageOf, start, surface, tie, turnDay, undo, untie, waitOn, waiting, type Card, type Day,
+  addDays, anchorOf, asks, canBefore, canTie, canWaitOn, cut, deadlines, dueBehind, finish, hazeAsk, isLive, letGo, look, morningItems, notYet, openDay, opened, place, proposeDay, reopen, restore, running,
+  scoreOf, scout, setBefore, setEvent, setGap, setGoal, sleep, stageOf, start, surface, tie, turnDay, undo, untie, waitOn, waiting, type Card, type Day,
 } from '../src/index.ts'
 import { Kit, rng } from './kit.ts'
 
@@ -51,6 +51,14 @@ test('наступну вже поклали на день або почали: 
     // Помилково закрита друга вертається на своє місце в ланцюжку.
     k.do(reopen(k.v, a)).do(reopen(k.v, b))
     assert.ok(!live(k, b))
+  }
+})
+
+test('годинник іде, а справу ставлять чекати: він спиняється', () => {
+  for (const wait of [(k: Kit, id: string, a: string) => tie(k.v, id, a), (k: Kit, id: string, a: string) => waitOn(k.v, id, { id: a }), (k: Kit, id: string) => waitOn(k.v, id, { what: '' }), (k: Kit, id: string) => scout(k.v, id, 'Написати людям', k.id)!.changes]) {
+    const k = new Kit(MON), a = k.card('Перша'), b = k.card('Друга')
+    k.run(b).wait(10).do(wait(k, b, a))
+    assert.equal(running(k.world), null); assert.equal(k.v.spent.get(b), 10)
   }
 })
 
@@ -275,6 +283,16 @@ test('вибраний наперед день лишається, сьогод�
   assert.equal(hazeAsk(k.v), null)
   k.do(setEvent(k.v, a, { ...at('2026-03-10'), noHour: true }))
   assert.equal(hazeAsk(k.v)?.why, 'clash')
+})
+
+test('під поверхнею ланцюжок лежить за чергою, а строк попередньої не видають за день, коли відкриється наступна', () => {
+  const k = new Kit(MON), e = k.card('Концерт'), a = k.card('Перша'), c = k.card('Третя'), b = k.card('Друга')
+  k.do(tie(k.v, c, b)).do(tie(k.v, b, a)).do(setEvent(k.v, e, at('2026-03-20'))).do(setBefore(k.v, b, { id: e, days: 1 }))
+  assert.equal(turnDay(k.v, k.c(c)), null)
+  for (let i = 0; i < 12; i++) k.card(`Інше ${i}`)
+  assert.deepEqual(surface(k.v).loose.later, [e, b, c])
+  const f = k.card('Після концерту'); k.do(tie(k.v, f, e))
+  assert.equal(turnDay(k.v, k.c(f)), '2026-03-20')
 })
 
 test('дані з давнішої програми, де цих полів немає, читаються як були', () => {

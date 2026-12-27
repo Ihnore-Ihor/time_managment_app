@@ -4,6 +4,7 @@ import {
   look, lowPower, newCard, newDirection, newGoal, openDay, opponent, place, placementId, powerBack, releaseGoal, reopen, restore, running, said, sleep, sleepGoal, start, staysAwake, stop, stuckBecause,
   calendarDay, clockOf, eventDay, eventEnd, isAhead, isLive, later, morningItems, nextLess, setBell, setEvent, swap, timer, tomorrowBell, undo, waitFor, weekOf, weekState, welcome, woken, cut, addDays, placeMany, noteDone, deadlines, liveCards, scoreOf, setOutside, setToday,
   answered, around, askAbout, asks, estimated, hazeAsk, isNews, link, notYet, scout, soon, tell, waitOn,
+  order, setBefore, setGap, untie,
   askLeft, awayHits, comeBack, enough, firstPace, firstTurn, metToday, partly, setPace, tellLeft,
   type Ask, type Card, type Change, type Clock, type Day, type Direction, type Finished, type Goal, type Happening, type Id, type Min, type Move, type Now, type Option, type Outcome, type Pace, type Pick, type Repeat, type Rest, type Rough, type Said, type Span, type StuckWhy, type View, type World,
 } from '@app/rules'
@@ -18,7 +19,7 @@ import { CHAPTERS, stepsOf } from '../lesson/chapters.ts'
 import { lessonWorld } from '../lesson/world.ts'
 import { chooseLang, openLang } from '../ui/lang.ts'
 import { sound } from '../ui/sound.ts'
-import { about, anchorWords, cap, count, dur, eventWhen, lower, onDay, paceWords, repeatWords, spanWords, tillDay, toDay, untilDay } from '../text.ts'
+import { about, anchorWords, beforeWords, cap, count, dueWords, dur, gapWords, eventWhen, lower, onDay, paceWords, repeatWords, spanWords, tillDay, titleOf, toDay, untilDay } from '../text.ts'
 import { lang, t, type Lang } from '@app/lang'
 
 export type Place = 'day' | 'sea' | 'yard'
@@ -41,6 +42,10 @@ export type Bar =
   | { k: 'span'; id: Id; from: Day | null }
   | { k: 'after'; id: Id }
   | { k: 'scout'; id: Id }
+  /** Ланцюжок справи: що спершу, що далі, до чого вона має бути готова. */
+  | { k: 'links'; id: Id }
+  /** Що саме поставити перед нею чи після неї або від чиєї дати рахувати строк. */
+  | { k: 'tie'; id: Id; side: Side }
   /** Одне запитання програми про справу без точного дня. */
   | { k: 'haze'; id: Id; ask: Ask }
   | { k: 'measure'; id: Id; move: Move | null }
@@ -64,6 +69,9 @@ export type Bar =
   | { k: 'bell'; id: Id }
   /** Ранковий список, на який натиснули в сповіщенні. */
   | { k: 'today' }
+
+/** Куди в ланцюжку стає інша справа. day: подія чи строк, від якого рахують назад. */
+export type Side = 'first' | 'next' | 'day'
 
 export type Over =
   | { k: 'start'; step?: number }
@@ -450,13 +458,15 @@ export class App {
     return false
   }
 
-  card(id: Id): Card | undefined { return this.db.world().cards[id] }
+  /** Разом зі строком, який іде за чужою датою: у сховищі лежить лише останнє пораховане. */
+  card(id: Id): Card | undefined { return this.view.world.cards[id] }
   /** День, з яким зараз працюють. */
   get target(): Day { return this.ui.day ?? this.view.day }
 
   /* ---------- думки ---------- */
 
-  capture(text: string, set: Partial<Card> = {}): Id[] {
+  /** then: що ще зробити з новими справами тим самим рухом, щоб і повернути все одним. */
+  capture(text: string, set: Partial<Card> = {}, then?: (view: View, ids: Id[]) => { changes: Change[]; label: string }): Id[] {
     const now = this.now(), now0 = this.view.day, list = parseThoughts(text, now0, clockOf(now.at, now.zone)).slice(0, 60)
     if (!list.length) return []
     const world = this.db.world(), ids: Id[] = []
@@ -492,9 +502,11 @@ export class App {
       const view = look(apply(world, changes), now), r = place(view, ids[i]!, { day: x.on })
       if (r.ok) { changes.push(...r.changes); laid = x.on } else if (x.on > view.day) changes.push(...sleep(view, ids[i]!, x.on))
     })
-    this.act(changes, list.length > 1 ? t(`${count(list.length, ['думка', 'думки', 'думок'], ['thought', 'thoughts'])} у воді`, `${count(list.length, ['думка', 'думки', 'думок'], ['thought', 'thoughts'])} in the water`) : event ? event : part && !laid ? part : laid ? t(`Покладено ${toDay(laid, this.view.day)}`, `Planned ${toDay(laid, this.view.day)}`) : hazy || t('Думка у воді', 'Thought tossed in'))
+    const more = then?.(look(apply(world, changes), now), ids)
+    if (more) changes.push(...more.changes)
+    this.act(changes, more ? more.label : list.length > 1 ? t(`${count(list.length, ['думка', 'думки', 'думок'], ['thought', 'thoughts'])} у воді`, `${count(list.length, ['думка', 'думки', 'думок'], ['thought', 'thoughts'])} in the water`) : event ? event : part && !laid ? part : laid ? t(`Покладено ${toDay(laid, this.view.day)}`, `Planned ${toDay(laid, this.view.day)}`) : hazy || t('Думка у воді', 'Thought tossed in'))
     // Розбір на вимогу: спершу людина бачить аркуш, а не ще одне запитання.
-    if (list.length > 1 && !set.directionId && rawThoughts(this.view).length) this.slip(this.ui.slip!.text, true, { label: t('Розібрати', 'Sort'), run: () => this.over({ k: 'sort' }) })
+    if (list.length > 1 && !more && !set.directionId && rawThoughts(this.view).length) this.slip(this.ui.slip!.text, true, { label: t('Розібрати', 'Sort'), run: () => this.over({ k: 'sort' }) })
     sound.play('splash')
     this.ring({ t: 'caught' })
     if (hit.length) this.bar({ k: 'risk', cardIds: hit, away: true })
@@ -503,7 +515,9 @@ export class App {
   }
 
   edit(id: Id, set: Partial<Card>, label?: string): void {
-    this.act([{ table: 'cards', id, set: { ...set, ...woken(this.view, this.view.world.cards[id]!, set), touchedAt: this.now().at, touchedDay: this.view.day } }], label)
+    // Строк, названий рукою, від чужої дати вже не залежить.
+    const free = 'due' in set && !('before' in set) && this.card(id)?.before ? { before: null } : {}
+    this.act([{ table: 'cards', id, set: { ...set, ...free, ...woken(this.view, this.view.world.cards[id]!, set), touchedAt: this.now().at, touchedDay: this.view.day } }], label)
     this.emit()
   }
 
@@ -585,8 +599,33 @@ export class App {
   /** on.what порожнє: чекає на когось, а коли, невідомо. */
   waitOn(id: Id, on: { id: Id } | { what: string }): void {
     const c = waitOn(this.view, id, on), w = c[0]?.set as Partial<Card> | undefined
-    if (w?.when) this.note(c, cap(anchorWords(this.view.world, w.when, this.view.day)))
+    if (w?.when) this.note(c, cap(anchorWords(this.view.world, w.when, this.view.day, { ...this.card(id)!, ...w })))
   }
+
+  /* ---------- ланцюжки ---------- */
+
+  /** Поставити іншу справу перед цією, після неї або взяти її дату за точку відліку. */
+  tie(id: Id, other: Id, side: Side): void { const x = this.tied(this.view, id, other, side); this.act(x.changes, x.label); this.tieNext(id, other, side) }
+  /** Те саме з новою справою, записаною тут же. Вона лягає в той самий відсік: ланцюжок зазвичай про одне. */
+  tieNew(id: Id, text: string, side: Side): void {
+    const ids = this.capture(text, { directionId: this.card(id)?.directionId ?? null }, (view, ids) => this.tied(view, id, ids[0]!, side))
+    if (ids[0]) this.tieNext(id, ids[0], side)
+  }
+  private tied(view: View, id: Id, other: Id, side: Side): { changes: Change[]; label: string } {
+    const { world } = view, name = (x: Id) => titleOf(world, x), [a, b] = side === 'next' ? [id, other] : [other, id]
+    const changes = side === 'day' ? setBefore(view, id, { id: other, days: 1 }) : order(view, a, b)
+    return { changes, label: side === 'day' ? cap(dueWords(world, { id: other, days: 1 })) : t(`Спершу «${name(a)}», далі «${name(b)}»`, `“${name(a)}” first, then “${name(b)}”`) }
+  }
+  /** «Далі» веде до наступної: ланцюжок набирають підряд. Решта вертає до самої справи. */
+  private tieNext(id: Id, other: Id, side: Side): void { this.bar(side === 'next' && !this.card(other)?.at ? { k: 'tie', id: other, side } : { k: 'links', id }) }
+  /** Розв'язати: first має йти перед second. */
+  untie(first: Id, second: Id): void {
+    const c = this.card(first)?.before?.id === second ? setBefore(this.view, first, null) : untie(this.view, second, first)
+    this.act(c, t('Розвʼязано', 'Untied'))
+  }
+  gap(id: Id, days: number): void { this.act(setGap(this.view, id, days), t(`Відкриється ${gapWords(days)}`, `Opens ${gapWords(days)}`)) }
+  /** За скільки днів до тієї самої події. */
+  daysBefore(id: Id, days: number): void { const b = this.card(id)?.before; if (b) this.act(setBefore(this.view, id, { ...b, days }), cap(beforeWords(days))) }
   /** Перший крок замість вигаданої дати: коротка справа, після якої програма спитає, що з'ясувалось. */
   scout(id: Id, title: string): void {
     const r = scout(this.view, id, title, newId)

@@ -4,7 +4,7 @@ import { eventDay, eventEnd } from './event.ts'
 import { addDays, daysBetween, weekOf } from './time.ts'
 import { anchorOf, chained, dated, dozing, laterThan, newWhen, ripe, waits, whenKind, type Anchor, type Span } from './when.ts'
 import { apply, dayRec, goalAwake, goalOf, newCard } from './world.ts'
-import { liveCards, returnsOf, stageOf, type View } from './view.ts'
+import { liveCards, returnsOf, stageOf, stopFor, type View } from './view.ts'
 import type { Card, Change, Day, Id, Min, NewId, When } from './types.ts'
 
 /**
@@ -42,9 +42,9 @@ const planned = (view: View, id: Id): Day | null => (view.byCard.get(id) ?? []).
 
 /* ---------- що людина може сказати ---------- */
 
-/** Зняти з майбутніх днів: справа чекає, а не стоїть у плані. */
-const offDays = (view: View, id: Id): Change[] => (view.byCard.get(id) ?? []).filter(p => p.offAt === null && p.day >= view.day)
-  .map(p => ({ table: 'placements', id: p.id, set: { offAt: view.now.at, offWhy: 'back' } }))
+/** Зняти з майбутніх днів і спинити її годинник: справа чекає, а не стоїть у плані. */
+const offDays = (view: View, id: Id): Change[] => [...stopFor(view, id), ...(view.byCard.get(id) ?? []).filter(p => p.offAt === null && p.day >= view.day)
+  .map((p): Change => ({ table: 'placements', id: p.id, set: { offAt: view.now.at, offWhy: 'back' } }))]
 
 /** «Важливо, не дай загубити»: лишається у воді, не тоне, і про неї раз у раз питають. */
 export function soon(view: View, cardId: Id): Change[] {
