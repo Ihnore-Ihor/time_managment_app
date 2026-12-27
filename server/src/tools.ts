@@ -9,7 +9,7 @@
 import {
   addDays, anchorOf, apply, around, awayHits, canWaitOn, canWake, cut, dayRec, dayState, daysBetween, deadlines, energyOf, enough, estimated, eventDay, eventDays, eventEnd, finish, firstPace, firstTurn,
   forecastOf, goalDates, goalOf, goalState, hazeAsk, instantAt, isEventOn, isGuess, isLive, isLong, laterDay, leftOf, look, metToday, minuteOfDay, needOn, newCard, newDirection, newGoal, noteDone, onDays, paceState,
-  partly, perWeek, place, placementId, portionOf, proposeDay, reopen, repeatOf, restore, roughOf, running, scoreOf, setEvent, setPace, sizeOn, sleep, sleepGoal, soon, staysAwake, surface, takeOff, tell, tellLeft, turnDay, waitFor, waitOn, waits, weekday, woken,
+  partly, perWeek, place, placementId, portionOf, proposeDay, reopen, repeatOf, repeatRoot, restore, roughOf, running, scoreOf, setEvent, setPace, sizeOn, sleep, sleepGoal, soon, staysAwake, surface, takeOff, tell, tellLeft, turnDay, waitFor, waitOn, waits, weekday, woken,
   type AskWhy, type Card, type Change, type Clock, type Day, type Goal, type Happening, type Id, type Min, type NewId, type Option, type Repeat, type Rest, type Rough, type View,
 } from "../../packages/rules/src/index.ts";
 import { hhmm } from "../../packages/lang/src/days.ts";
@@ -53,8 +53,8 @@ export interface Tool {
   description: string;
   input: Shape;
   reads?: true;
-  /** Додає нові записи: повтор того самого запиту не має їх подвоїти. */
-  adds?: true;
+  /** Повтор того самого запиту щось подвоїв би: справи, пункти, відпрацьовані хвилини. Функція: лише для таких даних. */
+  adds?: true | ((args: Args) => boolean);
   /** Заміняє написане людиною. */
   replaces?: true;
   run(view: View, args: Args, newId: NewId): { changes: Change[]; data: (after: View) => object } | string;
@@ -602,7 +602,8 @@ export const TOOLS: readonly Tool[] = [
         const title = oneLine(task["title"]);
         if (task["done"]) {
           steps.add(noteDone(steps.view, title, task["actual_min"] ?? null, () => taskId, set));
-          made.set(task, { id: taskId, note: { done: true } });
+          const next = repeat && Object.values(steps.view.world.cards).find((card) => card.id !== taskId && repeatRoot(card.id) === taskId);
+          made.set(task, { id: taskId, note: tidy({ done: true, comes_back_on: next && (next.until ?? next.due) }) });
           continue;
         }
         // Як у програмі: перша зі списку стоїть найвище серед нерозкладених.
@@ -647,7 +648,7 @@ export const TOOLS: readonly Tool[] = [
     },
   },
   {
-    name: "update_task", replaces: true,
+    name: "update_task", replaces: true, adds: (args) => !!args["add_steps"],
     title: { uk: "Змінити справу", en: "Change a task" },
     description: "Changes the given fields of one task; other fields stay as they are, null clears a field. Can add checklist steps and mark them done. To change the day use move_tasks, to finish a task use set_task_status.",
     input: object({
@@ -767,7 +768,7 @@ export const TOOLS: readonly Tool[] = [
     },
   },
   {
-    name: "set_task_status",
+    name: "set_task_status", adds: (args) => args["status"] === "partly_done",
     title: { uk: "Позначити справу", en: "Mark a task" },
     description: "Marks one task: done; partly_done, the person worked on it today but it is not finished; open again; waiting for somebody; or sleeping, put aside until a day or for \"someday\". A repeating task that is done comes back by itself. A little_by_little task is done only when the whole of it is done: for one day's share use partly_done.",
     input: object({
@@ -808,7 +809,7 @@ export const TOOLS: readonly Tool[] = [
     },
   },
   {
-    name: "split_task",
+    name: "split_task", adds: true,
     title: { uk: "Розділити справу", en: "Split a task" },
     description: "Splits one task into 2 to 6 parts. Parts become separate tasks and the first one takes the place of the whole in the plan. If fewer than two parts are 15 minutes or longer, they become checklist steps of the same task.",
     input: object({
@@ -857,7 +858,7 @@ export const TOOLS: readonly Tool[] = [
     },
   },
   {
-    name: "update_goal", replaces: true,
+    name: "update_goal", replaces: true, adds: (args) => !!args["add_sections"],
     title: { uk: "Змінити ціль", en: "Change a goal" },
     description: "Changes the given fields of one goal; null clears a field. Can add and rename sections, put the goal to sleep or wake it. When a goal falls asleep its tasks leave the coming days and stay quiet until it wakes, but its events, deadlines and reminders stay on and still remind the person: the answer lists them in still_awake, tell the person. Finishing a goal is left to the person.",
     input: object({

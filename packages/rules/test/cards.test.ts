@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   addDays, ageOf, canWake, cleanStart, cut, dayState, deadlines, dropDates, finish, goalState, joinBack, keep, letGo, liveCards, LIMITS, noteDone,
-  openDay, opponent, place, proposeDay, restore, restUntil, returnsOf, reviewList, said, setFocus, sleep, smaller, stageOf, stuckBecause, stuckMap, stuckToAsk,
+  openDay, opponent, place, proposeDay, reopen, restore, setEvent, restUntil, returnsOf, reviewList, said, setFocus, sleep, smaller, stageOf, stuckBecause, stuckMap, stuckToAsk,
   suggestTune, takeOffDays, undo, waitFor, weekHours, weekState, welcome,
 } from '../src/index.ts'
 import { Kit } from './kit.ts'
@@ -229,4 +229,35 @@ test('фокус тижня піднімає справи напрямку в п
   const two = k.card('З другого', { directionId: dirs[1]!, estimateMin: 30 })
   k.do(setFocus(k.v, [dirs[1]!]))
   assert.deepEqual([proposeDay(k.v)[0]!.cardId, proposeDay(k.v)[0]!.why], [two, 'focus'])
+})
+
+test('записане «зробив щойно» з ритмом іде далі: наступний раз чекає свого дня', () => {
+  const k = new Kit(MON)
+  k.do(noteDone(k.v, 'Пробіжка', 30, k.id, { repeat: { everyDays: 2, from: 'done' } }))
+  const [done, next] = Object.values(k.world.cards)
+  assert.equal(done!.state, 'done')
+  assert.deepEqual([next!.title, next!.state, next!.due], ['Пробіжка', 'sleeping', addDays(MON, 2)])
+  assert.equal(Object.keys(k.world.cards).length, 2)
+})
+
+test('помилково закриту з ритму відкрили знов: вона не зникає вранці, а наступний раз не подвоюється', () => {
+  const k = new Kit(MON)
+  const id = k.card('Полити кактус', { repeat: { everyDays: 14, from: 'done' } })
+  k.do(finish(k.v, id)!.changes)
+  k.do(reopen(k.v, id))
+  k.open(addDays(MON, 1))
+  k.do(openDay(k.v))
+  assert.deepEqual(liveCards(k.v).map(c => c.id), [id])
+  k.do(finish(k.v, id)!.changes)
+  assert.deepEqual(Object.values(k.world.cards).filter(c => c.state === 'sleeping').map(c => c.due), [addDays(MON, 15)])
+})
+
+test('розбуджена подія знов стоїть на своєму дні', () => {
+  const k = new Kit(MON), day = addDays(MON, 1)
+  const id = k.card('Стоматолог', { estimateMin: 60 })
+  k.do(setEvent(k.v, id, { day, min: 840, roadMin: 0 }))
+  k.do(sleep(k.v, id))
+  assert.equal(dayState(k.v, day).loadMin, 0)
+  k.do(restore(k.v, id))
+  assert.deepEqual(dayState(k.v, day).cards.map(c => c.cardId), [id])
 })

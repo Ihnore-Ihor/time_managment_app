@@ -17,6 +17,8 @@ function serviceWorker(): Plugin {
       for (const f of files.sort()) { const b = bundle[f]!; hash.update(f).update(b.type === 'chunk' ? b.code : b.source) }
       const html = bundle['index.html']
       if (html && html.type === 'asset') hash.update(html.source)
+      // Без цього нові значки чи маніфест не дійшли б до встановлених програм: номер версії лишився б старий.
+      for (const f of statics) hash.update(f).update(readFileSync(new URL(`./public/${f}`, import.meta.url)))
       const source = readFileSync(new URL('./src/sw.js', import.meta.url), 'utf8')
         .replace('__VERSION__', `${version}-${hash.digest('hex').slice(0, 10)}`)
         .replace('__FILES__', JSON.stringify(['./', ...files, ...statics]))
