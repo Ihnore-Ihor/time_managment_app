@@ -1,6 +1,6 @@
 /** Правила гри поверх синхронізації: два пристрої однієї людини, справжній сервер. */
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { addDays, finish, look, newCard, newGoal, openDay, resumeTrips, setEvent, start, takeOff, type Change, type Now } from "../../packages/rules/src/index.ts";
+import { addDays, finish, look, newCard, newGoal, openDay, reopen, resumeTrips, setEvent, start, takeOff, type Change, type Now } from "../../packages/rules/src/index.ts";
 import { Account, HttpTransport, MemoryStorage, SyncEngine, newId } from "../../packages/sync/src/index.ts";
 import { WorldStore, worldToText } from "../../packages/sync/src/world.ts";
 import { OWNER_CODE, TestServer } from "./harness.ts";
@@ -83,6 +83,26 @@ test("ту саму повторювану справу закрито на об
   const cards = Object.values(mac.world.world().cards);
   expect(cards.filter((entry) => entry.state === "done")).toHaveLength(1);
   expect(cards.filter((entry) => entry.state === "sleeping")).toHaveLength(1);
+});
+
+test("ритм закрито на обох, а наступний раз уже змінено: зміни людини лишаються", async () => {
+  await mac.world.apply([card(mac, "a", "Полити квіти", { repeat: { everyDays: 3, from: "done" }, estimateMin: 10, checks: [{ id: "x", title: "Кухня", done: false }] })]);
+  await meet();
+  const done = async (on: Device) => { await on.world.apply(finish(look(on.world.world(), on.now()), "a", { min: 10 })!.changes); await pause(); };
+  await done(mac);
+  const next = Object.values(mac.world.world().cards).find((entry) => entry.state === "sleeping")!.id;
+  await mac.world.apply([{ table: "cards", id: next, set: { title: "Полити квіти й пересадити фікус", estimateMin: 40, checks: [{ id: "x", title: "Кухня", done: false }, { id: "y", title: "Балкон", done: false }] } }]);
+  await pause();
+  await done(phone);
+  await meet();
+  expect(phone.world.world().cards[next]).toMatchObject({ title: "Полити квіти й пересадити фікус", estimateMin: 40, state: "sleeping", checks: [{ title: "Кухня" }, { title: "Балкон" }] });
+  // «Повернути» й закрити ще раз на тому самому пристрої: наступний раз знову на місці.
+  const view = look(phone.world.world(), phone.now());
+  await phone.world.apply(reopen(view, "a"));
+  expect(phone.world.world().cards[next]!.state).toBe("released");
+  await done(phone);
+  await meet();
+  expect(mac.world.world().cards[next]!.state).toBe("sleeping");
 });
 
 test("ранкове прибирання на пристрої, що ще не бачив змін, не перекриває зробленого людиною на іншому", async () => {

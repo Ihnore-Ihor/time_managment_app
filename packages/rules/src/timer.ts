@@ -1,7 +1,7 @@
 import { capacityOf, countedOn, homeOn } from './capacity.ts'
 import { borrowGain, canFire, doneInWeek, laterFor, moreFor, place, placementId, setEvent, type Option } from './day.ts'
 import { mostFree } from './guess.ts'
-import { eventDay, moveEvent, nextTurn } from './event.ts'
+import { eventDay, isEventOn, moveEvent, nextTurn } from './event.ts'
 import { PIECE, sizeOn, tellLeft, type Rest } from './pace.ts'
 import { roundMin } from './forecast.ts'
 import { addDays, daysBetween, weekOf } from './time.ts'
@@ -302,11 +302,12 @@ const comingOf = (view: View, card: Card): Change[] => (!card.repeat ? [] : Obje
   .filter(c => c.id !== card.id && c.repeat && (c.state === 'open' || c.state === 'waiting' || c.state === 'sleeping') && repeatRoot(c.id) === repeatRoot(card.id) && (view.spent.get(c.id) ?? 0) <= 0)
   .flatMap(c => letGo(view, c.id)))
 
-const nextOne = (view: View, card: Card, day: Day, set: Partial<Card>): Change => newCard(view.world, view.now, nextId(view, card, day), card.title, {
+/** Наступний раз створює програма, а не людина: той самий міг уже з'явитись на іншому пристрої, і зміни людини в ньому сильніші. */
+const nextOne = (view: View, card: Card, day: Day, set: Partial<Card>): Change => ({ byRule: true, ...newCard(view.world, view.now, nextId(view, card, day), card.title, {
   directionId: card.directionId, type: card.type, energy: card.energy, pull: card.pull,
   estimateMin: card.estimateMin, estimateRange: card.estimateRange, timebox: card.timebox, repeat: card.repeat, pace: card.pace, order: card.order, remind: card.remind,
   state: 'sleeping', checks: card.checks.map(c => ({ ...c, done: false })), ...set,
-})
+}) })
 
 /** «Зробив щойно»: записати вже зроблене. Дозволено завжди, навіть за стелею: правда важливіша за план. Ритм іде далі від цього разу. */
 export function noteDone(view: View, title: string, min: Min | null, newId: NewId, set: Partial<Card> = {}): Change[] {
@@ -445,7 +446,10 @@ export function woken(view: View, card: Card, set: Partial<Card>): Partial<Card>
 }
 
 function rest(view: View, cardId: Id, state: 'waiting' | 'sleeping', until: Day | null): Change[] {
-  const [, ...off] = letGo(view, cardId), w = view.world.cards[cardId]?.when
+  const [, ...all] = letGo(view, cardId), card = view.world.cards[cardId], w = card?.when
+  // Подію, яка буде вже після сну, не скасовано: свого дня вона має стояти на аркуші.
+  const stays = (c: Change) => { const day = c.table === 'placements' && view.world.placements[c.id]?.day; return !!(day && until && card && day >= until && isEventOn(view.world, card, day)) }
+  const off = all.filter(c => !stays(c))
   // Названий день заступає приблизний. «Не дай загубити» лишається обіцянкою й після сну.
   const when = until && w && !waits(w) && !w.from ? newWhen({ ...w, ask: until }) : null
   return [touch(view, cardId, { state, until, when }), ...off]

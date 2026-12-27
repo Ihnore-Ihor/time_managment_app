@@ -68,6 +68,23 @@ test("приспана ціль звільняє дні, а її подія ли
   expect(call("update_goal", { id: goal.id, state: "active" }).still_awake).toBeUndefined();
 });
 
+test("справа приспаної цілі лягає на день, як просили, але Claude про сон каже; дата в самій справі сну не знає", () => {
+  const day = addDays(see().day, 1), { goal } = call("add_goal", { title: "Гончарство", sections: ["Майстерня"] }), section_id = goal.sections[0].id;
+  const { added: [clay, kiln, fair, shelf] } = call("add_tasks", { tasks: [{ title: "Замісити глину", section_id }, { title: "Оплатити піч", due: addDays(day, 3), section_id }, { title: "Ярмарок", section_id }, { title: "Прибрати полицю" }] });
+  expect(call("move_tasks", { moves: [{ id: clay.id, day }] }).goal_is_asleep).toBeUndefined();
+  call("update_goal", { id: goal.id, state: "asleep" });
+  const { moves, goal_is_asleep } = call("move_tasks", { moves: [{ id: clay.id, day }, { id: kiln.id, day }, { id: shelf.id, day }, { id: fair.id, day: null }, { id: "немає", day }] });
+  expect(moves[0]).toMatchObject({ id: clay.id, planned_on: day });
+  expect(goal_is_asleep.tasks).toEqual([{ id: clay.id, title: "Замісити глину", goal_id: goal.id, goal: "Гончарство" }]);
+  expect(goal_is_asleep.tell_the_person).toContain("wake the goal");
+  expect(call("add_tasks", { tasks: [{ title: "Купити глазур", estimate_min: 15, day: addDays(day, 1), section_id }] }).goal_is_asleep.tasks).toHaveLength(1);
+  expect(call("add_tasks", { tasks: [{ title: "Купити пензлі", section_id }] }).goal_is_asleep).toBeUndefined();
+  expect(call("update_task", { id: shelf.id, section_id }).goal_is_asleep.tasks).toMatchObject([{ id: shelf.id }]);
+  expect(call("update_task", { id: shelf.id, title: "Прибрати поличку" }).goal_is_asleep).toBeUndefined();
+  call("update_goal", { id: goal.id, state: "active" });
+  expect(call("move_tasks", { moves: [{ id: clay.id, day: addDays(day, 1) }] }).goal_is_asleep).toBeUndefined();
+});
+
 test("«колись», якій дали ритм або строк, прокидається", () => {
   const today = see().day, { added: [song, trip] } = call("add_tasks", { tasks: [{ title: "Вивчити пісню", when: { someday: true } }, { title: "Замовити візитки", when: { someday: true } }] });
   call("update_task", { id: song.id, repeat: { times_a_week: 2 } });
