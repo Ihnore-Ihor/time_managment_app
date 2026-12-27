@@ -68,8 +68,10 @@ export function takeOffDays(view: View, from: Day, to: Day): { changes: Change[]
 
 /** Повернулись: дні знову звичайні. Поїздка, яка ще тривала б, скінчилась учора; та, що сьогодні лише почалась, цих днів більше не забирає. */
 export function endOffDays(view: View): Change[] {
+  // Вихідний, яким заплачено за позичений день, лишається вихідним: лікарняний його лише накрив.
+  const owed = new Set(Object.values(view.world.days).flatMap(r => (r.borrowed && r.paidOn ? [r.paidOn] : [])))
   const out = Object.values(view.world.days).filter(r => r.kind === 'off' && r.id >= view.day)
-    .map(r => ({ table: 'days', id: r.id, set: { kind: null } }) as Change)
+    .map(r => ({ table: 'days', id: r.id, set: { kind: owed.has(r.id) ? 'rest' : null } }) as Change)
   const trip = view.world.cards[view.away.get(view.day) ?? '']
   if (trip?.at && trip.state !== 'done') {
     const started = eventDay(view.world, trip.at) < view.day

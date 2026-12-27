@@ -3,7 +3,7 @@ import {
   capacityOf, countedOn, dayState, freeOn, kindOf, levelOf, loadOf, needOn, nextLess, outsideOf, usualFree, type Level,
 } from './capacity.ts'
 import { guessOf, isAuto, mostFree } from './guess.ts'
-import { calendarDay, endTrips, eventDay, eventDays, eventEnd, isAhead, isEventOn, isLong, isPast, moveEvent, rollEvents } from './event.ts'
+import { calendarDay, endTrips, eventDay, eventDays, eventEnd, isAhead, isEventOn, isLong, isPast, moveEvent, resumeTrips, rollEvents } from './event.ts'
 import { firstPace, isPaceDay, metToday, paceState, PIECE, portionOf, sizeOn } from './pace.ts'
 import { fixedTurns, onDays, perWeek, rollRepeats } from './turns.ts'
 import { addDays, daysBetween, instantOf, weekday, weekOf } from './time.ts'
@@ -12,7 +12,7 @@ import { apply, dayRec, energyOf, goalOf, isHome, isLive, repeatRoot, speaks, we
 import {
   dueMatters, forecastOf, leftOf, liveCards, look, returnsOf, running, spentOn, spokenCards, stageOf, stopFor, workedOn, type View,
 } from './view.ts'
-import type { Card, Change, Day, Happening, Id, Min, Ms, OffWhy, Placement, World } from './types.ts'
+import type { Card, Change, Day, Happening, Id, Min, Ms, Now, OffWhy, Placement, World } from './types.ts'
 
 /** Вихід, який можна натиснути одразу. Відмови без жодного виходу не буває. */
 export type Option =
@@ -740,7 +740,7 @@ function whyNight(view: View, day: Day): OffWhy {
 }
 
 /** Що змінюється саме від того, що настав цей день: уроки й ритми переходять на наступний раз, минулі поїздки закриваються. */
-export const rollDay = (world: World, day: Day, now: Ms): Change[] => [...rollEvents(world, day), ...endTrips(world, day, now), ...rollRepeats(world, day)]
+export const rollDay = (world: World, day: Day, now: Now): Change[] => [...rollEvents(world, day), ...endTrips(world, day, now.at), ...resumeTrips(world, day, now.zone), ...rollRepeats(world, day)]
 
 /**
  * Прибрати після минулих днів. Викликати щоразу, коли програму відкрили; повторний виклик нічого не міняє.
@@ -760,7 +760,7 @@ export function openDay(view: View): Change[] {
     }
   }
   // Подія цього дня лягає на аркуш сама. Знята рукою вдруге не вертається.
-  const moved = rollDay(view.world, view.day, view.now.at)
+  const moved = rollDay(view.world, view.day, view.now)
   changes.push(...moved)
   const world = apply(view.world, moved)
   for (const { id } of spokenCards(view)) {

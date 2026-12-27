@@ -92,6 +92,10 @@ function leads(card: Card, prefs: NoticePrefs): Min[] {
 }
 const days = (card: Card): number[] => (card.remind ?? []).filter(m => m >= DAY_MIN).map(m => Math.round(m / DAY_MIN))
 
+/** «За день», вибране для завтрашньої події ввечері: та мить минула ще до запису, і без звичайного нагадування не прозвучало б нічого. */
+const tooLate = (view: View, c: Card, on: Day, prefs: NoticePrefs): boolean =>
+  !!c.remind?.length && c.remind.every(m => m >= DAY_MIN && morningAt(view, addDays(on, -Math.round(m / DAY_MIN)), prefs) < c.createdAt)
+
 function clocks(view: View, prefs: NoticePrefs): Notice[] {
   const out: Notice[] = []
   const live = running(view.world)
@@ -105,7 +109,7 @@ function clocks(view: View, prefs: NoticePrefs): Notice[] {
       const start = instantAt(view.world, turn, view.now.zone)
       const go = start - turn.roadMin * MIN
       const ring = (lead: Min, at: Ms) => out.push({ id: `event:${id}:${stamp(turn)}:${lead}`, kind: 'event', at, till: start + EVENT_LASTS * MIN, cardId: id, items: [], signal: null })
-      const all = leads(c, prefs).sort((a, b) => b - a)
+      const all = (tooLate(view, c, eventDay(view.world, turn), prefs) ? [prefs.leadMin] : leads(c, prefs)).sort((a, b) => b - a)
       // Почали перед самою подією: вона вже йде. А хто сів готуватися до неї зранку, про вихід має почути.
       if (sits && live!.start >= go - ((all[0] ?? 0) + SOON) * MIN) continue
       const ahead = all.filter(lead => go - lead * MIN >= c.touchedAt)
@@ -186,7 +190,7 @@ export function morningItems(view: View, prefs: NoticePrefs = noticePrefs(view.w
     const said = new Set<Id>()
     for (const c of cards) {
       if (!c.due || c.due < day || c.at && isEventOn(world, c, c.due)) continue
-      if (c.remind) said.add(c.id) // людина сама сказала, за скільки днів
+      if (c.remind && !tooLate(view, c, c.due, prefs)) said.add(c.id) // людина сама сказала, за скільки днів
       else if (mark(c.due, c.id, null, planned(view, c, c.due))) said.add(c.id)
     }
     for (const id in world.goals) {
