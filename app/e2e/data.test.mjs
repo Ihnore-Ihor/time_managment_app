@@ -36,6 +36,12 @@ test('копія: зберегти у файл і повернути на чис
   await q.getByLabel('Файл копії').setInputFiles(bad)
   await q.locator('.tc-bar[data-open]').getByText(/копі/i).first().waitFor()
   assert.ok(await cardOf(q, 'Купити фарбу'))
+  // Змінене після копії лишається, і програма так і каже, а не «усе вже є».
+  await data(q, a => { const c = Object.values(a.db.world().cards).find(c => c.title === 'Купити фарбу'); a.act([{ table: 'cards', id: c.id, set: { title: 'Купити лак' } }]) })
+  await press(q, 'Налаштування')
+  await q.getByLabel('Файл копії').setInputFiles(path)
+  await q.locator('.tc-bar[data-open]').getByText(/Змінене або прибране після копії лишилося/).waitFor()
+  assert.ok(await cardOf(q, 'Купити лак'))
   assert.deepEqual([...p.errors, ...q.errors], [])
   await one.ctx.close(); await two.ctx.close()
 })

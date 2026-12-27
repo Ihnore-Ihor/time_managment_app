@@ -6,7 +6,7 @@
 import { isCollection, isField, isRecordId, LIMITS } from "./protocol.ts";
 import { byteLength } from "./bytes.ts";
 import { isStamp, packStamp, stampMs, stampNode, type Stamp } from "./stamp.ts";
-import type { Rec } from "./record.ts";
+import { isAlive, mergeRecord, type Rec } from "./record.ts";
 import type { Schema, Store } from "./store.ts";
 
 const FORMAT = "time-app-backup";
@@ -38,6 +38,8 @@ export interface ImportResult {
   added: number;
   /** Скільки наявних змінилося. */
   changed: number;
+  /** Скільки лишилося не такими, як у файлі, бо тут вони новіші або видалені згодом. */
+  kept: number;
 }
 
 export function exportBackup<S extends Schema>(store: Store<S>): string {
@@ -116,6 +118,7 @@ export async function importBackup<S extends Schema>(
   const incoming: Rec[] = [];
   let added = 0;
   let changed = 0;
+  let kept = 0;
   for (const record of records) {
     const current = mine.get(`${record.c}/${record.i}`);
     const fields: Rec["f"] = {};
@@ -139,11 +142,17 @@ export async function importBackup<S extends Schema>(
         fields["deleted"] = { v: "true", s: stamp };
       }
     }
+    if (current) {
+      const quiet = store.quietOf(record.c);
+      const after = mergeRecord(current, { ...record, f: fields });
+      const differs = Object.entries(record.f).some(([name, field]) => !quiet.has(name) && after.f[name]!.v !== field.v);
+      if (differs || (isAlive(record, quiet) && !isAlive(after, quiet))) kept++;
+    }
     if (Object.keys(fields).length === 0) continue;
     if (current) changed++;
     else added++;
     incoming.push({ c: record.c, i: record.i, f: fields });
   }
   await store.importRecords(incoming);
-  return { total: records.length, added, changed };
+  return { total: records.length, added, changed, kept };
 }

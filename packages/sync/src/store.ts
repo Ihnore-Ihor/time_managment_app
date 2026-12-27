@@ -675,7 +675,8 @@ export class Store<S extends Schema> {
     return (this.options.collections as Record<string, CollectionOptions<unknown>> | undefined)?.[coll];
   }
 
-  private quietOf(coll: string): ReadonlySet<string> {
+  /** Поля, зміна яких не є працею людини: порядок у списку, позначка «торкався». */
+  quietOf(coll: string): ReadonlySet<string> {
     return this.quiet.get(coll) ?? NOTHING;
   }
 

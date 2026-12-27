@@ -208,7 +208,10 @@ export function ImportButton({ className = 'act' }: { className?: string }) {
     try {
       const r = await importBackup(live.store.store, await f.text())
       app.over(null)
-      app.slip(r.added + r.changed ? t(`З копії повернуто ${count(r.added + r.changed, ['запис', 'записи', 'записів'], ['entry', 'entries'])}`, `Restored ${count(r.added + r.changed, ['запис', 'записи', 'записів'], ['entry', 'entries'])} from the backup`) : t('Усе з цієї копії вже є', 'Everything in this backup is already here'))
+      const back = r.added + r.changed, entries = (n: number) => count(n, ['запис', 'записи', 'записів'], ['entry', 'entries'])
+      const said = back ? t(`З копії повернуто ${entries(back)}`, `Restored ${entries(back)} from the backup`) : t('Усе з цієї копії вже є', 'Everything in this backup is already here')
+      if (!r.kept) app.slip(said)
+      else app.bar({ k: 'note', title: back ? said : t('З копії нічого не повернуто', 'Nothing was restored from the backup'), text: t(`Змінене або прибране після копії лишилося таким, як тут: ${entries(r.kept)}.`, `Changed or removed since the backup, so left as it is here: ${entries(r.kept)}.`) })
     } catch (e) {
       app.bar({ k: 'note', title: e instanceof BackupError && e.code === 'newer-version' ? t('Копію зроблено новішою програмою. Спершу онови цю.', 'This backup was made by a newer version. Update the app first.') : e instanceof BackupError && e.code === 'damaged' ? t('Файл копії пошкоджено, дані не змінено.', `The backup file is damaged. Your data wasn't changed.`) : t('Це не копія Плавника, дані не змінено.', `This isn't a Driftwood backup. Your data wasn't changed.`) })
       app.set({ over: null })
