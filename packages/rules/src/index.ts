@@ -10,7 +10,7 @@ export {
   type Stage, type View,
 } from './view.ts'
 export {
-  capacityOf, countedOn, dayState, freeOn, homeOn, kindOf, loadOf, needOn, nextLess, outsideOf, overOf, unsaidFree, usualFree, weekHours,
+  capacityOf, countedOn, dayState, freeOn, homeOn, kindOf, loadOf, needOn, nextLess, outsideOf, overOf, payDayOf, unsaidFree, usualFree, weekHours,
   type Capacity, type CapWhy, type DayKind, type DayState, type Level, type OnDay,
 } from './capacity.ts'
 export { eveningOf, guessOf, guessOn, isAuto, isGuess, mostFree, savedFree, tillEvening, type Guess } from './guess.ts'
@@ -23,7 +23,7 @@ export {
   STUCK_NEXT, stop, stuckBecause, timer, waitFor, woken,
   type Cut, type CutAs, type Finished, type Part, type Said, type Started, type StuckNext, type TimerState,
 } from './timer.ts'
-export { dateAhead, releaseGoal, sleepGoal, staysAwake, wakeful } from './asleep.ts'
+export { aboard, dateAhead, launchGoal, releaseGoal, sleepGoal, staysAwake, wakeful } from './asleep.ts'
 export { canWake, deadlines, goalDates, goalState, setGoal, sharesOf, type DirectionState, type DueRisk, type GoalState } from './goals.ts'
 export {
   anchorOf, chained, dated, dayOf, dueBehind, freed, isMonth, isSeason, isStep, laterThan, linksOf, monthSpan, newWhen, nextMonth, openedAt, readyFor, ripe, seasonOf, seasonSpan, tied, waiting, waits, whenKind,
@@ -46,7 +46,7 @@ export { backTo, goBack, wayBack, type Way } from './restore.ts'
 export { surface, turnDay, type Stack, type Surface } from './surface.ts'
 export { byDate, every, firstTurn, fixedTurns, nextInWeek, onDays, perWeek, repeatOf, rollRepeats, turnFrom } from './turns.ts'
 export {
-  comeBack, fromApp, keysOf, later, morningItems, nextRing, noticePrefs, NOTICES, ringing, saidToday, setBell, tomorrowBell,
+  comeBack, fromApp, keysOf, later, leadsOf, morningItems, nextRing, noticePrefs, NOTICES, ringing, saidToday, setBell, tomorrowBell,
   type Heard, type ItemWhy, type Notice, type NoticeItem, type NoticeKind,
 } from './notices.ts'
 export { opponent, said, type Moment, type Move } from './opponent.ts'

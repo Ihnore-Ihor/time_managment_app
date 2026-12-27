@@ -2,11 +2,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  addDays, apply, borrow, capacityOf, dayState, endOffDays, guessOf, firstPace, freeOn, look, setPace, swap, kindOf, letGo, lowPower, openDay, setEnd, setStrict, start, timer, noteDone, place, powerBack, setFree, setHours, setOutside, setToday, sleep, smaller, stop, takeOff, tellLeft, leftOf, undo, type Id,
+  addDays, apply, borrow, capacityOf, dayState, endOffDays, guessOf, firstPace, freeOn, look, setPace, swap, kindOf, letGo, lowPower, openDay, setEnd, setStrict, spanState, endOf, start, timer, noteDone, place, powerBack, setFree, setHours, setOutside, setToday, sleep, smaller, stop, takeOff, tellLeft, leftOf, undo, type Day, type Id, type Min, type View,
 } from '../src/index.ts'
 import { Kit, rng } from './kit.ts'
 
-const MON = '2026-03-02', TUE = '2026-03-03'
+const MON = '2026-03-02', TUE = '2026-03-03', FRI = '2026-03-06'
 const put = (k: Kit, id: Id, ask = {}) => { const r = place(k.v, id, ask); assert.ok(r.ok, `не лягло: ${k.c(id).title}`); return k.do(r.changes) }
 const daysOf = (k: Kit, id: Id) => Object.values(k.world.placements).filter(p => p.cardId === id && p.offAt === null).map(p => p.day)
 
@@ -59,14 +59,17 @@ test('узяте понад метр і зняте назад перебором
 })
 
 test('«завтра метр коротший» каже стільки, на скільки він справді стане коротшим', () => {
-  const said = (k: Kit, id: Id) => { const r = place(k.v, id); assert.ok(!r.ok); const o = r.options.find(x => x.kind === 'push'); return o?.kind === 'push' ? o.tomorrowLessMin : null }
+  const said = (k: Kit, id: Id) => { const r = place(k.v, id); assert.ok(!r.ok); const o = r.options.find(x => x.kind === 'push'); return o?.kind === 'push' ? o : null }
   const k = new Kit(MON); put(k, k.card('А', { estimateMin: 200, timebox: true }))
-  const b = k.card('Б', { estimateMin: 80, timebox: true }), less = said(k, b)!, was = capacityOf(k.v, TUE).min
+  const b = k.card('Б', { estimateMin: 80, timebox: true }), { lessMin: less, payDay } = said(k, b)!, was = capacityOf(k.v, TUE).min
   put(k, b, { push: true })
-  assert.equal(was - capacityOf(k.v, TUE).min, less); assert.equal(less, 40)
-  // У п'ятницю завтра вихідний: коротшим він не стає.
-  const f = new Kit('2026-03-06'); put(f, f.card('А', { estimateMin: 200, timebox: true }))
-  assert.equal(said(f, f.card('Б', { estimateMin: 80, timebox: true })), 0)
+  assert.equal(was - capacityOf(k.v, TUE).min, less); assert.equal(less, 40); assert.equal(payDay, TUE)
+  // У п'ятницю завтра вихідний, тож коротшим стане понеділок.
+  const f = new Kit(FRI); put(f, f.card('А', { estimateMin: 200, timebox: true }))
+  const fb = f.card('Б', { estimateMin: 80, timebox: true }), next = addDays(FRI, 3), o = said(f, fb)!
+  assert.deepEqual([o.lessMin, o.payDay], [40, next])
+  put(f, fb, { push: true })
+  assert.deepEqual([1, 2, 3].map(i => capacityOf(f.v, addDays(FRI, i)).min), [120, 120, 200])
 })
 
 test('графік і порада посеред дня: сьогоднішнє лишається, хоч би що було уточнено', () => {
@@ -155,6 +158,15 @@ test('позичити день пропонують лише тоді, коли
   wide.do(borrow(wide.v, null, o.payDays[0]!)); assert.ok(start(wide.v, x, wide.id).ok)
 })
 
+/** «Усе одно взяти» кладе справу, а день, що це поверне, коротшає рівно на обіцяне. */
+function pushed(v: View, id: Id, day: Day, o: { lessMin: Min; payDay: Day | null }): boolean {
+  const r = place(v, id, { day, push: true })
+  if (!r.ok || !o.payDay) return r.ok
+  // Обіцяне рахується від повного метра, тож порівнюємо там, де понад нього ще нічого не взято.
+  if (day !== v.day || dayState(v).loadMin > capacityOf(v).parts[0]!.min) return true
+  return capacityOf(v, o.payDay).min - capacityOf(look(apply(v.world, r.changes), v.now), o.payDay).min === o.lessMin
+}
+
 test('випадкові дні: кожен запропонований вихід справді кладе справу', () => {
   const seen = new Set<string>()
   for (let seed = 1; seed <= 250; seed++) {
@@ -168,7 +180,7 @@ test('випадкові дні: кожен запропонований вих�
       const after = (ch: Parameters<Kit['do']>[0]) => look(apply(k.world, ch), v.now)
       for (const o of x.options) {
         seen.add(o.kind)
-        const works = o.kind === 'bite' ? place(v, id, { day, portionMin: o.portionMin }).ok : o.kind === 'push' ? place(v, id, { day, push: true }).ok
+        const works = o.kind === 'bite' ? place(v, id, { day, portionMin: o.portionMin }).ok : o.kind === 'push' ? pushed(v, id, day, o)
           : o.kind === 'later' ? place(v, id, { day: o.day, ...(o.portionMin && { portionMin: o.portionMin }) }).ok
             : o.kind === 'more' ? place(after(setToday(v, o.freeMin, day)), id, { day }).ok : o.kind === 'pace' ? place(after(setPace(v, id, firstPace(k.c(id)))), id, { day }).ok
               : o.kind === 'borrow' ? capacityOf(after(borrow(v, null, o.payDays[0]!, day)), day).ceil > capacityOf(v, day).ceil
@@ -194,4 +206,40 @@ test('лікарняний, накривши вихідний за позиче�
   k.do([TUE, WED].map(id => ({ table: 'days' as const, id, set: { kind: 'off' as const } })))
   k.do(endOffDays(k.v))
   assert.equal(kindOf(k.v, TUE), 'rest', 'позичене повертають'); assert.equal(kindOf(k.v, WED), 'work')
+})
+
+test("перебір перед вихідними повертає перший робочий день, один раз", () => {
+  const SAT = addDays(FRI, 1), SUN = addDays(FRI, 2), NEXT = addDays(FRI, 3)
+  const worked = (free?: number[]) => { const k = new Kit(FRI, 540, free ? { free } : {}); return k.do(noteDone(k.v, 'Щось', 300, k.id)) }
+  const mins = (k: Kit, days: Day[]) => days.map(d => { k.open(d); return capacityOf(k.v).min })
+  const k = worked()
+  assert.deepEqual(mins(k, [SAT, SUN, NEXT]), [120, 120, 180])
+  assert.deepEqual(capacityOf(k.v).parts.at(-1), { why: 'yesterday', min: -60, from: FRI })
+  assert.deepEqual(mins(k, [addDays(FRI, 4)]), [240], 'повернуто раз, далі знов повний метр')
+  // Зайве в суботу додається, але коротше за половину понеділок не стає.
+  const more = worked(); more.open(SAT).do(noteDone(more.v, 'Ще', 140, more.id)); assert.deepEqual(mins(more, [NEXT]), [160])
+  const much = worked(); much.open(SAT).do(noteDone(much.v, 'Ще', 300, much.id)); assert.deepEqual(mins(much, [NEXT]), [120])
+  // Понеділок теж вихідний: повертає вівторок. Чотири дні відпочинку самі повернули все.
+  const off = (n: number) => { const x = worked(); return x.do(Array.from({ length: n }, (_, i) => ({ table: 'days' as const, id: addDays(NEXT, i), set: { kind: 'off' as const } }))) }
+  assert.deepEqual(mins(off(1), [addDays(NEXT, 1)]), [180]); assert.deepEqual(mins(off(2), [addDays(NEXT, 2)]), [240])
+})
+
+test('«Горить» у п\'ятницю забирає половину понеділка, а позичену суботу не чіпає', () => {
+  const NEXT = addDays(FRI, 3), k = new Kit(FRI), x = k.card('Впав сервер', { estimateMin: 60 })
+  k.do(noteDone(k.v, 'День', 310, k.id)); const r = start(k.v, x, k.id, { fire: true }); assert.ok(r.ok)
+  k.do(r.changes).wait(40).do(stop(k.v))
+  k.open(NEXT); assert.deepEqual(capacityOf(k.v).parts.at(-1), { why: 'fire', min: -120, from: FRI })
+  const b = new Kit(FRI), SAT = addDays(FRI, 1); b.do(noteDone(b.v, 'Щось', 300, b.id)).open(SAT)
+  const full = capacityOf(b.v).min, days = borrow(b.v, null, addDays(FRI, 4)); assert.ok(days.length); b.do(days)
+  assert.ok(capacityOf(b.v).min > full && capacityOf(b.v).parts.every(p => p.why !== 'yesterday'))
+  b.open(NEXT); assert.equal(capacityOf(b.v).min, 180, 'позичена субота п\'ятничного не списує')
+})
+
+test('огляд тижня і вечір називають той самий перебір, коли мало сил', () => {
+  const k = new Kit(MON); k.do(lowPower(k.v).changes).do(noteDone(k.v, 'Щось', 200, k.id))
+  const said = endOf(k.v, MON); assert.deepEqual([said.overMin, said.calm], [80, false])
+  k.open(TUE).do(noteDone(k.v, 'Інше', 200, k.id))
+  const w = spanState(k.v, MON, addDays(MON, 6))
+  assert.deepEqual([w.activeDays, w.calmDays, w.overMin], [2, 1, 80])
+  assert.equal(capacityOf(k.v).min, 240, 'завтра через утому коротшим не стає, як і раніше')
 })

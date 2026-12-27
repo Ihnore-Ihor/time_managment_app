@@ -100,7 +100,7 @@ const same = (a: Shift[], b: Shift[], by: number) => a.length === b.length && a.
 
 const how = (): Record<Strict, [string, string]> => ({
   soft: [t('Лише сказати', 'Just say so'), t('Метр скаже, що день уже повний, але таймер пустить.', 'The ruler says the day is full, but the timer still starts.')],
-  normal: [t('Зупинити, з виходом', 'Stop, with a way out'), t('Коли відміряне зроблено, таймер не піде. Двічі на тиждень можна взяти понад метр, завтрашній тоді коротший.', `Once the measured work is done, the timer won't start. Twice a week you can go past the ruler, and tomorrow's gets shorter.`)],
+  normal: [t('Зупинити, з виходом', 'Stop, with a way out'), t('Коли відміряне зроблено, таймер не піде. Двічі на тиждень можна взяти понад метр, тоді наступний робочий день коротший.', `Once the measured work is done, the timer won't start. Twice a week you can go past the ruler, and then the next working day gets shorter.`)],
   hard: [t('Зупинити зовсім', 'Stop for good'), t('Коли відміряне зроблено, на сьогодні все. Без винятків.', `Once the measured work is done, that's it for today. No exceptions.`)],
 })
 function Limits({ view }: { view: View }) {

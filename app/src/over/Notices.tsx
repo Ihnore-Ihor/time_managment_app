@@ -38,7 +38,7 @@ export function Notices({ view, demo }: { view: View; demo: boolean }) {
         {tick('due', t('Строки', 'Deadlines'), t('напередодні й тоді, коли за велику справу час братися', `the day before, and when it's time to start on a big task`))}
         {tick('hazy', t('Справи без дня', 'Tasks with no day'), t('коли стало відомо те, на що вони чекали, і ще одна на початку тижня. «Колись» мовчить завжди', `when what they were waiting for becomes known, plus one at the start of the week. “Someday” always stays silent`))}
         {(p.morning || p.due || p.hazy) && <><Time label={t('О котрій зранку', 'What time in the morning')} value={p.morningMin} onSet={morningMin => set({ morningMin })} />
-          <p className="hint">{t('Одне сповіщення на все й лише тоді, коли є що сказати. Якщо програму вже відкрито сьогодні, його не буде.', `One notification for everything, and only when there's something to say. If you've already opened the app today, it won't come.`)}</p></>}
+          <p className="hint">{t('Одне сповіщення на все й лише тоді, коли є що сказати. Якщо програму вже відкрито сьогодні, скаже тільки про завтрашній строк.', `One notification for everything, and only when there's something to say. If you've already opened the app today, it will only mention what's due tomorrow.`)}</p></>}
         {tick('limit', t('Метр скінчився або таймер забуто', 'The ruler has run out or the timer was forgotten'))}
         {tick('timer', t('Міра справи вийшла, час на перерву', `A task's measure has run out, time for a break`))}
       </div>

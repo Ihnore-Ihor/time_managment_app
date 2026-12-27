@@ -2,7 +2,7 @@
 import { createECDH, createPublicKey, randomBytes, verify, type ECDH } from "node:crypto";
 import { createRequire } from "node:module";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { finish, look, newCard, openDay, setBell, setEvent, start, type Card, type Change, type Clock } from "../../packages/rules/src/index.ts";
+import { finish, look, newCard, newDirection, newGoal, openDay, setBell, setEvent, start, type Card, type Change, type Clock } from "../../packages/rules/src/index.ts";
 import { Account, HttpTransport, MemoryStorage, SyncEngine, newId } from "../../packages/sync/src/index.ts";
 import { WorldStore } from "../../packages/sync/src/world.ts";
 import { OWNER_CODE, TestServer } from "./harness.ts";
@@ -157,6 +157,28 @@ test("ранковий список: раз на день і лише якщо �
   await at(MONDAY + 48 * HOUR + 1000);
   await ring(mac);
   expect(await box(), "усе це людина вже бачила на аркуші").toEqual([]);
+});
+
+test("завтрашній строк дзвонить і тоді, коли о восьмій програму вже відкрили; подія завершеної цілі теж", async () => {
+  await mac.listen();
+  await mac.add("Звіт", { due: day(2), estimateMin: 60 });
+  const goal = newId(), dir = newId(), now = { at: clock, zone: ZONE };
+  await mac.act([newGoal(now, goal, "Курс"), newDirection(now, dir, goal, "Іспити")]);
+  await mac.add("Випускний", { directionId: dir, remind: [24 * 60] }, { day: day(2), min: 18 * 60 });
+  await mac.act([{ table: "goals", id: goal, set: { state: "done" } }]);
+  await at(MONDAY + 23 * HOUR);
+  await phone.sync();
+  await phone.act(openDay(phone.view()));
+  expect((await ring(mac)).next, "наступний погляд рівно о дев'ятій").toBe(MONDAY + 24 * HOUR);
+  expect(await box()).toEqual([]);
+  await at(MONDAY + 24 * HOUR + 1000);
+  await ring(mac);
+  expect(got(await box(), mac).sort()).toEqual(["Випускний | Завтра о 18:00", "На сьогодні | Строк завтра: Звіт"]);
+  await ring(mac);
+  expect(await box(), "двічі не звучить").toEqual([]);
+  await at(MONDAY + 48 * HOUR + 8 * HOUR + 45 * MIN + 1000);
+  await ring(mac);
+  expect(got(await box(), mac), "«за день» не скасовує звичного «за 15 хв»").toEqual(["Випускний, о 18:00 | За 15 хв"]);
 });
 
 test("без назв: на замкненому екрані нема чого читати", async () => {
