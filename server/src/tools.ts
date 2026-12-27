@@ -8,7 +8,7 @@
  */
 import {
   addDays, anchorOf, apply, around, awayHits, canWaitOn, canWake, cut, dayRec, dayState, daysBetween, deadlines, energyOf, enough, estimated, eventDay, eventDays, eventEnd, finish, firstPace, firstTurn,
-  forecastOf, goalDates, goalOf, goalState, hazeAsk, instantAt, isEventOn, isLive, isLong, laterDay, leftOf, look, metToday, minuteOfDay, needOn, newCard, newDirection, newGoal, noteDone, onDays, paceState,
+  forecastOf, goalDates, goalOf, goalState, hazeAsk, instantAt, isEventOn, isGuess, isLive, isLong, laterDay, leftOf, look, metToday, minuteOfDay, needOn, newCard, newDirection, newGoal, noteDone, onDays, paceState,
   partly, perWeek, place, placementId, portionOf, proposeDay, reopen, repeatOf, restore, roughOf, running, scoreOf, setEvent, setPace, sizeOn, sleep, sleepGoal, soon, staysAwake, surface, takeOff, tell, tellLeft, turnDay, waitFor, waitOn, waits, weekday,
   type AskWhy, type Card, type Change, type Clock, type Day, type Goal, type Happening, type Id, type Min, type NewId, type Option, type Repeat, type Rest, type Rough, type View,
 } from "../../packages/rules/src/index.ts";
@@ -205,7 +205,7 @@ function dayInfo(view: View, day: Day): object {
   const away = state.cards.map((row) => view.world.cards[row.cardId]).find((card) => card && isLong(view.world, card.at) && !card.at.along && isEventOn(view.world, card, day));
   return tidy({
     day, weekday: WEEKDAYS[weekday(day)], kind: state.capacity.kind === "work" ? null : state.capacity.kind, free_from_tasks_because_of: state.capacity.kind === "off" ? away?.title : null,
-    limit_min: state.capacity.min, planned_min: state.loadMin, free_min: state.freeMin, done_min: state.workedMin || null,
+    limit_min: state.capacity.min, limit_is_a_guess: state.capacity.kind === "work" && day >= view.day && isGuess(view, day), planned_min: state.loadMin, free_min: state.freeMin, done_min: state.workedMin || null,
     extra_free_for_home_min: state.homeLeft || null, closed_by_person: state.closed, low_energy: dayRec(view.world, day).low,
   });
 }
@@ -467,7 +467,7 @@ export const TOOLS: readonly Tool[] = [
   {
     name: "get_plan", reads: true,
     title: { uk: "Подивитися план", en: "Look at the plan" },
-    description: "Shows the person's local date and time, and for each day its time limit, free minutes and planned tasks in order. Also shows the running timer, deadlines that will not fit, and one_question: the one thing the app itself would ask now about a task with no exact day. Bring it up only if it fits the conversation. Use it before planning, and to answer questions about a day or a week.",
+    description: "Shows the person's local date and time, and for each day its time limit, free minutes and planned tasks in order. limit_is_a_guess means the person does not know how much time that day will have and the app estimated it: call it approximate, do not ask for exact hours, and if they have more or less time, they change it in the app by tapping the line under the date. Also shows the running timer, deadlines that will not fit, and one_question: the one thing the app itself would ask now about a task with no exact day. Bring it up only if it fits the conversation. Use it before planning, and to answer questions about a day or a week.",
     input: object({
       from: date("First day, YYYY-MM-DD. Default: today. Past days show what was done."),
       days: int(1, 14, "How many days to show. Default: 1."),

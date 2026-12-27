@@ -1,5 +1,6 @@
 import { capacityOf, countedOn, homeOn } from './capacity.ts'
-import { borrowDays, canFire, doneInWeek, laterFor, place, placementId, type Option } from './day.ts'
+import { borrowDays, canFire, doneInWeek, laterFor, moreFor, place, placementId, type Option } from './day.ts'
+import { mostFree } from './guess.ts'
 import { eventDay, moveEvent, nextTurn } from './event.ts'
 import { PIECE, sizeOn, tellLeft, type Rest } from './pace.ts'
 import { roundMin } from './forecast.ts'
@@ -68,6 +69,9 @@ function shutOptions(view: View, card: Card): Option[] {
   const out: Option[] = []
   const later = laterFor(view, card, view.day)
   if (later) out.push({ kind: 'later', ...later })
+  // Відміряне за здогадом скінчилось, а до вечора ще є час: одним дотиком стільки, скільки його справді лишилось.
+  const more = moreFor(view, view.day, countedOn(view, view.day) + Math.min(leftOf(view, card), 60))
+  if (more?.kind === 'more') out.push({ kind: 'more', freeMin: mostFree(view, view.day) })
   if (canFire(view)) out.push({ kind: 'fire' })
   const pay = borrowDays(view)
   if (pay.length) out.push({ kind: 'borrow', payDays: pay })

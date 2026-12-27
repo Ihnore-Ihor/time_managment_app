@@ -180,6 +180,7 @@ spacing: { xs: 4px, sm: 8px, md: 14px, lg: 20px, xl: 32px }
 | метр, Майстер, Опора | ruler, the shipwright, Mainstay |
 | не влазить | doesn't fit |
 | Мало сил, Досить на сьогодні | Low energy, Enough for today |
+| час на справи; пари, робота (не «вільний час» і не «інша робота»: ці назви не зрозуміли) | time for tasks; classes, job |
 | Кістка в горлі | A bone in the throat |
 | Пробне плавання | Sea trial |
 | подія, строк, нагадати, сповіщення | event, deadline, remind, notifications |

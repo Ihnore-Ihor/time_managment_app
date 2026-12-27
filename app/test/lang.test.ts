@@ -55,7 +55,8 @@ test('англійські дні, дати й час', () => {
   expect(days.map(d => tillDay(d, now))).toEqual(['was due yesterday', 'by tonight', 'by tomorrow', 'by Friday', 'by January 3'])
   expect(days.map(d => dueWord(d, now))).toEqual(['overdue', 'due today', 'due tomorrow', 'due Friday', 'due January 3'])
   expect([toDay('2026-12-25', now), untilDay('2026-12-25', now), plainDay('2027-01-03', now)]).toEqual(['for Friday', 'until Friday', 'January 3'])
-  expect(capReason('usual', 240)).toBe(`A usual day: 4 h, that's 70% of your free time`)
+  expect(capReason('usual', 240)).toBe(`A usual day: 4 h, that's 70% of your time for tasks`)
+  expect(capReason('guess', 170, 240)).toBe('You have about 4 h for tasks. 2 h 50 min goes into the plan, and the rest is left for surprises')
 })
 test('приблизний час обома мовами', () => {
   const d = '2026-12-26', spans: [string, string, string, string][] = [

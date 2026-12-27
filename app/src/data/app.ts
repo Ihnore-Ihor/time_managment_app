@@ -1,8 +1,8 @@
 /** Стан програми й усі дії людини. Екрани лише показують знімок і кличуть методи звідси. */
 import {
-  accept, another, apply, borrow, capacityOf, closeDay, dayBroke, dayRec, dayState, endOf, finish, fixSession, forecastOf, forgotten, goalOf, laterDay, leftOf, letGo,
+  accept, another, apply, borrow, capacityOf, closeDay, dayBroke, dayRec, dayState, endOf, finish, fixSession, forecastOf, forgotten, freeToday, goalOf, laterDay, leftOf, letGo,
   look, lowPower, newCard, newDirection, newGoal, openDay, opponent, place, placementId, powerBack, reopen, restore, running, said, sleep, sleepGoal, start, staysAwake, stop, stuckBecause,
-  calendarDay, clockOf, eventDay, eventEnd, isAhead, later, morningItems, setBell, setEvent, swap, timer, tomorrowBell, undo, waitFor, weekOf, weekState, welcome, cut, addDays, placeMany, noteDone, deadlines, liveCards, scoreOf, setToday,
+  calendarDay, clockOf, eventDay, eventEnd, isAhead, later, morningItems, setBell, setEvent, swap, timer, tomorrowBell, undo, waitFor, weekOf, weekState, welcome, cut, addDays, placeMany, noteDone, deadlines, liveCards, scoreOf, setOutside, setToday,
   answered, around, askAbout, asks, estimated, hazeAsk, isNews, link, notYet, scout, soon, tell, waitOn,
   askLeft, awayHits, comeBack, enough, firstPace, firstTurn, metToday, partly, setPace, tellLeft,
   type Ask, type Card, type Change, type Clock, type Day, type Direction, type Finished, type Goal, type Happening, type Id, type Min, type Move, type Now, type Option, type Outcome, type Pace, type Pick, type Repeat, type Rest, type Rough, type Said, type Span, type StuckWhy, type View, type World,
@@ -686,6 +686,13 @@ export class App {
         if (r.ok) this.landed(id)
         return
       }
+      case 'more': {
+        const c = setToday(view, o.freeMin, day)
+        this.act(c, t(`${cap(onDay(day, view.day))} на справи близько ${dur(o.freeMin)}`, `${cap(onDay(day, view.day))}: about ${dur(o.freeMin)} for tasks`))
+        if (bar.k === 'shut') this.startCard(id)
+        else this.putOn(id, { day, at, sure: true })
+        return
+      }
       case 'push': this.putOn(id, { push: true, day, at, sure: true }); return
       case 'later': this.putOn(id, { day: o.day, sure: true, ...(o.portionMin && { portionMin: o.portionMin }) }); return
       case 'borrow': this.bar({ k: 'borrow', id, day, at, payDays: o.payDays, start: bar.k === 'shut' }); return
@@ -905,17 +912,26 @@ export class App {
   }
   strong(): void { this.act(powerBack(this.view)); this.over(null) }
 
-  broke(): void {
-    const r = dayBroke(this.view)
+  /** most: скільки справ лишити. День пішов не так: дві. Просто настав вечір: усе, що влізе. */
+  broke(most?: number): void {
+    const r = dayBroke(this.view, most)
     this.act(r.changes, r.back.length ? t('Лишилось те, що справді влізе', 'Kept what really fits') : t('Усе лишається на місці', 'Everything stays put'))
     this.bar(null)
     if (r.stillDue.length) this.bar({ k: 'risk', cardIds: r.stillDue })
   }
 
-  setFreeToday(min: Min): void {
-    const c = setToday(this.view, min)
-    if (c.length) this.act(c, min ? t(`Вільного часу сьогодні ${dur(min)}`, `Free time today: ${dur(min)}`) : t('Сьогодні вихідний', 'Today is a day off'))
+  /** Час на справи саме цього дня. null: хай знову рахує програма. */
+  setFree(min: Min | null, day: Day): void {
+    const on = cap(onDay(day, this.view.day))
+    this.act(setToday(this.view, min, day), min === null ? t('Час знову рахує програма', 'The app counts the time again') : min ? t(`${on} на справи ${dur(min)}`, `${on}: ${dur(min)} for tasks`) : t(`${on} вихідний`, `${on} is a day off`))
   }
+  /** Пари скасували або робота забрала більше: час на справи зсувається сам. */
+  setOutside(min: Min, day: Day): void {
+    const view = this.view, c = setOutside(view, min, day)
+    if (!c.length) return
+    this.act(c, t(`${cap(onDay(day, view.day))} на справи близько ${dur(freeToday(this.after(c), day))}`, `${cap(onDay(day, view.day))}: about ${dur(freeToday(this.after(c), day))} for tasks`))
+  }
+  private after(c: readonly Change[]): View { return look(apply(this.view.world, c), this.view.now) }
 
   endDay(): void {
     const { changes } = closeDay(this.view)

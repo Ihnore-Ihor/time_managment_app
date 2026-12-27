@@ -305,7 +305,7 @@ input[type=checkbox]:checked { background: linear-gradient(currentColor, current
 .one-card { display: grid; gap: 4px; min-height: 84px; align-content: center; padding: 14px 18px; background: #ddd6c1 var(--fibre); color: #17272d; clip-path: polygon(0 3px, 60% 0, 100% 4px, calc(100% - 4px) 100%, 3px calc(100% - 3px)); }
 .one-card b { font: 700 22px/1.12 var(--head); }
 .none:is(button) { background: #24505c; color: #f3ecd8; } button.txt { min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
-.eve, .launch, .start { position: absolute; left: 0; right: 0; bottom: 0; z-index: 30; max-height: 100%; overflow: auto; padding: 90px 20px max(28px, var(--sab)); color: #f3ecd8; background: linear-gradient(transparent, rgb(6 14 18 / .9) 90px); display: grid; gap: 10px; align-content: end; }
+.eve, .launch, .start { position: absolute; left: 0; right: 0; bottom: 0; z-index: 30; max-height: 100%; overflow: auto; padding: 90px 20px max(28px, var(--sab)); color: #f3ecd8; background: linear-gradient(transparent, rgb(6 14 18 / .9) 90px); display: grid; gap: 10px; align-content: safe end; }
 .eve > *, .launch > * { max-width: 620px; }
 .eve:focus, .launch:focus, .stuck:focus, .focus:focus, .low-box:focus, [data-first]:focus { outline: none; }
 .eve h2 { font-size: 36px; }

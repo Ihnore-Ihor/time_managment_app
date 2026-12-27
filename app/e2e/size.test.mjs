@@ -52,7 +52,7 @@ test('телефон: одна справа на кожен спосіб від�
     await ask(p, 'Горище')
     await hit(p, bar(p).getByRole('button', { name: 'Не знаю візьму 45 хв' }))
     assert.deepEqual([await said(p, 'Горище'), await onDay(p)], [[null, null], ['Горище']])
-    await saved(p); await p.reload(); await p.waitForFunction(() => window.plavnyk?.view)
+    await saved(p); await p.reload(); await p.waitForSelector('#app')
     await data(p, a => { const c = Object.values(a.db.world().cards).find(c => c.title === 'Горище'); a.toWater(c.id); a.putOn(c.id) })
     assert.deepEqual(await onDay(p), ['Горище'])
   })

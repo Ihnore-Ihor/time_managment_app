@@ -148,13 +148,15 @@ export function askWords(world: World, ask: Ask, now: Day): [string, string] {
   }
 }
 
-/** Чому метр сьогодні саме такий. */
-export function capReason(why: CapWhy, min: Min): string {
+/** Чому метр сьогодні саме такий. onHand: скільки всього часу на справи; fewer: пар і роботи того дня менше, ніж завжди. */
+export function capReason(why: CapWhy, min: Min, onHand: Min = 0, fewer = true): string {
   const h = dur(min), less = t(`мінус ${dur(-min)}`, `minus ${dur(-min)}`)
   switch (why) {
-    case 'usual': return t(`Звичайний день: ${h}, це 70 % вільного часу`, `A usual day: ${h}, that's 70% of your free time`)
-    case 'today': return t(`Сьогодні вільного часу інакше, 70 % від нього це ${h}`, `Your free time is different today, and 70% of it is ${h}`)
-    case 'outside': return t(`${h}, бо решту дня забирає інша робота`, `${h}, because other work takes the rest of the day`)
+    case 'usual': return t(`Звичайний день: ${h}, це 70 % часу на справи`, `A usual day: ${h}, that's 70% of your time for tasks`)
+    case 'guess': return t(`На справи є близько ${dur(onHand)}. У план іде ${h}, решта лишається на несподіване`, `You have about ${dur(onHand)} for tasks. ${h} goes into the plan, and the rest is left for surprises`)
+    case 'moved': return t(`Пар чи роботи цього дня ${fewer ? 'менше' : 'більше'}, ніж завжди, тож на справи є близько ${dur(onHand)}. У план іде ${h}`, `There's ${fewer ? 'less' : 'more'} class or work time than usual this day, so you have about ${dur(onHand)} for tasks. ${h} goes into the plan`)
+    case 'today': return t(`Час на справи цього дня уточнено, 70 % від нього це ${h}`, `The time for tasks was set just for this day, and 70% of it is ${h}`)
+    case 'outside': return t(`${h}, бо решту дня забирають пари чи робота`, `${h}, because classes or your job take the rest of the day`)
     case 'max': return t(`${h}: разом за тиждень виходить не більше 48 годин`, `${h}: that keeps the week within 48 hours in all`)
     case 'run': return t(`Шість робочих днів поспіль, тож сьогодні вихідний. До ${h} можна без питань`, `Six working days in a row, so today is a day off. Up to ${h} is fine, no questions asked`)
     case 'rest': return t(`Вихідний. До ${h} можна без питань`, `Day off. Up to ${h} is fine, no questions asked`)

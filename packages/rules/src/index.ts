@@ -10,12 +10,13 @@ export {
   type Stage, type View,
 } from './view.ts'
 export {
-  capacityOf, countedOn, dayState, homeOn, kindOf, loadOf, needOn, outsideOf, overOf, usualFree, weekHours,
+  capacityOf, countedOn, dayState, freeOn, homeOn, kindOf, loadOf, needOn, outsideOf, overOf, unsaidFree, usualFree, weekHours,
   type Capacity, type CapWhy, type DayKind, type DayState, type Level, type OnDay,
 } from './capacity.ts'
+export { eveningOf, guessOf, guessOn, isAuto, isGuess, mostFree, savedFree, tillEvening, type Guess } from './guess.ts'
 export {
   accept, another, awayHits, borrow, borrowDays, canFire, closeDay, coldStart, dayBroke, doneInWeek, endOf, isEasy, laterDay, lowPower, openDay, pickOne, place, placeMany, placementId,
-  canSetToday, freeToday, powerBack, pressing, proposeDay, scoreOf, setEvent, setToday, swap, takeOff, todayParts, type DayEnd, type Option, type Outcome, type Pick, type PlaceAsk, type Reason,
+  canSetOutside, canSetToday, freeToday, powerBack, pressing, proposeDay, scoreOf, setEvent, setOutside, setToday, swap, takeOff, todayParts, type DayEnd, type Option, type Outcome, type Pick, type PlaceAsk, type Reason,
 } from './day.ts'
 export {
   cut, enough, finish, fixSession, forgotten, joinBack, keep, letGo, noteDone, partly, reopen, restore, restUntil, SAID, sleep, smaller, start, started,

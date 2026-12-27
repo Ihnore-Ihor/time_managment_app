@@ -13,15 +13,17 @@ after(async () => { await b?.close(); await site?.stop() })
 /** Приклад складено двома мовами: та сама справа, інша назва. */
 const byTitle = (...t) => `Object.values(plavnyk.db.world().cards).find(c => ${JSON.stringify(t)}.some(t => c.title.startsWith(t))).id`
 const goal = (...t) => `Object.values(plavnyk.db.world().goals).find(g => ${JSON.stringify(t)}.includes(g.title)).id`
+/** Людина не знає свого часу, рахує програма; у будні ще й пари. */
+const COUNTS = `plavnyk.act([{ table: 'me', id: 'me', set: { auto: [0, 1, 2, 3, 4, 5, 6], outside: [300, 300, 0, 300, 300, 0, 0] } }]);`
 const SCREENS = {
   'день': '', 'справа': `plavnyk.select(${byTitle('Полагодити', 'Fix the table')})`, 'вода': `plavnyk.go('sea')`, 'верф': `plavnyk.go('yard')`, 'гавань': `plavnyk.go('yard'); plavnyk.set({ boat: 'harbour' })`,
   'відсік': `plavnyk.go('yard'); plavnyk.set({ sec: Object.values(plavnyk.db.world().directions).find(d => ['Текст', 'Text'].includes(d.title)).id })`,
   'не влазить': `{ const id = ${byTitle('Анімація', 'Running animation')}; plavnyk.edit(id, { estimateMin: 180 }); plavnyk.putOn(id, { sure: true }); plavnyk.bar({ ...plavnyk.ui.bar, open: true }) }`,
   'скільки забере': `plavnyk.putOn(${byTitle('Квитки', 'Tickets home')})`, ...Object.fromEntries(['приблизно', 'свій час'].map((name, i) => [`скільки забере, ${name}`, `plavnyk.putOn(${byTitle('Квитки', 'Tickets home')}); setTimeout(() => document.querySelectorAll('.tc-bar .how button')[${i}].click(), 60)`])), 'розпил': `plavnyk.bar({ k: 'cut', id: ${byTitle('Написати вступ', 'Write the intro')}, place: false })`, 'зроблено': `plavnyk.finishCard(${byTitle('Полагодити', 'Fix the table')})`,
-  'дні': `plavnyk.bar({ k: 'days' })`, 'чому стільки': `plavnyk.bar({ k: 'why' })`, 'таймер': `plavnyk.startCard(${byTitle('Написати вступ', 'Write the intro')})`, 'мало сил': 'plavnyk.tired()', 'вечір': 'plavnyk.endDay()',
+  'дні': `plavnyk.bar({ k: 'days' })`, 'чому стільки': `plavnyk.bar({ k: 'why' })`, 'чому стільки, рахує програма': `${COUNTS} plavnyk.bar({ k: 'why' })`, 'вечір близько': `${COUNTS} plavnyk.act([{ table: 'me', id: 'me', set: { endsAt: null } }]); jump(10 * 3600e3); plavnyk.present(); setTimeout(() => jump(-10 * 3600e3), 200)`, 'таймер': `plavnyk.startCard(${byTitle('Написати вступ', 'Write the intro')})`, 'мало сил': 'plavnyk.tired()', 'вечір': 'plavnyk.endDay()',
   'кістка в горлі': `plavnyk.over({ k: 'stuck', id: ${byTitle('Полагодити', 'Fix the table')} })`, 'розбір': `plavnyk.over({ k: 'sort' })`, 'докладно': `plavnyk.over({ k: 'card', id: ${byTitle('Написати вступ', 'Write the intro')} })`,
   'докладно, проміжок': `{ const id = ${byTitle('Написати вступ', 'Write the intro')}; plavnyk.edit(id, { estimateMin: 105, estimateRange: { from: 60, to: 180 } }); plavnyk.over({ k: 'card', id }) }`,
-  'ціль': `plavnyk.over({ k: 'goal', id: ${goal('Диплом', 'Thesis')} })`, 'огляд': `plavnyk.over({ k: 'review' })`, 'налаштування': `plavnyk.over({ k: 'settings' })`, 'допомога': `plavnyk.over({ k: 'help' })`,
+  'ціль': `plavnyk.over({ k: 'goal', id: ${goal('Диплом', 'Thesis')} })`, 'огляд': `plavnyk.over({ k: 'review' })`, 'налаштування': `plavnyk.over({ k: 'settings' })`, 'налаштування, рахує програма': `${COUNTS} plavnyk.over({ k: 'settings' }); setTimeout(() => document.querySelector('.hours').scrollIntoView(), 60)`, 'допомога': `plavnyk.over({ k: 'help' })`,
   'знайомство': 'plavnyk.demo(false)', 'знайомство, час': `plavnyk.demo(false); setTimeout(() => document.querySelector('.start .act.main').click(), 40)`,
   'знайомство, думки': `plavnyk.demo(false); setTimeout(() => document.querySelector('.start .act.main').click(), 40); setTimeout(() => document.querySelector('.start .act.main').click(), 110)`,
   'плавання, думка': 'plavnyk.learn(0)', 'плавання, не влазить': `plavnyk.learn(2); plavnyk.putOn('l:bag', { sure: true })`, 'плавання, верф': 'plavnyk.learn(4)', 'плавання, кінець': 'plavnyk.learn(6); plavnyk.chapter(7, true)',

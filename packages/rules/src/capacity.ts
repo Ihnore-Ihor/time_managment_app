@@ -1,6 +1,7 @@
 import { addDays, daysBetween, instantOf, weekday, weekOf } from './time.ts'
 import { dayRec, energyOf, isHome, weekRec } from './world.ts'
 import { isLong } from './event.ts'
+import { guessOn, isAuto, savedFree, tillEvening } from './guess.ts'
 import { leftOf, running, spentOn, workedOn, type View } from './view.ts'
 import type { Card, Day, Id, Min } from './types.ts'
 
@@ -8,7 +9,7 @@ const r5 = (m: Min): Min => Math.max(0, Math.round(m / 5) * 5)
 
 export type DayKind = 'work' | 'rest' | 'off'
 /** Чому сьогодні саме стільки. Програма має вміти це пояснити. */
-export type CapWhy = 'usual' | 'today' | 'outside' | 'max' | 'run' | 'fire' | 'borrowed' | 'rest' | 'off' | 'quiet' | 'yesterday' | 'low' | 'evening'
+export type CapWhy = 'usual' | 'guess' | 'moved' | 'today' | 'outside' | 'max' | 'run' | 'fire' | 'borrowed' | 'rest' | 'off' | 'quiet' | 'yesterday' | 'low' | 'evening'
 
 export interface Capacity {
   day: Day
@@ -48,7 +49,9 @@ export function tooLongRun(view: View, day: Day): boolean {
     const rec = dayRec(view.world, d)
     if (rec.kind === 'rest' || isOff(view, d)) return false
     if (rec.borrowed && rec.paidOn && rec.paidOn >= day) return false // відпочинок уже призначено
-    if (workedOn(view, d) - homeOn(view, d) <= (rec.kind === null && usualFree(view, d) <= 0 ? view.limits.restMin : 15)) return false
+    // Хто не знає свого часу наперед, той і вихідних не назве: там відпочинком є день, легкий, як вихідний.
+    const light = isAuto(view, d) || rec.kind === null && usualFree(view, d) <= 0
+    if (workedOn(view, d) - homeOn(view, d) <= (light ? view.limits.restMin : 15)) return false
   }
   return true
 }
@@ -107,12 +110,30 @@ export function weekHours(view: View, day: Day = view.day): { min: Min; level: '
   return { min, level: min > view.limits.weekRed ? 'red' : min > view.limits.weekAll ? 'high' : 'ok' }
 }
 
+/** Вільний час такого дня: зі слів людини, за зміною або за оцінкою програми. */
 export function usualFree(view: View, day: Day): Min {
-  const wd = weekday(day)
   const shift = shiftOf(view, day)
   if (shift) return shift.free
-  return view.world.me.free?.[wd] ?? (wd < 5 ? view.limits.freeWork : 0)
+  return isAuto(view, day) ? guessOn(view, day) : savedFree(view, weekday(day))
 }
+
+/**
+ * Вільний час саме цього дня. Скасовані пари чи зміна додаються до нього самі: день від цього не довшає, зайнятого
+ * стає рівно на стільки менше. Довшим за guessMax такий день не робимо, більше може сказати лише людина.
+ */
+export function freeOn(view: View, day: Day): Min {
+  return dayRec(view.world, day).free ?? unsaidFree(view, day)
+}
+
+/** Те саме, якби про цей день людина нічого не казала. */
+export function unsaidFree(view: View, day: Day): Min {
+  const usual = usualFree(view, day)
+  if (usual <= 0) return view.limits.freeWork
+  return Math.max(view.limits.freeStep, Math.min(usual + movedOn(view, day), Math.max(usual, view.limits.guessMax)))
+}
+
+/** На скільки менше того дня пар і роботи, ніж завжди. Від'ємне: більше. */
+const movedOn = (view: View, day: Day): Min => (isOff(view, day) ? 0 : usualOutside(view, day) - outsideOf(view, day))
 
 /** Межа без поправок на вчора, втому й вечір. */
 function base(view: View, day: Day): { min: Min; why: CapWhy; home: Min } {
@@ -122,10 +143,10 @@ function base(view: View, day: Day): { min: Min; why: CapWhy; home: Min } {
   // У вихідний побуту вміщається стільки ж, скільки в звичайний день; роботи лише restMin.
   if (kind !== 'work') return { min: L.restMin, why: kind, home: kind === 'rest' ? Math.max(0, r5(L.freeWork * L.share) - L.restMin) : 0 }
   if (rec.borrowed) return { min: r5(borrowedMax(view, day) * L.share), why: 'borrowed', home: 0 }
-  const own = (rec.free ?? (usualFree(view, day) || L.freeWork)) * L.share
+  const own = freeOn(view, day) * L.share
   const room = squeeze(view, day, own)
   if (r5(room) < r5(own)) return { min: r5(room), why: outsideOf(view, day) > 0 ? 'outside' : 'max', home: r5(own) - r5(room) }
-  return { min: r5(own), why: rec.free !== null ? 'today' : 'usual', home: 0 }
+  return { min: r5(own), why: rec.free !== null ? 'today' : movedOn(view, day) ? 'moved' : isAuto(view, day) ? 'guess' : 'usual', home: 0 }
 }
 
 /** Позичений день не довший за 8 годин і за 11 разом із роботою поза програмою. */
@@ -197,10 +218,14 @@ export function capacityOf(view: View, day: Day = view.day): Capacity {
   if (day === view.day && endsAt !== null) {
     const left = (instantOf(day, endsAt, view.now.zone, view.world.me.dayStartMin) - view.now.at) / 60_000
     cutTo('evening', countedOn(view, day) + Math.max(0, left) * L.share)
+  } else if (day === view.day && isAuto(view, day)) {
+    // Години завершення ніхто не називав, тож вечір лише вкорочує план і нічого не замикає: пів години лишається завжди.
+    cutTo('evening', countedOn(view, day) + Math.max(L.freeStep, tillEvening(view) * L.share))
   }
   const left = pushesLeft(view, day)
   const ceil = rec.borrowed ? Math.max(min, r5(borrowedMax(view, day)))
-    : kind === 'work' && !rec.low && left > 0
+    // Поки число лише здогад, перебирати нема чого: замість «понад метр» людина каже, що часу більше.
+    : kind === 'work' && !rec.low && left > 0 && (rec.free !== null || !isAuto(view, day))
       ? Math.max(min, Math.min(r5(min * L.ceil), Math.max(L.crumbs, L.dayAllMax - outsideOf(view, day)))) : min
   return { day, kind, min, ceil, homeMin: homeRoom(view, day), pushesLeft: left, parts }
 }

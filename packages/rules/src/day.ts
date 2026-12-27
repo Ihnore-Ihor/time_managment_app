@@ -1,7 +1,8 @@
 import { roundMin } from './forecast.ts'
 import {
-  capacityOf, countedOn, dayState, kindOf, levelOf, loadOf, needOn, usualFree, type Level,
+  capacityOf, countedOn, dayState, freeOn, kindOf, levelOf, loadOf, needOn, outsideOf, usualFree, type Level,
 } from './capacity.ts'
+import { guessOf, isAuto, mostFree } from './guess.ts'
 import { calendarDay, endTrips, eventDay, eventDays, eventEnd, isAhead, isEventOn, isLong, moveEvent, rollEvents } from './event.ts'
 import { firstPace, isPaceDay, metToday, paceState, PIECE, portionOf, sizeOn } from './pace.ts'
 import { fixedTurns, onDays, perWeek, rollRepeats } from './turns.ts'
@@ -22,6 +23,8 @@ export type Option =
   | { kind: 'cut' }
   /** Робити потроху: сьогодні стільки, решта розійдеться по днях до строку. */
   | { kind: 'pace'; portionMin: Min; days: number }
+  /** Вільний час дня був лише здогадом програми, а його більше: стільки. */
+  | { kind: 'more'; freeMin: Min }
   /** Все одно взяти; завтра межа менша на стільки. */
   | { kind: 'push'; tomorrowLessMin: Min }
   /** Покласти на найближчий день, де є місце. */
@@ -196,6 +199,8 @@ export function optionsFor(view: View, card: Card, day: Day, portionMin: Min | n
   if (room >= 15 && leftOf(view, card) > room) out.push({ kind: 'bite', portionMin: Math.floor(room / 5) * 5 })
   const later = laterFor(view, card, day)
   if (later) out.push({ kind: 'later', ...later })
+  const more = moreFor(view, day, load.loadMin)
+  if (more) out.push(more)
   if (cap.ceil > cap.min && load.loadMin <= cap.ceil + TOLERANCE) {
     out.push({ kind: 'push', tomorrowLessMin: Math.max(5, need) })
   }
@@ -207,6 +212,18 @@ export function optionsFor(view: View, card: Card, day: Day, portionMin: Min | n
   // Строк сьогодні чи завтра: «потім» не є виходом, тож іде останнім.
   if (urgent) out.sort((a, b) => Number(a.kind === 'later') - Number(b.kind === 'later'))
   return out
+}
+
+/**
+ * «Сьогодні часу більше»: лише для дня, чий вільний час рахувала програма. Не більше, ніж лишилось до вечора, і лише якщо
+ * цього справді вистачить: борг за вчора чи тихий тиждень такою відповіддю не обійти.
+ */
+export function moreFor(view: View, day: Day, needMin: Min): Option | null {
+  if (!isAuto(view, day) || kindOf(view, day) !== 'work') return null
+  const step = view.limits.freeStep, freeMin = Math.max(freeOn(view, day) + step, Math.ceil(needMin / view.limits.share / step - 0.2) * step)
+  const said = setToday(view, freeMin, day)
+  if (freeMin > mostFree(view, day) || !said.length) return null
+  return capacityOf(look(apply(view.world, said), view.now), day).min + TOLERANCE >= needMin ? { kind: 'more', freeMin } : null
 }
 
 /** «Потроху» як вихід: велика справа, до строку якої є ще хоч два робочі дні, а сьогоднішня частка влазить. */
@@ -317,26 +334,41 @@ export function canFire(view: View): boolean {
   return used < view.limits.firesPer7
 }
 
-/** Вільний час саме сьогодні: сказаний зранку, інакше звичний. У вихідний 0. */
-export const freeToday = (view: View): Min =>
-  kindOf(view, view.day) !== 'work' ? 0 : dayRec(view.world, view.day).free ?? (usualFree(view, view.day) || view.limits.freeWork)
+/** Вільний час саме цього дня (типово сьогодні): сказаний, інакше звичний чи порахований. У вихідний 0. */
+export const freeToday = (view: View, day: Day = view.day): Min => (kindOf(view, day) !== 'work' ? 0 : freeOn(view, day))
 
 /**
- * Чи можна тепер сказати, що сьогодні вільно стільки. Після початку роботи лише менше.
+ * Чи можна тепер сказати, що того дня вільно стільки. Наперед можна що завгодно, після початку роботи лише менше.
  * Вихідним почате теж не стане: його дві години бувають довші за короткий день.
+ * Виняток: день, чий час рахувала програма. Він не обіцянка людини, а здогад, тож поправити його можна й у більший бік,
+ * але не далі за вечір і не з найсуворішою межею.
  */
-export function canSetToday(view: View, freeMin: Min): boolean {
+export function canSetToday(view: View, freeMin: Min, day: Day = view.day): boolean {
+  if (day !== view.day) return day > view.day
   const now = freeToday(view)
-  return workedOn(view, view.day) <= 0 || freeMin === now || (freeMin < now && freeMin > 0)
+  if (workedOn(view, day) <= 0 || freeMin === now || (freeMin < now && freeMin > 0)) return true
+  return freeMin > now && isAuto(view, day) && now > 0 && view.limits.pushesPer7 > 0 && freeMin <= mostFree(view, day)
 }
 
+/** Скільки вільних хвилин є саме цього дня. null: забути сказане, хай буде як завжди чи як порахує програма. */
+export function setToday(view: View, freeMin: Min | null, day: Day = view.day): Change[] {
+  const free = freeMin === null ? null : Math.max(0, freeMin), said: Change[] = [{ table: 'days', id: day, set: { free } }]
+  return canSetToday(view, free ?? freeToday(look(apply(view.world, said), view.now), day), day) ? said : []
+}
+
+/** Після початку роботи пар може стати лише менше, якщо вільний час уже назвали: інакше туди й назад додавало б годин. */
+export const canSetOutside = (view: View, min: Min, day: Day = view.day): boolean =>
+  day > view.day || day === view.day && (workedOn(view, day) <= 0 || min <= outsideOf(view, day) || dayRec(view.world, day).free === null)
+
 /**
- * Скільки вільних хвилин є саме сьогодні. Зменшити можна будь-коли,
- * збільшити лише до початку роботи: увечері межу не відсувають.
+ * Пар чи роботи саме цього дня стільки. Різниця переходить у вільний час, тож день разом не довшає, і це можна сказати
+ * й посеред дня: час справді звільнився, а не «хочу ще».
  */
-export function setToday(view: View, freeMin: Min): Change[] {
-  if (!canSetToday(view, freeMin)) return []
-  return [{ table: 'days', id: view.day, set: { free: Math.max(0, freeMin) } }]
+export function setOutside(view: View, min: Min, day: Day = view.day): Change[] {
+  if (!canSetOutside(view, min, day)) return []
+  const { free } = dayRec(view.world, day), L = view.limits
+  const next = free && Math.max(L.freeStep, Math.min(free + outsideOf(view, day) - min, Math.max(free, L.guessMax)))
+  return [{ table: 'days', id: day, set: { outside: Math.max(0, min), ...(free ? { free: next } : {}) } }]
 }
 
 export type Reason = 'event' | 'due' | 'pace' | 'rhythm' | 'leftover' | 'started' | 'focus' | 'freed' | 'span' | 'soon' | 'goal' | 'pull' | 'old' | 'any'
@@ -607,7 +639,7 @@ export function powerBack(view: View): Change[] {
  * «День пішов не так». Лишається те, що справді влізе в решту дня: спершу строк, далі найважливіше.
  * Решта йде назад і не рахується поверненням: справи не винні.
  */
-export function dayBroke(view: View): { changes: Change[]; keep: Id[]; back: Id[]; stillDue: Id[] } {
+export function dayBroke(view: View, most = 2): { changes: Change[]; keep: Id[]; back: Id[]; stillDue: Id[] } {
   const cap = capacityOf(view)
   let room = cap.min - countedOn(view, view.day)
   const live = running(view.world)
@@ -619,7 +651,7 @@ export function dayBroke(view: View): { changes: Change[]; keep: Id[]; back: Id[
   for (const c of open) {
     const need = Math.max(0, c.costMin - c.workedMin)
     if (isEventOn(view.world, view.world.cards[c.cardId]!, view.day)) { keep.push(c.cardId); room -= need; continue }
-    if ((need <= room + TOLERANCE || c.s >= 1000) && keep.length < 2) { keep.push(c.cardId); room -= need } else back.push(c.cardId)
+    if ((need <= room + TOLERANCE || c.s >= 1000) && keep.length < most) { keep.push(c.cardId); room -= need } else back.push(c.cardId)
   }
   const stillDue = back.filter(id => { const c = view.world.cards[id]!; return dueMatters(view, c) && c.due! <= view.day })
   return { changes: back.flatMap(id => takeOff(view, id, 'broke')), keep, back, stillDue }
@@ -670,7 +702,8 @@ function whyNight(view: View, day: Day): OffWhy {
  */
 export function openDay(view: View): Change[] {
   const changes: Change[] = []
-  if (!dayRec(view.world, view.day).seen) changes.push({ table: 'days', id: view.day, set: { seen: true } })
+  const rec = dayRec(view.world, view.day), guess = isAuto(view, view.day) && rec.guess === null ? guessOf(view, weekday(view.day)).min : null
+  if (!rec.seen || guess !== null) changes.push({ table: 'days', id: view.day, set: { seen: true, ...(guess !== null && { guess }) } })
   for (const [day, list] of view.byDay) {
     if (day >= view.day) continue
     for (const p of list) {
