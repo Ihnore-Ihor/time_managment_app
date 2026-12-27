@@ -93,28 +93,21 @@ function parseBackup(text: string): Rec[] {
 }
 
 /**
- * Повернути дані з файла.
- *
- * - `merge`: для кожного поля перемагає новіше, хай де воно лежить. Нічого не
- *   губиться. Це звичайний шлях: новий пристрій, перенесення між людьми.
- *   Якщо час у файлі неможливий (мітка з майбутнього), лишається те, що є тут.
- * - `restore`: усе, що є у файлі, стає таким, як у файлі, навіть якщо згодом
- *   його змінили чи видалили. Записи, яких у файлі немає, лишаються.
- *   Для випадку «я щось наплутав, поверни, як було».
+ * Додати дані з файла: для кожного поля перемагає новіше, хай де воно лежить, тож нічого не губиться.
+ * Якщо час у файлі неможливий (мітка з майбутнього), лишається те, що є тут.
+ * «Повернути, як у файлі» робить `backTo` у правилах: там відомо, що вже прожито.
  *
  * Файл перевіряється весь ще до першої зміни.
  */
 export async function importBackup<S extends Schema>(
   store: Store<S>,
   text: string,
-  mode: "merge" | "restore" = "merge",
 ): Promise<ImportResult> {
   const records = parseBackup(text);
   const mine = new Map<string, Rec>();
   for (const record of store.allRecords()) mine.set(`${record.c}/${record.i}`, record);
 
   const now = store.now();
-  const stamp = store.clock.tick();
   const incoming: Rec[] = [];
   let added = 0;
   let changed = 0;
@@ -124,23 +117,13 @@ export async function importBackup<S extends Schema>(
     const fields: Rec["f"] = {};
     for (const [name, field] of Object.entries(record.f)) {
       const have = current?.f[name];
-      if (have?.v === field.v && (mode === "restore" || have.s >= field.s)) continue;
-      if (mode === "restore" && current) fields[name] = { v: field.v, s: stamp };
+      if (have?.v === field.v && have.s >= field.s) continue;
       // Мітка з майбутнього: годинник того пристрою поспішав, і справжнього часу вже не дізнатися.
       // Тому таке поле лише заповнює порожнє місце, а наявного не перекриває.
-      else if (stampMs(field.s) > now) {
+      if (stampMs(field.s) > now) {
         if (!have) fields[name] = { v: field.v, s: packStamp(now, 0, stampNode(field.s)) };
       }
       else if (!have || field.s > have.s) fields[name] = field;
-    }
-    if (mode === "restore" && current) {
-      // Видалене після копії повертається, навіть якщо сама картка не мінялася.
-      const deleted = current.f["deleted"];
-      if (deleted?.v === "true" && record.f["deleted"]?.v !== "true") fields["deleted"] = { v: "false", s: stamp };
-      // А видалене й тут, і у файлі лишається видаленим, хоч поля й мають новішу мітку.
-      if (record.f["deleted"]?.v === "true" && Object.keys(fields).length > 0) {
-        fields["deleted"] = { v: "true", s: stamp };
-      }
     }
     if (current) {
       const quiet = store.quietOf(record.c);

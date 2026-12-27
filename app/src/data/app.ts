@@ -1,12 +1,12 @@
 /** Стан програми й усі дії людини. Екрани лише показують знімок і кличуть методи звідси. */
 import {
-  accept, another, apply, borrow, capacityOf, closeDay, dayBroke, dayRec, dayState, endOf, finish, fixSession, forecastOf, forgotten, freeToday, goalOf, laterDay, leftOf, letGo,
+  accept, another, apply, backTo, borrow, capacityOf, closeDay, dayBroke, dayRec, dayState, endOf, finish, fixSession, forecastOf, forgotten, freeToday, goalOf, goBack, laterDay, leftOf, letGo,
   look, lowPower, newCard, newDirection, newGoal, openDay, opponent, place, placementId, powerBack, releaseGoal, reopen, aboard, launchGoal, restore, resumeTrips, running, said, sleep, sleepGoal, start, staysAwake, stop, stuckBecause,
-  calendarDay, clockOf, eventDay, eventEnd, isAhead, isLive, later, morningItems, nextLess, payDayOf, setBell, setEvent, swap, timer, tomorrowBell, undo, waitFor, weekOf, weekState, welcome, woken, cut, addDays, placeMany, noteDone, deadlines, liveCards, scoreOf, setOutside, setToday,
+  calendarDay, clockOf, eventDay, eventEnd, isAhead, isLive, later, morningItems, nextLess, payDayOf, setBell, setEvent, swap, timer, tomorrowBell, undo, waitFor, wayBack, weekOf, weekState, welcome, woken, cut, addDays, placeMany, noteDone, deadlines, liveCards, scoreOf, setOutside, setToday,
   answered, around, askAbout, asks, estimated, hazeAsk, isNews, link, notYet, scout, soon, tell, waitOn,
   order, setBefore, setGap, untie,
   askLeft, awayHits, comeBack, enough, firstPace, firstTurn, metToday, partly, setPace, tellLeft,
-  type Ask, type Card, type Change, type Clock, type Day, type Direction, type Finished, type Goal, type Happening, type Id, type Min, type Move, type Now, type Option, type Outcome, type Pace, type Pick, type Repeat, type Rest, type Rough, type Said, type Span, type StuckWhy, type View, type World,
+  type Ask, type Card, type Change, type Clock, type Day, type Direction, type Finished, type Goal, type Happening, type Id, type Min, type Ms, type Move, type Now, type Option, type Outcome, type Pace, type Pick, type Repeat, type Rest, type Rough, type Said, type Span, type StuckWhy, type View, type Way, type World,
 } from '@app/rules'
 import { newId } from '@app/sync'
 import { useSyncExternalStore } from 'react'
@@ -88,6 +88,8 @@ export type Over =
   | { k: 'goal'; id: Id | null }
   /** Перед тим, як приспати ціль, у якій є справи з власною датою. */
   | { k: 'nap'; id: Id }
+  /** Що зміниться, якщо повернути все, як у файлі копії. stale: інші пристрої могли змінити щось, чого тут ще немає. */
+  | { k: 'back'; at: Ms | null; file: World; stale: boolean }
   /** Перед спуском: у човні ще є незроблене. */
   | { k: 'aboard'; id: Id }
   | { k: 'forgot'; id: Id }
@@ -443,6 +445,30 @@ export class App {
     if (u.draft) this.ring({ t: 'draft', draft: u.draft })
     this.slip(t('Повернуто', 'Undone'), false)
     sound.play('turn')
+  }
+
+  /* ---------- копія ---------- */
+
+  /** Повернути все, як у файлі. Шлях назад лежить на цьому пристрої й тоді, коли рядок «Повернути» вже зник. */
+  backTo(file: World): void {
+    const view = this.view, changes = backTo(view, file), live = this.db.live
+    if (!live || !changes.length) { this.over(null); return }
+    void live.store.store.setMeta({ back: { at: view.now.at, way: wayBack(view.world, changes) } })
+    this.over(null)
+    this.act(changes, t('Усе, як у файлі', 'Everything matches the file'), { over: null })
+  }
+  /** Коли востаннє повертали з файла і що треба змінити, щоб стало, як до того. null: нема чого. */
+  before(): { at: Ms; changes: Change[] } | null {
+    const kept = this.db.live?.store.store.getMeta<{ at: Ms; way: Way[] }>('back')
+    if (!kept || this.view.now.at - kept.at > 30 * 86_400_000) return null
+    const changes = goBack(this.view.world, kept.way)
+    return changes.length ? { at: kept.at, changes } : null
+  }
+  goBack(): void {
+    const way = this.before()
+    if (!way) return
+    this.over(null)
+    this.act(way.changes, t('Усе, як було до файла', 'Back to how it was before the file'), { over: null })
   }
 
   /* ---------- місця, вибір ---------- */

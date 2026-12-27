@@ -9,7 +9,9 @@ import type { Card, Change, Check, TableName, World } from "../../rules/src/type
 import { roughOf } from "../../rules/src/forecast.ts";
 import { linksOf } from "../../rules/src/when.ts";
 import { emptyDay, emptyWeek, newCard, newDirection, newGoal, newMe, emptyWorld } from "../../rules/src/world.ts";
+import { importBackup } from "./backup.ts";
 import { CONFLICTS } from "./protocol.ts";
+import { MemoryStorage } from "./storage.ts";
 import { Store, type CollectionOptions, type Entity, type StoreChange, type StoreOptions, type Tx } from "./store.ts";
 import { count, t } from "../../lang/src/index.ts";
 import { durRange, hhmm, paceWords, repeatWords } from "../../lang/src/days.ts";
@@ -196,6 +198,14 @@ export class WorldStore {
     if (!card) this.cards.set(stored, (card = cardOf(stored)));
     return card;
   }
+}
+
+/** Світ, яким він був у файлі копії, і коли її зроблено. Даних пристрою не торкається. */
+export async function openBackup(text: string): Promise<{ at: number | null; world: World }> {
+  const store = await WorldStore.open({ storage: new MemoryStorage() });
+  await importBackup(store.store, text);
+  const at = Date.parse(String((JSON.parse(text) as { exportedAt?: unknown }).exportedAt));
+  return { at: Number.isNaN(at) ? null : at, world: store.world() };
 }
 
 /** Усі справи звичайним текстом (Markdown): щоб прочитати без програми. */
