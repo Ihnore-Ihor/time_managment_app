@@ -8,6 +8,7 @@ import {
   suggestTune, swap, takeOffDays, tell, tellLeft, timer, todayParts, undo, waitFor, waitOn, weekHours, weekState, welcome,
   type Change, type StuckWhy, type World,
 } from '../src/index.ts'
+import { emptyDay, emptyWeek } from '../src/world.ts'
 import { rng } from './kit.ts'
 
 const ZONES = ['Europe/Kyiv', 'America/New_York', 'Asia/Tokyo', 'Pacific/Auckland']
@@ -125,6 +126,9 @@ test('200 випадкових життів по 60 дій: жодна обіц�
       // «Повернути» повертає всі записи, що вже були.
       const back = apply(next, undo(w, ch))
       for (const t of ['cards', 'days', 'placements'] as const) for (const k in w[t]) assert.deepEqual(back[t][k], w[t][k])
+      assert.equal(look(back, v.now).day, v.day, '«Повернути» перенесло людину в інший день')
+      for (const k in back.days) if (!w.days[k]) assert.deepEqual(back.days[k], emptyDay(k))
+      for (const k in back.weeks) if (!w.weeks[k]) assert.deepEqual(back.weeks[k], emptyWeek(k))
       at += any([0, 1, 10, 45, 200, 900, 5000]) * 60_000
       if (r() < 0.03) zone = any(ZONES)
       let seen = sane(next, at, zone, w)
