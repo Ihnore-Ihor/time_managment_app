@@ -29,11 +29,33 @@ const monthOf = (w: string): number => { const uk = MONTHS.indexOf(w); return uk
 /** Слово перед днем: строк, день, коли робити, або частина назви. */
 const TILL = /^(до|by|until|till|due)$/, AROUND = /^(до|після|перед|by|until|till|due|after|before)$/, ON = /^(у|в|on)$/, FOR = /^(на|for)$/
 
-function dayWord(words: string[], today: Day): When | null {
-  const at = (i: number) => words.at(-1 - i)?.toLowerCase() ?? '', last = at(0)
+/** «Наступного» вівторка є днем наступного тижня, так само як «наступного тижня» є тим тижнем; «цього» є найближчим. */
+const NEXT_ONE = /^(наступн(ий|ого|ої|у|а)|next)$/, THIS_ONE = /^(ц(ей|ього|ієї|ю|я)|this|coming)$/
+/** «Через два дні», "in 3 weeks": стільки днів. «Через день» і «через два тижні» з повторенням тут не плутаємо: ритм читається раніше. */
+const AHEAD_IN: [RegExp, number][] = [[/^(день|дні|днів|days?)$/, 1], [/^(тиждень|тижні|тижнів|weeks?)$/, 7]]
+const COUNT: Record<string, number> = { один: 1, два: 2, три: 3, чотири: 4, пʼять: 5, "п'ять": 5, a: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 }
+
+/** hour: у рядку вже названо годину, тож «05.01» і «Monday» поруч із нею є днем, а не частиною назви. */
+function dayWord(words: string[], today: Day, hour = false): When | null {
+  const at = (i: number) => words.at(-1 - i)?.toLowerCase().replace(/,$/, '') ?? '', last = at(0)
   if (Object.hasOwn(NEAR, last)) return { day: addDays(today, NEAR[last]!), due: TILL.test(at(1)), used: TILL.test(at(1)) || FOR.test(at(1)) ? 2 : 1 }
   // День тижня без прийменника може бути частиною назви: «Кіно неділя».
   const wd = WD.find(([r]) => r.test(last))
+  if (wd && (NEXT_ONE.test(at(1)) || THIS_ONE.test(at(1)))) {
+    const near = addDays(today, ((wd[1] - weekday(today) + 6) % 7) + 1), day = NEXT_ONE.test(at(1)) ? addDays(today, 7 - weekday(today) + wd[1]) : near, pre = at(2)
+    return FOR.test(pre) || /^(після|перед|after|before)$/.test(pre) ? null : { day, due: TILL.test(pre), used: TILL.test(pre) || ON.test(pre) ? 3 : 2 }
+  }
+  const unit = AHEAD_IN.find(([r]) => r.test(last)), many = COUNT[at(1)] ?? (/^\d{1,2}$/.test(at(1)) ? Number(at(1)) : 0)
+  if (unit && many && /^(через|in)$/.test(at(2))) return { day: addDays(today, many * unit[1]), due: false, used: 3 }
+  if (last === 'тиждень' && at(1) === 'через') return { day: addDays(today, 7), due: false, used: 2 }
+  // «05.01», «5.01.2027». Без року й години «2.10» може бути й номером версії, тож там потрібні обидва нулі.
+  const dot = last.match(/^(\d{1,2})\.(0[1-9]|1[0-2])(?:\.(\d{4}|\d{2}))?$/)
+  if (dot && (dot[3] || hour || dot[1]!.length === 2)) {
+    const pre = at(1), of = (y: number) => { const s = `${y}-${dot[2]}-${dot[1]!.padStart(2, '0')}`, t = new Date(`${s}T00:00:00Z`); return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === s ? s : null }
+    const y = Number(today.slice(0, 4)), own = of(dot[3] ? Number(dot[3].length === 2 ? `20${dot[3]}` : dot[3]) : y), day = dot[3] ? own : own && own >= today ? own : of(y + 1)
+    return !day || day < today || FOR.test(pre) ? null : { day, due: TILL.test(pre), used: TILL.test(pre) || pre === 'on' ? 2 : 1 }
+  }
+  if (wd && hour && /^[a-z]/.test(last) && !AROUND.test(at(1)) && !FOR.test(at(1)) && !ON.test(at(1))) return { day: addDays(today, ((wd[1] - weekday(today) + 6) % 7) + 1), due: false, used: 1 }
   if (wd && (TILL.test(at(1)) || ON.test(at(1)))) return { day: addDays(today, ((wd[1] - weekday(today) + 6) % 7) + 1), due: TILL.test(at(1)), used: 2 }
 
   // «25 грудня», "December 25", "25th of December"
@@ -116,12 +138,22 @@ function timeWord(words: string[]): { min: Min; rough: Rough | null; used: numbe
 /** «О 14:00», «о 9 ранку», «14:00–15:30», "at 2 pm". Від першої до шостої без уточнення вважаємо пополудні: уночі подій майже не буває. */
 const PART = '(?:\\s*(ранку|ночі|дня|вечора|a\\.?m\\.?|p\\.?m\\.?))'
 const CLOCKS: RegExp[] = [
-  /(?:^|\s)(?:(?:об?|на|з|at|from|@)\s+)?(\d{1,2}):(\d{2})\s*[-–—]\s*(\d{1,2}):(\d{2})$/,
-  new RegExp(`(?:^|\\s)(?:(?:об?|на|at|@)\\s+)?(\\d{1,2}):(\\d{2})${PART}?$`),
+  /(?:^|\s)(?:(?:об?|[ув]|на|з|at|from|@)\s+)?(\d{1,2}):(\d{2})\s*[-–—]\s*(\d{1,2}):(\d{2})$/,
+  new RegExp(`(?:^|\\s)(?:(?:об?|[ув]|на|at|@)\\s+)?(\\d{1,2}):(\\d{2})${PART}?$`),
   new RegExp(`(?:^|\\s)(?:об?|at|@)\\s+(\\d{1,2})(?:\\.(\\d{2}))?${PART}?$`),
   /(?:^|\s)(\d{1,2})()\s*(a\.?m\.?|p\.?m\.?)$/,
+  /(?:^|\s)[ув]\s+(\d{1,2})()\s*(ранку|ночі|дня|вечора)$/,
 ]
-function clockWord(words: string[]): { min: Min; long: Min | null; used: number } | null {
+/** «Tonight at 7», "at 8 tonight": вечір уже названо, тож це 19:00 і сьогодні. */
+function clockWord(words: string[]): { min: Min; long: Min | null; used: number; late?: boolean } | null {
+  const late = clean(words.at(-1)) === 'tonight', hour = hourWord(late ? words.slice(0, -1) : words)
+  if (!hour) return null
+  const eve = late || clean(words.at(-1 - hour.used)) === 'tonight'
+  // «Tonight» лишається в рядку: день із нього прочитає dayWord.
+  if (eve && hour.min >= 5 * 60 && hour.min < 12 * 60) hour.min += 720
+  return { ...hour, late }
+}
+function hourWord(words: string[]): { min: Min; long: Min | null; used: number; late?: boolean } | null {
   const s = words.slice(-4).join(' ').toLowerCase()
   for (const [i, r] of CLOCKS.entries()) {
     const m = s.match(r)
@@ -184,7 +216,8 @@ const OFTEN: [RegExp, (m: RegExpMatchArray) => Often['r'] | null][] = [
   [/(?:^|\s)(?:щовихідних|по вихідних|every weekend|on weekends)$/, () => ({ days: [5, 6] })],
   [/(?:^|\s)(?:через день|every other day)$/, () => ({ everyDays: 2 })],
   [/(?:^|\s)(?:щотижня|кожного тижня|кожен тиждень|every week|weekly)$/, () => ({ everyDays: 7 })],
-  [/(?:^|\s)(?:через тиждень|every other week|biweekly)$/, () => ({ everyDays: 14 })],
+  // «Через тиждень» найчастіше означає день, а не ритм: «зустріч через тиждень». Ритм кажуть «раз на два тижні».
+  [/(?:^|\s)(?:every other week|biweekly)$/, () => ({ everyDays: 14 })],
   [/(?:^|\s)(?:щомісяця,?|кожного місяця,?) (?:до )?(\d{1,2})(?:-го)?(?: числа)?$/, m => ({ date: +m[1]! })],
   [/(?:^|\s)(?:кожного )?(\d{1,2})(?:-го)? числа(?: щомісяця| кожного місяця)?$/, m => (/кожного|щомісяця/.test(m[0]) ? { date: +m[1]! } : null)],
   [/(?:^|\s)(?:every month|monthly) on the (\d{1,2})(?:st|nd|rd|th)?$/, m => ({ date: +m[1]! })],
@@ -360,6 +393,7 @@ function afterWord(words: string[]): { what: string; used: number } | null {
   return null
 }
 
+const DAYLIKE = /^(\d{1,2}[./]\d{1,2}([./]\d{2,4})?|понеділ(ок|ка)|вівтор(ок|ка)|серед[иу]|четвер(га)?|п['ʼ’]?ятниц[юі]|субот[уи]|неділ[юі]|(mon|tues|wednes|thurs|fri|satur|sun)day)$/
 const NONE: Vague = { span: null, after: null, someday: false }
 
 /** now: котра година за календарем. Без неї «о 14:00» вважаємо ще попереду. */
@@ -387,9 +421,14 @@ export function parseThought(line: string, today: Day, now: Clock = { day: today
     }
     const c: ReturnType<typeof clockWord> = clock === null && words.length > 1 ? clockWord(words) : null
     // «До 14:00» і «після 14:00» не подія о цій годині: вона лишається в назві.
-    if (c && c.used < words.length && !AROUND.test(words.at(-c.used - 1)!.toLowerCase())) { clock = c; hour = words.slice(-c.used); words = words.slice(0, -c.used); continue }
+    // «В 9 ранку і в 6 вечора» є двома годинами: одну з них вибрати нема з чого.
+    if (c && c.used < words.length && !AROUND.test(words.at(-c.used - 1)!.toLowerCase()) && !/^(і|й|та|або|чи|and|or)$/.test(clean(words.at(-c.used - 1)))) {
+      const cut = c.late ? words.slice(0, -1) : words
+      clock = c; hour = cut.slice(-c.used); words = [...cut.slice(0, -c.used), ...(c.late ? ['tonight'] : [])]
+      continue
+    }
     const t: ReturnType<typeof timeWord> = estimateMin === null && words.length > 1 ? timeWord(words) : null
-    if (t && t.used < words.length) { estimateMin = t.min; rough = t.rough; words = words.slice(0, -t.used); if (words.length > 1 && clean(words.at(-1)) === 'по') { each = true; words = words.slice(0, -1) } continue }
+    if (t && t.used < words.length) { estimateMin = t.min; rough = t.rough; words = words.slice(0, -t.used); if (words.length > 1 && clean(words.at(-1)) === 'по') { each = true; words = words.slice(0, -1) } else if (words.length > 1 && /^(за|на)$/.test(clean(words.at(-1)))) words = words.slice(0, -1); continue }
     // Точний день або година вже є: приблизне тут нічого не додає.
     const cur = vague as Vague | null, free: boolean = clock === null && trip === null && words.length > 1 && !cur?.someday
     const g: ReturnType<typeof spanWord> = free && !cur?.span && (when === null || when.due) ? spanWord(words, today) : null
@@ -398,7 +437,7 @@ export function parseThought(line: string, today: Day, now: Clock = { day: today
       const n = /^(колись|коли-небудь|коли-нибудь|someday|sometime|eventually)[.,!]?$/i.test(words.at(-1)!) ? 1 : /^some day[.,!]?$/i.test(words.slice(-2).join(' ')) ? 2 : 0
       if (n && n < words.length) { vague = { ...NONE, someday: true }; words = words.slice(0, -n); continue }
     }
-    const d: When | null = when === null && trip === null && vague === null && words.length > 1 ? dayWord(words, today) : null
+    const d: When | null = when === null && trip === null && vague === null && words.length > 1 ? dayWord(words, today, clock !== null) : null
     if (d && d.used < words.length) { when = d; words = words.slice(0, -d.used); continue }
     // «Після сесії 20 червня»: далека дата належить умові. Близька («після зустрічі завтра») є днем самої справи.
     const far: Day | null = when && !when.due && when.day > addDays(today, 7) ? when.day : null
@@ -406,7 +445,8 @@ export function parseThought(line: string, today: Day, now: Clock = { day: today
     if (f && f.used < words.length) { vague = { ...(cur ?? NONE), after: { what: f.what, day: far } }; if (far) when = null; words = words.slice(0, -f.used); continue }
     break
   }
-  if (clock && when?.due) { words.push(...hour); clock = null } // «здати до п'ятниці о 18:00»: годину строку людина бачить у назві
+  // Поруч із годиною лишилось щось схоже на день, якого ми не прочитали («1/5 at 10»): краще година в назві, ніж чужий день.
+  if (clock && (when?.due || !when && !trip && often === null && DAYLIKE.test(clean(words.at(-1))))) { words.push(...hour); clock = null } // «здати до п'ятниці о 18:00»: годину строку людина бачить у назві
   const title = words.join(' ').replace(/(?:[,;\s]|\s[-–—])+$/, '').slice(0, 300)
   if (!title) return null
   // «Підготовка до тесту 15 січня потроху»: названий день тут є строком, а не днем, коли все зробити.

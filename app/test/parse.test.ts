@@ -233,3 +233,26 @@ test('числа, що не є проміжком часу, лишаються �
   expect(parseThought('Лікар завтра 14:00–15:30', day)).toMatchObject({ title: 'Лікар', rough: null, estimateMin: 90 })
   expect(parseThought('Гітара по 30 хв щовівторка', day)).toMatchObject({ rough: null, estimateMin: null, pace: { min: 30 } })
 })
+
+test('день поруч із годиною справді той, що названо', () => {
+  // 2026-12-24 четвер, полудень
+  const e = (s: string) => { const t = parseThought(s, day, { day, min: 720 })!; return [t.title, t.at ? `${t.at.day} ${t.at.min / 60}` : t.on ?? t.due] }
+  for (const [s, title, when] of [
+    ['Концерт 2 січня в 19:00', 'Концерт', '2027-01-02 19'], ['Концерт у 19:00', 'Концерт', '2026-12-24 19'], ['Нарада завтра в 9 ранку', 'Нарада', '2026-12-25 9'],
+    ['Нарада наступного понеділка о 10', 'Нарада', '2026-12-28 10'], ['Нарада у наступну пʼятницю', 'Нарада', '2027-01-01'], ['Нарада у цю суботу', 'Нарада', '2026-12-26'], ['Здати звіт до наступної середи', 'Здати звіт', '2026-12-30'],
+    ['Стоматолог 5.01 о 10', 'Стоматолог', '2027-01-05 10'], ['Стоматолог 05.01.2027', 'Стоматолог', '2027-01-05'], ['Звіт до 05.01', 'Звіт', '2027-01-05'],
+    ['Нарада через тиждень', 'Нарада', '2026-12-31'], ['Нарада через 3 дні', 'Нарада', '2026-12-27'], ['Call mom in 2 weeks', 'Call mom', '2027-01-07'],
+    ['Dinner tonight at 7', 'Dinner', '2026-12-24 19'], ['Party at 8 tonight', 'Party', '2026-12-24 20'], ['Movie tonight at 9 pm', 'Movie', '2026-12-24 21'],
+    ['Meeting next Monday at 10am', 'Meeting', '2026-12-28 10'], ['Meeting Monday at 3pm', 'Meeting', '2026-12-28 15'],
+  ] as const) expect(e(s), s).toEqual([title, when])
+})
+test('незрозумілий день не стає сьогоднішнім чи завтрашнім', () => {
+  for (const s of ['Dentist 1/5 at 10', 'Plan for Monday at 10', 'Стоматолог 31.02 о 10', 'Перевірити пошту в 9 ранку і в 6 вечора', 'Оновити застосунок до 2.10', 'Квитки на наступну суботу'])
+    expect(parseThought(s, day), s).toMatchObject({ title: s, at: null, on: null, due: null })
+})
+test('«через тиждень» є днем, а ритм лишається ритмом; «за годину» не лишає хвоста', () => {
+  expect(parseThought('Нарада через тиждень', day)!.repeat).toBeNull()
+  expect(parseThought('Полити через день', day)!.repeat).toMatchObject({ everyDays: 2 })
+  expect(parseThought('Полити раз на два тижні', day)!.repeat).toMatchObject({ everyDays: 14 })
+  expect(parseThought('Прибрати стіл за 20 хв', day)).toMatchObject({ title: 'Прибрати стіл', estimateMin: 20 })
+})
