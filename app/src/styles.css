@@ -254,6 +254,8 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 [data-motion=calm] .prop-in { animation: none; }
 .bench .days-row + * { margin-top: 8px; } .bench .day-chip[aria-pressed=true] { background: var(--ink); box-shadow: none; } .bench .day-chip[aria-pressed=true] :is(b, span) { color: var(--paper); }
 @media (max-width: 359px) { .slots { gap: 4px; } .slot { font-size: 15px; padding-inline: 2px; } }
+/* Телефон зі збільшенням удвічі: слова цілі, хай і в два ряди. */
+@media (max-width: 259px) { .slots { grid-template-columns: 1fr 1fr; } .acts:not(.col):has(> :nth-child(4):last-child), .acts.col { grid-template-columns: minmax(0, 1fr); } .slot::after { display: none; } .bar-head { flex-wrap: wrap; } .bar-head .bar-t { flex-basis: 100%; } }
 
 /* ---- верф ---- */
 .yard-aim { position: absolute; left: 42%; top: 45%; width: 16%; height: 10%; pointer-events: none; }
