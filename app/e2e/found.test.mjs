@@ -77,7 +77,7 @@ test('«Зроблено» на першому рівні дій; у докла�
   await begin(p, ['Лист 30 хв'])
   await press(p, /^Покласти$/, '.proposal')
   await hit(p, card(p, 'Лист').locator('.tc-face'))
-  await press(p, 'Ще', '.tc-bar'); await press(p, 'Докладніше', '.tc-bar')
+  await press(p, 'Докладніше', '.tc-bar')
   assert.equal(await btn(p, 'Готово', 'dialog').count(), 0)
   await press(p, 'Зберегти', 'dialog')
   assert.equal((await cardOf(p, 'Лист')).state, 'open', 'збереження не закриває справу')

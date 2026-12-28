@@ -5,8 +5,8 @@ import { app, KEEP_MS, local, useApp } from '../data/app.ts'
 import { t } from '@app/lang'
 import type { PartId } from '../guide/entries.ts'
 
-export function Act({ children, note, main, onClick, disabled, autoFocus, type = 'button' }: { children: ReactNode; note?: ReactNode; main?: boolean; onClick?: () => void; disabled?: boolean; autoFocus?: boolean; type?: 'button' | 'submit' }) {
-  return <button type={type} className={main ? 'act main' : 'act'} onClick={onClick} disabled={disabled} autoFocus={autoFocus}><span>{children}</span>{note && <small>{note}</small>}</button>
+export function Act({ children, note, main, first, onClick, disabled, autoFocus, type = 'button' }: { children: ReactNode; note?: ReactNode; main?: boolean; /** Сюди стає фокус, коли смужку відкрито з клавіатури. */ first?: boolean; onClick?: () => void; disabled?: boolean; autoFocus?: boolean; type?: 'button' | 'submit' }) {
+  return <button type={type} className={main ? 'act main' : 'act'} data-first={first || undefined} onClick={onClick} disabled={disabled} autoFocus={autoFocus}><span>{children}</span>{note && <small>{note}</small>}</button>
 }
 
 /** Розділ налаштувань. */

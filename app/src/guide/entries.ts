@@ -30,7 +30,7 @@ export interface Entry {
 }
 export interface Section { id: string; name: string; about: string; list: Entry[] }
 
-const details = () => t('Вибери справу, натисни «Ще», далі «Докладніше».', 'Select the task, press “More”, then “Details”.')
+const details = () => t('Вибери справу й натисни «Докладніше» в кутку.', 'Select the task and press “Details” in the corner.')
 const week = (n: number) => t(`${count(n, ['раз', 'рази', 'разів'], ['time', 'times'])} за сім днів`, `${n === 2 ? 'twice' : `${n} times`} in seven days`)
 const share = () => `${Math.round(LIMITS.share * 100)} %`
 
@@ -81,7 +81,8 @@ export const sections = (): Section[] => [
     list: [
       {
         id: 'write', q: t('Як записати справу?', 'How do I add a task?'),
-        say: [t('Напиши її в рядку води й натисни «Кинути» або Enter. Назви досить, решту можна додати потім.', 'Type it in the water line and press “Toss” or Enter. A name is enough, the rest can come later.')],
+        say: [t('Напиши її в рядку води й натисни «Кинути» або Enter. Назви досить, решту можна додати потім.', 'Type it in the water line and press “Toss” or Enter. A name is enough, the rest can come later.'),
+          t('Хочеш одразу сказати більше? «Докладніше» під рядком запише справу й відкриє її.', 'Want to say more right away? “Details” under the line saves the task and opens it.')],
         go: { k: 'write' }, ch: 'toss',
       },
       {
@@ -116,7 +117,13 @@ export const sections = (): Section[] => [
       },
       {
         id: 'edit', q: t('Як змінити назву, час чи строк?', 'How do I change the name, time or deadline?'),
-        say: [details(), t('Зміни діють одразу. Там же «Куди належить», «Перший крок», «Повторюється» й усе інше про справу.', 'Changes apply right away. “Belongs to”, “First step”, “Repeats” and everything else about the task is there too.')],
+        say: [details(), t('Угорі назва, під нею чотири віконця. Те саме відкриває й дотик до віконця на самій справі. Зміни діють одразу, а порожнє може лишатись порожнім.', 'The name is at the top, with four boxes below it. Tapping a box on the task itself opens the same thing. Changes apply right away, and empty boxes can stay empty.')],
+        list: [
+          t('«Коли»: день, подія, строк, повторення й нагадування.', '“When”: the day, event, deadline, repeats and reminder.'),
+          t('«Скільки»: час і те, яка це робота.', '“How long”: the time and the kind of work.'),
+          t('«Куди»: ціль і відсік.', '“Goal”: the goal and its section.'),
+          t('«Кроки»: з чого почати, дрібні кроки, розпил і звʼязки.', '“Steps”: where to start, small steps, cutting up and links.'),
+        ],
         go: { k: 'sea' },
       },
       {
@@ -144,7 +151,7 @@ export const sections = (): Section[] => [
       },
       {
         id: 'move', q: t('Як перенести справу на інший день?', 'How do I move a task to another day?'),
-        steps: [t('Вибери справу.', 'Select the task.'), t('Натисни «Ще», далі «На інший день».', 'Press “More”, then “For another day”.'), t('Вибери день. Якщо він далеко, натисни «Інша дата».', `Pick a day. If it's far off, press “Another date”.`)],
+        steps: [t('Вибери справу.', 'Select the task.'), t('Натисни «На інший день». На сьогоднішньому аркуші ця кнопка під «Ще».', `Press “For another day”. On today's sheet this button is under “More”.`), t('Вибери день. Якщо він далеко, натисни «Інша дата».', `Pick a day. If it's far off, press “Another date”.`)],
       },
       {
         id: 'off', q: t('Як прибрати справу з дня?', 'How do I take a task off the day?'),
@@ -254,18 +261,18 @@ export const sections = (): Section[] => [
     list: [
       {
         id: 'guess', q: t('Не знаю, скільки це забере', `I don't know how long it will take`),
-        say: [t('Так і скажи: «Не знаю» теж відповідь, програма візьме свою міру. «Приблизно» дає проміжок, наприклад від однієї години до трьох. Змінити можна будь-коли: «Ще», далі «Скільки забере».', 'Just say so: “Not sure” is an answer too, and the app uses its own measure. “Roughly” takes a range, for example one to three hours. You can change it any time: “More”, then “How long”.')],
+        say: [t('Так і скажи: «Не знаю» теж відповідь, програма візьме свою міру. «Приблизно» дає проміжок, наприклад від однієї години до трьох. Змінити можна будь-коли: вибери справу й торкнись «Скільки».', 'Just say so: “Not sure” is an answer too, and the app uses its own measure. “Roughly” takes a range, for example one to three hours. You can change it any time: select the task and tap “How long”.')],
       },
       {
         id: 'longer', q: t('Чому справа займає більше, ніж я думаю?', 'Why does a task take more space than I guessed?'),
         say: [
           t('Майстер памʼятає, скільки схожі справи забирали насправді, і відміряє стільки. Доки він тебе не знає, бере із запасом. Твоя відповідь «Швидше» чи «Довше» після справи робить міру точнішою.', `The Shipwright remembers how long similar tasks really took and measures that much. Until it knows you, it leaves a margin. Answering “Quicker” or “Longer” after a task makes the measure more accurate.`),
-          t('Потрібен рівно твій час? Вибери справу, «Ще», далі «Докладніше», і познач «Рівно стільки й стоп, навіть якщо не закінчу».', 'Need exactly your time? Select the task, “More”, then “Details”, and check “Exactly this long, then stop, finished or not”.'),
+          t('Потрібен рівно твій час? Вибери справу, торкнись «Скільки» й познач «Рівно стільки й стоп, навіть якщо не закінчу».', 'Need exactly your time? Select the task, tap “How long” and check “Exactly this long, then stop, finished or not”.'),
         ],
       },
       {
         id: 'pace', q: t('Як робити велику справу потроху?', 'How do I do a big task little by little?'),
-        say: [t('Напиши це словами або вибери справу й натисни «Потроху» (іноді під «Ще»). Програма поділить роботу на дні й щодня покаже лише сьогоднішню частку. Пропущений день не робить наступний удвічі довшим.', `Say it in words, or select the task and press “Little by little” (sometimes under “More”). The app splits the work into days and shows only today's share. A missed day won't make the next one twice as long.`)],
+        say: [t('Напиши це словами. Або вибери справу, торкнись «Скільки» й розгорни «Робити потроху». Програма поділить роботу на дні й щодня покаже лише сьогоднішню частку. Пропущений день не робить наступний удвічі довшим.', `Say it in words. Or select the task, tap “How long” and unfold “Do it little by little”. The app splits the work into days and shows only today's share. A missed day won't make the next one twice as long.`)],
         list: [
           t('«Решту потім» закриває сьогоднішню частку, «Уже все» закриває справу зовсім.', `“The rest later” finishes today's share, “It's all done” finishes the whole task.`),
           t('«Скільки на день» міняє поділ, а «Знову цілою» скасовує його.', '“How much a day” changes the split, and “Make it whole” cancels it.'),
@@ -275,27 +282,27 @@ export const sections = (): Section[] => [
       {
         id: 'cut', q: t('Як розбити справу на частини?', 'How do I split a task into parts?'),
         say: [
-          t('Вибери її й натисни «Розпиляти» (іноді під «Ще»). Назви шматки, хоча б два. Один шматок або зовсім малий стане кроком усередині справи.', 'Select it and press “Cut up” (sometimes under “More”). Name the pieces, at least two. A single piece or a tiny one becomes a step inside the task.'),
-          t('Щоб зліпити все назад, вибери будь-який шматок, «Ще», далі «Докладніше», і натисни «Скласти назад».', 'To glue it back, select any piece, “More”, then “Details”, and press “Put back together”.'),
+          t('Вибери її, торкнись «Кроки», далі «Розпиляти». Назви шматки, хоча б два. Один шматок або зовсім малий стане кроком усередині справи.', 'Select it, tap “Steps”, then “Cut up”. Name the pieces, at least two. A single piece or a tiny one becomes a step inside the task.'),
+          t('Щоб зліпити все назад, вибери будь-який шматок, торкнись «Кроки» й натисни «Скласти назад».', 'To glue it back, select any piece, tap “Steps” and press “Put back together”.'),
         ],
       },
       {
         id: 'steps', q: t('Де записати дрібні кроки?', 'Where do I write small steps?'),
-        say: [details(), t('Там є «Дрібні кроки всередині» і «Перший крок»: його видно щоразу, коли береш справу.', 'There you have “Small steps inside” and “First step”, which you see every time you pick the task up.')],
+        say: [t('Вибери справу й торкнись «Кроки». Там є «Дрібні кроки всередині» і «Перший крок»: його видно щоразу, коли береш справу.', 'Select the task and tap “Steps”. There you have “Small steps inside” and “First step”, which you see every time you pick the task up.')],
       },
       {
         id: 'repeat', q: t('Як зробити, щоб справа повторювалась?', 'How do I make a task repeat?'),
-        say: [t('Напиши ритм словами або відкрий справу («Ще», далі «Докладніше») і вибери його в «Повторюється». Пропущене не накопичується.', `Say the rhythm in words, or open the task (“More”, then “Details”) and pick it under “Repeats”. Missed ones don't pile up.`)],
+        say: [t('Напиши ритм словами. Або вибери справу, торкнись «Коли» й розгорни «Повторення». Пропущене не накопичується.', `Say the rhythm in words. Or select the task, tap “When” and unfold “Repeats”. Missed ones don't pile up.`)],
         lines: [t('Прибирання щосуботи', 'Cleaning every Saturday'), t('Басейн тричі на тиждень', 'Swimming three times a week'), t('Оплатити інтернет щомісяця', 'Pay for the internet every month')],
       },
       {
         id: 'chain', q: t('Як поставити справи одну за одною?', 'How do I put tasks one after another?'),
-        steps: [t('Вибери першу справу, натисни «Ще», далі «Звʼязати».', 'Select the first task, press “More”, then “Link”.'), t('У рядку «Далі» додай наступну. Можна кілька поспіль.', 'In the “Next” row, add the one that follows. You can add several in a row.')],
+        steps: [t('Вибери першу справу, торкнись «Кроки», далі «Звʼязати».', 'Select the first task, tap “Steps”, then “Link”.'), t('У рядку «Далі» додай наступну. Можна кілька поспіль.', 'In the “Next” row, add the one that follows. You can add several in a row.')],
         say: [t('Наступна відкриється сама, щойно буде зроблено попередню.', 'The next one opens by itself as soon as the one before it is done.')],
       },
       {
         id: 'ready', q: t('Як підготуватись до події вчасно?', 'How do I get ready for an event in time?'),
-        say: [t('Строк можна рахувати від дати події. Вибери справу, натисни «Ще», далі «Звʼязати», і в рядку «Строк» додай «від дати події». Пересунеш подію, і строк піде за нею.', `A deadline can be counted from an event. Select the task, press “More”, then “Link”, and in the “Due” row add “from an event's date”. If the event moves, the deadline follows.`)],
+        say: [t('Строк можна рахувати від дати події. Вибери справу, торкнись «Кроки», далі «Звʼязати», і в рядку «Строк» додай «від дати події». Пересунеш подію, і строк піде за нею.', `A deadline can be counted from an event. Select the task, tap “Steps”, then “Link”, and in the “Due” row add “from an event's date”. If the event moves, the deadline follows.`)],
       },
     ],
   },
@@ -304,22 +311,22 @@ export const sections = (): Section[] => [
     list: [
       {
         id: 'event', q: t('Як записати подію на певну годину?', 'How do I add an event at a set time?'),
-        say: [t('Допиши годину, і справа стане подією свого дня. У «Докладніше» це «Станеться саме», а «Дорога туди» зсуває нагадування раніше.', 'Add a time, and the task becomes an event on its day. In “Details” this is “Happens on its own”, and “Getting there” makes the reminder come earlier.')],
+        say: [t('Допиши годину, і справа стане подією свого дня. У вже записаної справи торкнись «Коли» й розгорни «Подія». Там же «Дорога туди»: з нею нагадування прийде раніше.', 'Add a time, and the task becomes an event on its day. On a task you already have, tap “When” and unfold “Event”. “Getting there” is in the same place: it makes the reminder come earlier.')],
         lines: [t('Лікар завтра о 14:00', 'Doctor tomorrow at 14:00'), t('Кіно в суботу з 19:30 до 21:30', 'Cinema on Saturday from 19:30 to 21:30')],
       },
       {
         id: 'due', q: t('Як поставити строк?', 'How do I set a deadline?'),
-        say: [t('Напиши, до якого дня. Або відкрий справу («Ще», далі «Докладніше») і заповни «Зробити до (строк)». Строк не кладе справу на день, а лише каже, доки вона має бути готова.', `Write which day it's due by. Or open the task (“More”, then “Details”) and fill in “Due by”. A deadline doesn't put the task on a day, it only says when it has to be ready.`)],
+        say: [t('Напиши, до якого дня. Або вибери справу, торкнись «Коли» й розгорни «Строк». Строк не кладе справу на день, а лише каже, доки вона має бути готова.', `Write which day it's due by. Or select the task, tap “When” and unfold “Deadline”. A deadline doesn't put the task on a day, it only says when it has to be ready.`)],
         lines: [t('Квитки додому до пʼятниці', 'Tickets home by Friday'), t('Звіт до кінця місяця, години три', 'Report by the end of the month, 3 hours')],
       },
       {
         id: 'trip', q: t('Як записати поїздку на кілька днів?', 'How do I add a trip that takes several days?'),
-        say: [t('Напиши обидві дати, і ці дні стануть вільними від справ. Якщо подія справам не заважає, наприклад гості, відкрий її («Ще», далі «Докладніше») і познач «Решта справ у ці дні йде як завжди».', `Write both dates, and those days become free of tasks. If the event doesn't get in the way, like having guests, open it (“More”, then “Details”) and check “Other tasks go on as usual on those days”.`)],
+        say: [t('Напиши обидві дати, і ці дні стануть вільними від справ. Якщо подія справам не заважає, наприклад гості, вибери її, торкнись «Коли» й познач «Решта справ у ці дні йде як завжди».', `Write both dates, and those days become free of tasks. If the event doesn't get in the way, like having guests, select it, tap “When” and check “Other tasks go on as usual on those days”.`)],
         lines: [t('Карпати з 3 до 7 січня', 'Carpathians January 3-7')],
       },
       {
         id: 'unknown', q: t('Ще не знаю, коли. Як записати?', `I don't know when yet. How do I write it?`),
-        say: [t('Так і напиши або вибери справу, «Ще», далі «Дня ще не знаю».', `Write it just like that, or select the task, “More”, then “Don't know the day”.`)],
+        say: [t('Так і напиши. Або вибери справу, торкнись «Коли», далі «Дня ще не знаю».', `Write it just like that. Or select the task, tap “When”, then “Don't know the day”.`)],
         list: [
           t('«Приблизно»: місяць чи пора року.', '“Roughly”: a month or a season.'),
           t('«Після чогось»: коли станеться інше.', '“After something”: once something else happens.'),
@@ -335,7 +342,7 @@ export const sections = (): Section[] => [
       },
       {
         id: 'remind', q: t('Як поставити нагадування?', 'How do I set a reminder?'),
-        say: [t('Вибери справу, натисни «Ще», далі «Нагадати». Точний день і час дає «Інша година».', 'Select the task, press “More”, then “Remind me”. “Another time” lets you set the exact day and time.')],
+        say: [t('Вибери справу, торкнись «Коли» й розгорни «Нагадування». Можна «За годину», а можна назвати точний день і час.', 'Select the task, tap “When” and unfold “Reminder”. Choose “In an hour” or set the exact day and time.')],
         lines: [t('Нагадай о 17:00 вимкнути духовку', 'Remind me at 17:00 to turn off the oven')],
       },
       {
@@ -355,7 +362,7 @@ export const sections = (): Section[] => [
       },
       {
         id: 'calendar', q: t('Як додати справу в календар телефона?', `How do I add a task to my phone's calendar?`),
-        say: [t('Відкрий справу з годиною чи строком («Ще», далі «Докладніше») і натисни «Додати в календар». Телефон дзвонитиме сам, навіть без програми. Зміни з календаря назад не приходять.', `Open a task with a time or a deadline (“More”, then “Details”) and press “Add to calendar”. Your phone will ring by itself, even without the app. Changes made in the calendar don't come back.`)],
+        say: [t('Вибери справу з годиною чи строком, торкнись «Коли» й натисни «Додати в календар». Телефон дзвонитиме сам, навіть без програми. Зміни з календаря назад не приходять.', `Select a task with a time or a deadline, tap “When” and press “Add to calendar”. Your phone will ring by itself, even without the app. Changes made in the calendar don't come back.`)],
       },
     ],
   },
@@ -371,7 +378,7 @@ export const sections = (): Section[] => [
         id: 'into', q: t('Як додати справу до цілі?', 'How do I add a task to a goal?'),
         say: [
           t('На верфі торкнись відсіку й напиши в «Нова справа сюди». Те, що вже записано, бере «Узяти справу з води».', 'In the shipyard tap a section and type in “New task here”. “Take a task from the water” picks one you already have.'),
-          t('Або відкрий саму справу («Ще», далі «Докладніше») і вибери «Куди належить».', 'Or open the task itself (“More”, then “Details”) and choose “Belongs to”.'),
+          t('Або вибери саму справу й торкнись «Куди».', 'Or select the task itself and tap “Goal”.'),
         ],
         go: { k: 'yard' },
       },

@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  addDays, anchorOf, canSetOutside, canSetToday, capacityOf, canWaitOn, chained, clockOf, dayBroke, dayRec, dayState, daysBetween, estimated, eventDay, forecastOf, freeOn, freeToday, guessOf, isAuto, isGuess, isLive, payDayOf, isLong, isOpen, kindOf, leftOf, loadOf, metToday, monthSpan, morningItems, nextStep, noticePrefs, opened, outsideOf, paceState, placementId, pressing, proposeDay, returnsOf, rhythm, seasonOf, seasonSpan, sizeOn, spentOn, tomorrowBell, unsaidFree, usualFree, waits, weekHours, weekday,
+  addDays, anchorOf, canSetOutside, canSetToday, capacityOf, canWaitOn, chained, clockOf, dayBroke, dayRec, dayState, daysBetween, estimated, eventDay, forecastOf, freeOn, freeToday, guessOf, isAuto, isGuess, isLive, payDayOf, isLong, isOpen, kindOf, leftOf, loadOf, metToday, monthSpan, morningItems, nextStep, opened, outsideOf, paceState, placementId, pressing, proposeDay, returnsOf, rhythm, seasonOf, seasonSpan, sizeOn, spentOn, tomorrowBell, unsaidFree, usualFree, waits, weekHours, weekday,
   type Ask, type Card, type Day, type Id, type Option, type Pick, type Rest, type Span,
 } from '@app/rules'
 import { app, isToday, placeOf, shownDay, useApp, type Bar as BarState } from '../data/app.ts'
-import { about, after, askWords, atTime, cap, capReason, count, date, dueWord, dur, eventWhen, guess, lower, master, nextDays, onDay, paceWords, plainDay, repeatWords, shortDay, spanWords, tillDay, toDay, whenWords, where, whichDay, whyOf } from '../text.ts'
+import { about, after, askWords, cap, capReason, count, date, dueWord, dur, guess, lower, master, nextDays, onDay, plainDay, shortDay, spanWords, tillDay, toDay, whenWords, where, whichDay, whyOf } from '../text.ts'
 import { ActionBar } from '@app/cards'
 import { Act, cx, Master } from '../ui/bits.tsx'
 import { SPRING, anim, calm } from '../ui/motion.ts'
-import { LinkLine, linkRows, Links, OpenedList, Tie } from './Links.tsx'
+import { LinkLine, Links, OpenedList, Tie } from './Links.tsx'
 import { OffBar, parseMin, PartBar } from './Off.tsx'
 import { PaceEdit, Strip } from '../ui/Pace.tsx'
 import { HourPick } from '../ui/Hours.tsx'
 import { Sizes, sizeOf } from '../ui/Sizes.tsx'
+import { Slots } from '../ui/Slots.tsx'
+import { whenFacts } from '../data/slots.ts'
 import { sound } from '../ui/sound.ts'
 import { t } from '@app/lang'
 import { itemLine, noticeText } from '@app/lang/notice'
@@ -52,7 +54,7 @@ function Body({ bar }: { bar: BarState }) {
   const card = 'id' in bar && bar.id ? view.world.cards[bar.id] : undefined
   switch (bar.k) {
     case 'card': return card ? <CardBar card={card} /> : null
-    case 'size': return card ? <Size key={card.id} card={card} stay={bar.then === 'stay'} /> : null
+    case 'size': return card ? <Size key={card.id} card={card} /> : null
     case 'over': return card ? <Over bar={bar} card={card} /> : null
     case 'cut': return card ? <CutBar card={card} put={bar.place} /> : null
     case 'first': return card ? <First card={card} put={bar.place} /> : null
@@ -95,7 +97,6 @@ function Body({ bar }: { bar: BarState }) {
       <Acts><Act main onClick={() => app.over({ k: 'stuck', id: card.id })}>{t('Подивитись', 'Take a look')}</Act><Act onClick={() => { app.notStuck(card.id); shut() }}>{t('Не зараз', 'Not now')}</Act></Acts>
     </> : null
     case 'notice': return card ? <Ring card={card} kind={bar.kind} /> : null
-    case 'bell': return card ? <Bell card={card} /> : null
     case 'today': return <Today eve={bar.eve} />
     case 'note': return <><Master>{bar.title}</Master>{bar.text && <S>{bar.text}</S>}<Acts><Act onClick={shut}>{t('Гаразд', 'OK')}</Act></Acts></>
   }
@@ -103,62 +104,65 @@ function Body({ bar }: { bar: BarState }) {
 
 /* ---------- вибрана справа ---------- */
 
+/** Назва й «Докладніше» в кутку: він там завжди, хоч де справа лежить і хоч що про неї відомо. */
+const Head = ({ card }: { card: Card }) => <div className="bar-head"><T>{card.title}</T><button type="button" className="corner" onClick={() => app.over({ k: 'card', id: card.id })}>{t('Докладніше', 'Details')}</button></div>
+
+/** Угорі те, якою справа є: чотири гнізда. Унизу те, що з нею зробити зараз. Налаштувань серед дій немає. */
 function CardBar({ card }: { card: Card }) {
-  const s = useApp(), { view, ui } = s, day = shownDay(s), today = isToday(s), [more, setMore] = useState(false)
+  const s = useApp(), { view } = s, day = shownDay(s), today = isToday(s), [more, setMore] = useState(false)
   const at = placeOf(view, card), on = view.world.placements[placementId(card.id, day)]?.offAt === null
-  const today0 = clockOf(view.now.at, view.now.zone).day
-  const late = card.when?.id ? card.when.from ? spanWords(card.when.from, card.when.to!, view.day) : '' : whenWords(view.world, card, view.day), open = card.when && waits(card.when) ? anchorOf(view.world, card.when, view.day, card) : null, linked = linkRows(view, card).length > 0
-  const facts = [card.at ? eventWhen(card.at, today0) : '', where(view.world, card), late, card.due ? lower(tillDay(card.due, view.day)) : '', card.repeat ? repeatWords(card.repeat) : '', card.pace ? card.pace.min || card.pace.days ? paceWords(card.pace) : t('потроху', 'little by little') : '', card.bell ? t(`нагадаю ${eventWhen(card.bell, today0)}`, `reminder ${eventWhen(card.bell, today0)}`) : ''].filter(Boolean).join(', ')
+  const open = card.when && waits(card.when) ? anchorOf(view.world, card.when, view.day, card) : null
+  // Гніздо каже головне. Тут лише решта, і те, що в гніздо цілим не влізло.
+  const tied = card.when?.id ? whenWords(view.world, card, view.day) : '', long = (x: string) => (x.length > 20 ? x : '')
+  const facts = [...whenFacts(view, card).filter((x, i) => (i ? x !== tied : long(x))).map(lower), long(where(view.world, card))].filter(Boolean).join(', ')
   if (at === 'done') return <>
-    <T>{card.title}</T>
-    <S>{[facts, card.estimateMin ? t(`думалось ${guess(card)}`, `guessed ${guess(card)}`) : '', card.actualMin ? t(`вийшло ${dur(card.actualMin)}`, `took ${dur(card.actualMin)}`) : ''].filter(Boolean).join(', ')}</S>
-    <Acts><Act onClick={() => app.openAgain(card.id)}>{t('Ще не зроблено', 'Not done yet')}</Act><Act onClick={() => app.over({ k: 'card', id: card.id })}>{t('Докладніше', 'Details')}</Act></Acts>
+    <Head card={card} />
+    <S>{[whenFacts(view, card).join(', '), where(view.world, card), card.estimateMin ? t(`думалось ${guess(card)}`, `guessed ${guess(card)}`) : '', card.actualMin ? t(`вийшло ${dur(card.actualMin)}`, `took ${dur(card.actualMin)}`) : ''].filter(Boolean).join(', ')}</S>
+    <Acts><Act onClick={() => app.openAgain(card.id)}>{t('Ще не зроблено', 'Not done yet')}</Act></Acts>
   </>
+  if (card.state === 'released') return <><T>{card.title}</T><S>{t('Відпущена. Повернути можна будь-коли.', 'Let go. You can bring it back any time.')}</S><Acts><Act main onClick={() => app.restore(card.id)}>{t('Повернути у воду', 'Return to the water')}</Act></Acts></>
   const f = forecastOf(view, card), back = returnsOf(view, card) >= view.limits.returnsToAsk, r = rhythm(view, card.id)
   const spent = view.spent.get(card.id) ?? 0, ps = card.pace && paceState(view, card), size = card.at ? null : sizeOn(view, card, day), part = today && app.isPart(card.id), met = part && metToday(view, card)
   // Почату справу міряємо тим, що лишилось: сказане на початку тут уже нічого не пояснює.
   const begun = spent >= 1 && !card.at && !card.timebox, going = [t(`зроблено ${dur(spent)}`, `${dur(spent)} done`), isOpen(card) ? '' : t(`ще приблизно ${dur(leftOf(view, card))}`, `about ${dur(leftOf(view, card))} to go`)].filter(Boolean).join(', ')
-  // Велика справа зі строком не завтра: тут «потроху» корисніше за «розпиляти».
+  // Велика справа зі строком не завтра: тут «потроху» корисніше за «інший день».
   const slow = !card.pace && !card.at && !card.repeat && !card.timebox && !!card.due && card.due > addDays(day, 1) && leftOf(view, card) >= 120
-  const usual = begun ? going : isOpen(card) ? '' : card.pace ? t(`усього десь ${dur(leftOf(view, card))}`, `about ${dur(leftOf(view, card))} in all`) : isLong(view.world, card.at) ? '' : card.at && card.estimateMin ? dur(f.min) : card.estimateMin ? t(`Зазвичай ${dur(f.min)}`, `Usually ${dur(f.min)}`) : t(`Ще не міряно, кладу ${dur(f.min)}`, `Not measured yet, assuming ${dur(f.min)}`)
+  const usual = begun ? going : isOpen(card) || card.timebox && !card.pace ? '' : card.pace ? t(`усього десь ${dur(leftOf(view, card))}`, `about ${dur(leftOf(view, card))} in all`) : isLong(view.world, card.at) ? '' : card.at && card.estimateMin ? '' : card.estimateMin ? t(`Зазвичай ${dur(f.min)}`, `Usually ${dur(f.min)}`) : t(`Ще не міряно, кладу ${dur(f.min)}`, `Not measured yet, assuming ${dur(f.min)}`)
+  const line = [facts, usual, r ? card.repeat?.times ? t(`цього тижня ${r.done} з ${r.enough}`, `${r.done} of ${r.enough} this week`) : t(`за сім днів ${r.done} з ${r.enough}`, `${r.done} of ${r.enough} in seven days`) : ''].filter(Boolean).map((x, i) => (i ? lower(x) : cap(x))).join(', ')
   const away = !isLive(view.world, card, view.day), unknown = away && !!open && !open.day && !open.over && !open.gone && card.when!.what !== '' && !chained(view.world, card)
-  if (card.state === 'released') return <><T>{card.title}</T><S>{t('Відпущена. Повернути можна будь-коли.', 'Let go. You can bring it back any time.')}</S><Acts><Act main onClick={() => app.restore(card.id)}>{t('Повернути у воду', 'Return to the water')}</Act></Acts></>
   const water = <Act onClick={() => app.toWater(card.id)}>{t('У воду', 'To the water')}</Act>, off = <Act onClick={() => app.notWhole(card.id)}>{t('Не за планом', 'Not as planned')}</Act>
-  const whole = <Act onClick={() => app.finishCard(card.id)}>{card.pace || part ? t('Уже все', `It's all done`) : t('Уже зроблено', 'Already done')}</Act>, little = <Act onClick={() => app.pace(card.id)}>{t('Потроху', 'Little by little')}</Act>
+  const whole = <Act onClick={() => app.finishCard(card.id)}>{card.pace || part ? t('Уже все', `It's all done`) : t('Уже зроблено', 'Already done')}</Act>, little = <Act onClick={() => app.pace(card.id)}>{card.pace ? t('Скільки на день', 'How much a day') : t('Потроху', 'Little by little')}</Act>
+  const other = <Act onClick={() => app.bar({ k: 'when', id: card.id, ask: 'day' })}>{t('На інший день', 'For another day')}</Act>, less = <Act onClick={() => app.bar({ k: 'left', id: card.id, today: false })}>{t('Скільки ще?', 'How much left?')}</Act>
+  const drop = <Act onClick={() => app.letGo(card.id)}>{t('Відпустити', 'Let go')}</Act>, wait = <Act onClick={() => app.bar({ k: 'when', id: card.id, ask: 'wait' })}>{t('Чекаю', 'Waiting')}</Act>
   return <>
-    <T>{card.title}</T>
-    <S>{[facts, card.timebox && !card.pace ? t(`рівно ${dur(f.min)} і стоп`, `exactly ${dur(f.min)}, then stop`) : usual, r ? card.repeat?.times ? t(`цього тижня ${r.done} з ${r.enough}`, `${r.done} of ${r.enough} this week`) : t(`за сім днів ${r.done} з ${r.enough}`, `${r.done} of ${r.enough} in seven days`) : ''].filter(Boolean).map((x, i) => (i ? lower(x) : cap(x))).join('. ').replace(/\. (?=[a-zа-яіїєґ])/g, ', ')}.</S>
-    {begun && nextStep(card) ? <S><b>{t('Далі:', 'Next:')}</b> {after(nextStep(card)!)}</S> : card.firstStep && <S><b>{t('Перший крок:', 'First step:')}</b> {after(card.firstStep)}</S>}
+    <Head card={card} />
+    <Slots card={card} onPick={slot => app.over({ k: 'card', id: card.id, slot })} />
+    {line && <S>{line}.</S>}
+    {begun && nextStep(card) ? <S><b>{t('Далі:', 'Next:')}</b> {after(nextStep(card)!)}</S> : card.firstStep && (card.checks.length > 0 || long(card.firstStep)) && <S><b>{t('Перший крок:', 'First step:')}</b> {after(card.firstStep)}</S>}
     <LinkLine card={card} />
     {ps && ps.shortMin > 0 && card.pace!.min && <button type="button" className="throat" onClick={() => app.pace(card.id)}>{t(`До строку не вистачить ${dur(ps.shortMin)}. Поділити інакше?`, `${dur(ps.shortMin)} short by the deadline. Split it differently?`)}</button>}
     {back && !card.pace && <button type="button" className="throat" onClick={() => app.over({ k: 'stuck', id: card.id })}>{t('Поверталась тричі. Чому?', 'Came back three times. Why?')}</button>}
     <Acts>
       {on && today ? <>
-        <Act main onClick={() => app.startCard(card.id)}>{met ? t('Ще трохи', 'A bit more') : t('Почати', 'Start')}</Act>
-        {met ? <><Act onClick={() => app.bar({ k: 'left', id: card.id, today: false })}>{t('Скільки ще?', 'How much left?')}</Act>{whole}</>
+        <Act main first onClick={() => app.startCard(card.id)}>{met ? t('Ще трохи', 'A bit more') : t('Почати', 'Start')}</Act>
+        {met ? <>{less}{whole}</>
           : part ? <><Act onClick={() => app.enough(card.id)}>{t('Решту потім', 'The rest later')}</Act>{water}</>
             : <><Act onClick={() => app.finishCard(card.id)}>{t('Зроблено', 'Done')}</Act>{card.at ? water : off}</>}
-      </> : on ? <><Act onClick={() => app.toWater(card.id)}>{t('У воду', 'To the water')}</Act><Act onClick={() => app.bar({ k: 'when', id: card.id, ask: 'day' })}>{t('Інший день', 'Another day')}</Act></>
-        : <><Act main note={size !== null && dur(size)} onClick={() => app.putOn(card.id)}>{away ? t('Узяти зараз', 'Take it now') : cap(toDay(day, view.day))}</Act>{unknown ? <Act onClick={() => app.bar({ k: 'date', id: card.id, for: 'tell' })}>{t('Уже відомо коли', 'Date is known')}</Act> : slow ? little : card.pace ? <Act onClick={() => app.pace(card.id)}>{t('Скільки на день', 'How much a day')}</Act> : <Act onClick={() => app.bar({ k: 'cut', id: card.id, place: true })}>{t('Розпиляти', 'Cut up')}</Act>}<Act onClick={() => app.letGo(card.id)}>{t('Відпустити', 'Let go')}</Act></>}
+      </> : on ? <><Act first onClick={() => app.toWater(card.id)}>{t('У воду', 'To the water')}</Act>{other}</>
+        : <><Act main first note={size !== null && dur(size)} onClick={() => app.putOn(card.id)}>{away ? t('Узяти зараз', 'Take it now') : cap(toDay(day, view.day))}</Act>{unknown ? <Act onClick={() => app.bar({ k: 'date', id: card.id, for: 'tell' })}>{t('Уже відомо коли', 'Date is known')}</Act> : slow || card.pace ? little : other}{drop}</>}
       {!more && <Act onClick={() => setMore(true)}>{t('Ще', 'More')}</Act>}
     </Acts>
     {more && <Acts>
-      <Act onClick={() => app.over({ k: 'card', id: card.id })}>{t('Докладніше', 'Details')}</Act>
-      {!begun && !card.pace && !isLong(view.world, card.at) && <Act onClick={() => app.bar({ k: 'size', id: card.id, then: 'stay', at: null, day })}>{t('Скільки забере', 'How long')}</Act>}
       {on && today && part && !met && <>{whole}{!isOpen(card) && off}</>}
       {on && today && !part && !card.at && water}
-      {begun && !(on && today) && !isOpen(card) && <Act onClick={() => app.bar({ k: 'left', id: card.id, today: false })}>{t('Скільки ще?', 'How much left?')}</Act>}
-      {card.pace && on ? <Act onClick={() => app.pace(card.id)}>{t('Скільки на день', 'How much a day')}</Act> : !card.at && !card.repeat && !card.pace && (on || !slow) && (card.estimateMin === null || leftOf(view, card) >= 60) && little}
-      {(on || unknown || slow || card.pace) && <Act onClick={() => app.bar({ k: 'cut', id: card.id, place: false })}>{t('Розпиляти', 'Cut up')}</Act>}
-      {(!on || today) && <Act onClick={() => app.bar({ k: 'when', id: card.id, ask: 'day' })}>{t('На інший день', 'For another day')}</Act>}
-      {!card.at && !card.repeat && !card.pace && <Act onClick={() => app.bar({ k: 'vague', id: card.id })}>{t('Дня ще не знаю', `Don't know the day`)}</Act>}
-      {!linked && <Act onClick={() => app.bar({ k: 'links', id: card.id })}>{t('Звʼязати', 'Link')}</Act>}
-      <Act onClick={() => app.bar({ k: 'bell', id: card.id })}>{t('Нагадати', 'Remind me')}</Act>
-      <Act onClick={() => app.bar({ k: 'when', id: card.id, ask: 'wait' })}>{t('Чекаю', 'Waiting')}</Act>
+      {begun && !(on && today) && !isOpen(card) && less}
+      {on && card.pace && little}
+      {(on ? today : unknown || slow || card.pace) && other}
+      {wait}
       {!on && <Act onClick={() => app.startCard(card.id)}>{t('Почати зараз', 'Start now')}</Act>}
       {!(on && today) && whole}
-      {on && ui.mode && <><Act onClick={() => app.nudge(card.id, -1)}>{t('Вище', 'Up')}</Act><Act onClick={() => app.nudge(card.id, 1)}>{t('Нижче', 'Down')}</Act></>}
-      {on && <Act onClick={() => app.letGo(card.id)}>{t('Відпустити', 'Let go')}</Act>}
+      {on && <><Act onClick={() => app.nudge(card.id, -1)}>{t('Вище', 'Up')}</Act><Act onClick={() => app.nudge(card.id, 1)}>{t('Нижче', 'Down')}</Act></>}
+      {on && drop}
     </Acts>}
   </>
 }
@@ -199,22 +203,6 @@ function Ring({ card, kind }: { card: Card; kind: 'event' | 'bell' }) {
     </Acts>
   </>
 }
-/** Коли нагадати про справу, якщо година не має значення сама. */
-function Bell({ card }: { card: Card }) {
-  const { view } = useApp(), now = clockOf(view.now.at, view.now.zone), p = noticePrefs(view.world), eve = Math.min(18 * 60, p.quietFrom - 60)
-  const next = (tomorrowBell(view, card.id)[0]?.set as Partial<Card> | undefined)?.bell // у пʼятницю це вже понеділок
-  return <>
-    <T>{t(`Коли нагадати про «${card.title}»?`, `When should I remind you about “${card.title}”?`)}</T>
-    <Acts>
-      <Act onClick={() => app.answerBell(card.id, 60)}>{t('За годину', 'In an hour')}</Act>
-      {now.min < eve - 60 && <Act onClick={() => { app.bellAt(card.id, { day: now.day, min: eve }); shut() }} note={atTime(eve)}>{t('Увечері', 'This evening')}</Act>}
-      {next && <Act onClick={() => app.answerBell(card.id, 'tomorrow')} note={atTime(next.min)}>{cap(onDay(next.day, now.day))}</Act>}
-      <Act onClick={() => app.over({ k: 'card', id: card.id })}>{t('Інша година', 'Another time')}</Act>
-      {card.bell && <Act onClick={() => { app.bellAt(card.id, null); shut() }}>{t('Не нагадувати', `Don't remind`)}</Act>}
-      <Act onClick={shut}>{t('Не зараз', 'Not now')}</Act>
-    </Acts>
-  </>
-}
 /** Те, що було в ранковому сповіщенні, тепер із дотиком до кожної справи. */
 function Today({ eve }: { eve?: true }) {
   const { view } = useApp(), items = morningItems(view).filter(i => !eve || i.why === 'eve' && !i.own)
@@ -227,11 +215,11 @@ function Today({ eve }: { eve?: true }) {
 
 /* ---------- скільки забере ---------- */
 
-function Size({ card, stay }: { card: Card; stay: boolean }) {
+function Size({ card }: { card: Card }) {
   const { view } = useApp()
   return <>
     <T>{t(`Скільки забере «${card.title}»?`, `How long will “${card.title}” take?`)}</T>
-    <Sizes value={stay || card.estimateMin ? sizeOf(card) : undefined} blind={forecastOf(view, { ...card, ...estimated(null) }).min} onPick={x => app.measureCard(card.id, x)} />
+    <Sizes value={card.estimateMin ? sizeOf(card) : undefined} blind={forecastOf(view, { ...card, ...estimated(null) }).min} onPick={x => app.measureCard(card.id, x)} />
   </>
 }
 
@@ -333,19 +321,21 @@ function DateBar({ card, what }: { card: Card; what: 'put' | 'tell' }) {
   </form>
 }
 
-/** Що саме невідомо. Кожна відповідь законна, жодна не вимагає вигадати дату. */
+/** Що саме невідомо. Кожна відповідь законна, жодна не вимагає вигадати дату. out: що закрити, перш ніж питати далі в смужці. */
+export function Ways({ card, out }: { card: Card; out?: () => void }) {
+  const go = (bar: BarState) => () => { out?.(); app.bar(bar) }, { id } = card
+  return <>
+    <Act onClick={go({ k: 'span', id, from: null })} note={t('місяць чи пора року', 'a month or a season')}>{t('Приблизно', 'Roughly')}</Act>
+    <Act onClick={go({ k: 'after', id })} note={t('екзамен, відповідь, гроші', 'an exam, a reply, payday')}>{t('Після чогось', 'After something')}</Act>
+    <Act onClick={() => app.soon(id)} note={t('питатиму зрідка', `I'll ask now and then`)}>{t('Не дай загубити', `Don't let me lose it`)}</Act>
+    <Act onClick={() => app.someday(id)} note={t('питати не буду', `I won't ask`)}>{t('Колись', 'Someday')}</Act>
+    <Act onClick={go({ k: 'scout', id })} note={t('малий крок на 15 хв', 'a small 15 min step')}>{t('Спершу зʼясувати', 'Find out first')}</Act>
+  </>
+}
 function Vague({ card }: { card: Card }) {
-  const go = (k: 'after' | 'scout') => () => app.bar({ k, id: card.id })
   return <>
     <T>{t(`Коли «${card.title}»? Що вже знаєш?`, `When is “${card.title}”? What do you know so far?`)}</T>
-    <Acts col>
-      <Act onClick={() => app.bar({ k: 'span', id: card.id, from: null })} note={t('місяць чи пора року', 'a month or a season')}>{t('Приблизно', 'Roughly')}</Act>
-      <Act onClick={go('after')} note={t('екзамен, відповідь, гроші', 'an exam, a reply, payday')}>{t('Після чогось', 'After something')}</Act>
-      <Act onClick={() => app.soon(card.id)} note={t('питатиму зрідка', `I'll ask now and then`)}>{t('Не дай загубити', `Don't let me lose it`)}</Act>
-      <Act onClick={() => app.someday(card.id)} note={t('питати не буду', `I won't ask`)}>{t('Колись', 'Someday')}</Act>
-      <Act onClick={go('scout')} note={t('малий крок на 15 хв', 'a small 15 min step')}>{t('Спершу зʼясувати', 'Find out first')}</Act>
-      <Act onClick={shut} note={t('хай буде, як є', 'leave it as it is')}>{t('Не зараз', 'Not now')}</Act>
-    </Acts>
+    <Acts col><Ways card={card} /><Act onClick={shut} note={t('хай буде, як є', 'leave it as it is')}>{t('Не зараз', 'Not now')}</Act></Acts>
   </>
 }
 
@@ -420,10 +410,11 @@ function Haze({ card, ask }: { card: Card; ask: Ask }) {
   return <><T>{title}</T>{text && <S>{text}</S>}<Acts>{acts()}</Acts></>
 }
 
-function DayChip({ day, onClick, on }: { day: Day; onClick: () => void; on?: boolean }) {
+/** press: чип не веде на день, а кладе на нього справу, тож каже «натиснуто», а не «ти тут». */
+export function DayChip({ day, onClick, on, press }: { day: Day; onClick: () => void; on?: boolean; press?: boolean }) {
   const { view } = useApp(), st = dayState(view, day), part = Math.min(1, st.loadMin / Math.max(30, st.capacity.min))
   const rest = st.capacity.kind !== 'work'
-  return <button type="button" className={cx('day-chip', rest && 'rest', st.loadMin > st.capacity.min + 5 && 'over')} aria-current={on ? 'date' : undefined} onClick={onClick}>
+  return <button type="button" className={cx('day-chip', rest && 'rest', st.loadMin > st.capacity.min + 5 && 'over')} aria-current={on && !press ? 'date' : undefined} aria-pressed={press ? !!on : undefined} onClick={onClick}>
     <b>{shortDay(weekday(day))}</b><span>{Number(day.slice(8))}</span><span className="sr">, {plainDay(day, view.day)}, {rest ? t('вихідний', 'day off') : t(`вільно ${dur(st.freeMin)}`, `${dur(st.freeMin)} free`)}</span><i aria-hidden="true" style={{ '--p': part }} />
   </button>
 }

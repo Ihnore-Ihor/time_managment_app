@@ -89,7 +89,7 @@ export const CHAPTERS: Chapter[] = [
       },
       {
         skip: s => onSheet(s.world, s.view.day) > 1,
-        hint: s => (s.ui.bar?.k === 'size' ? sizing() : s.ui.bar?.k === 'card' ? { say: t('Знизу завжди те, що можна зробити зі справою. «На сьогодні» покладе її на аркуш.', 'What you can do with a task always shows up at the bottom. “For today” puts it on your sheet.'), aim: [MAIN] }
+        hint: s => (s.ui.bar?.k === 'size' ? sizing() : s.ui.bar?.k === 'card' ? { say: t('Віконця кажуть, коли це, скільки забере й для якої цілі. Порожні можна не чіпати. «На сьогодні» покладе справу на аркуш.', 'The boxes say when it is, how long it takes and which goal it serves. You can leave them empty. “For today” puts the task on your sheet.'), aim: [MAIN] }
           : atWater(s, L('tent'), t(`${cap(uk('«Перевірити намет»'))} ще раз.`, `${cap(en('“Check the tent”'))} again.`))),
         done: (s, was) => onSheet(s.world, s.view.day) > onSheet(was, s.view.day),
         auto: a => a.putOn(L('tent'), { sure: true }),

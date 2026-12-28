@@ -1,7 +1,7 @@
 /** Увесь шлях людини на телефоні: від першого запуску до огляду тижня. */
 import assert from 'node:assert/strict'
 import test, { after, before } from 'node:test'
-import { bar, btn, card, cardOf, data, hit, launch, onDay, person, press, ready, saved, serve, visit } from './kit.mjs'
+import { bar, btn, card, cardOf, data, hit, launch, onDay, person, press, ready, saved, serve, slot, visit } from './kit.mjs'
 
 let b, site
 before(async () => { [b, site] = await Promise.all([launch(), serve()]) })
@@ -45,7 +45,7 @@ test('від думки до човна: записати, розібрати, �
     while (await p.locator('dialog').getByLabel('Думка').count()) {
       n++
       const name = await p.locator('dialog').getByLabel('Думка').inputValue()
-      if (/вступ|тему/.test(name)) { await press(p, 'Диплом', 'dialog'); await press(p, 'Текст', 'dialog') }
+      if (/вступ|тему/.test(name)) { await slot(p, 'where'); await press(p, 'Диплом', 'dialog'); await press(p, 'Текст', 'dialog'); await slot(p, 'size') }
       if (/тему/.test(name)) await press(p, '30 хв', 'dialog')
       if (/вступ/.test(name)) await press(p, '1 год', 'dialog')
       await press(p, 'Хай плаває', 'dialog')

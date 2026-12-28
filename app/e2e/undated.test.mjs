@@ -1,7 +1,7 @@
 /** Справи без точного дня: як їх записують, що програма питає й що змінюється само, коли дата стає відомою. */
 import assert from 'node:assert/strict'
 import test, { after, before } from 'node:test'
-import { bar, btn, card, cardOf, data, hit, launch, own, person, press, ready, saved, serve, titles, visit } from './kit.mjs'
+import { bar, btn, card, cardOf, data, hit, launch, own, person, press, ready, saved, serve, slot, titles, visit } from './kit.mjs'
 
 let b, site
 before(async () => { [b, site] = await Promise.all([launch(), serve()]) })
@@ -33,7 +33,7 @@ test('поїздка після екзамену: дата екзамену зʼ
   await quiet(p)
 
   // Для поїздки знайшли точний день, а екзамен після цього пересунули пізніше.
-  await hit(p, card(p, 'Поїздка з друзями')); await press(p, 'Ще', '.tc-bar'); await press(p, 'На інший день', '.tc-bar'); await press(p, 'Інша дата', '.tc-bar')
+  await hit(p, card(p, 'Поїздка з друзями')); await press(p, 'На інший день', '.tc-bar'); await press(p, 'Інша дата', '.tc-bar')
   await p.getByLabel('День', { exact: true }).fill('2027-02-06'); await press(p, 'Записати', '.tc-bar')
   const exam = (await cardOf(p, 'Останній екзамен')).id
   await data(p, (a, id) => { a.over({ k: 'card', id }); a.setEvent(id, { day: '2027-02-10', min: 600, roadMin: 0 }); a.over(null) }, exam)
@@ -48,7 +48,7 @@ test('записатися до стоматолога: не губиться, �
   await visit(p, site.url); await own(p)
   await write(p, 'Записатися до стоматолога')
   await data(p, a => a.go('sea'))
-  await hit(p, card(p, 'Записатися до стоматолога')); await press(p, 'Ще', '.tc-bar'); await press(p, 'Дня ще не знаю', '.tc-bar'); await press(p, /^Не дай загубити/, '.tc-bar')
+  await hit(p, card(p, 'Записатися до стоматолога')); await slot(p, 'when'); await press(p, /^Дня ще не знаю/, 'dialog'); await press(p, /^Не дай загубити/, 'dialog'); await press(p, 'Зберегти', 'dialog')
   await quiet(p)
   await days(p, 1); await quiet(p)
   await days(p, 2); await says(p, 'важлива, а дня ще немає')
@@ -90,7 +90,7 @@ test('подія без години: день видно, години нема
   await visit(p, site.url); await own(p)
   await write(p, 'Останній екзамен')
   const id = (await cardOf(p, 'Останній екзамен')).id
-  await data(p, (a, id) => a.over({ k: 'card', id }), id)
+  await data(p, (a, id) => a.over({ k: 'card', id, slot: 'when', row: 'event' }), id)
   await p.getByLabel('Подія, день').fill('2026-12-21')
   assert.deepEqual((await cardOf(p, 'Останній екзамен')).at, { day: '2026-12-21', min: 720, roadMin: 0, noHour: true })
   assert.equal(await p.getByLabel('Подія, година').inputValue(), '')

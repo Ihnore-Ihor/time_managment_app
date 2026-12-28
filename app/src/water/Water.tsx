@@ -44,7 +44,7 @@ export function Water({ inert, alive }: { inert: boolean; alive: boolean | null 
     if (e.t === 'draft' && !e.draft.dir && !input.current?.value.trim()) { setFind(false); setText(e.draft.text); heard.setChoice(e.draft.choice ?? NO_CHOICE) }
   }), [stage])
 
-  const send = () => { if (find || !text.trim()) return; app.capture(text, {}, { choice: heard.choice }); setText(''); body.current?.scrollTo({ top: 0 }) }
+  const send = (more?: boolean) => { if (find || !text.trim()) return; if (more) app.captureMore(text, {}, heard.choice); else app.capture(text, {}, { choice: heard.choice }); setText(''); body.current?.scrollTo({ top: 0 }) }
   return (
     <section ref={whole} className="water" aria-label={t('Вода: думки', 'Water: thoughts')} inert={inert}>
       <canvas ref={canvas} className="pix" aria-hidden="true" />
@@ -65,7 +65,7 @@ export function Water({ inert, alive }: { inert: boolean; alive: boolean | null 
         {!find && text.trim() ? <button type="submit" className="pix-btn">{t('Кинути', 'Toss')}</button>
           : open && (deep || find) ? <button type="button" className="pix-btn" aria-pressed={find} onClick={() => { setFind(!find); setText(''); input.current?.focus() }}>{find ? t('Не шукати', 'Stop') : t('Знайти', 'Find')}</button> : null}
         {!desk && !text.trim() && !find && <button type="button" className="pix-btn" onClick={() => app.go(ui.place === 'sea' ? 'day' : 'sea')}>{ui.place === 'sea' ? (ui.w < 360 ? t('Аркуш', 'Sheet') : t('До аркуша', 'To the sheet')) : t('До води', 'To the water')}</button>}
-        <HeardRow of={heard} pixel />
+        <HeardRow of={heard} pixel onMore={!find && !!text.trim() && !ui.lesson && (() => send(true))} />
       </form>
     </section>
   )

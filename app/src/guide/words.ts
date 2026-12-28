@@ -13,7 +13,7 @@ export const WORDS: Record<string, [uk: string, en: string]> = {
   many: ['список вставити скопіювати імпорт кілька масово', 'list paste copy import several bulk'],
   sort: ['розібрати інбокс вхідні купа безлад думки сортувати', 'inbox triage pile mess clean up sort'],
   lost: ['зникла пропала не видно знайти пошук шукати схована прихована решта чекає черги', 'missing disappeared gone hidden find search look for waiting turn'],
-  edit: ['редагувати змінити перейменувати назва опис нотатка докладніше', 'edit rename change description note details'],
+  edit: ['редагувати змінити перейменувати назва опис нотатка докладніше налаштування віконця кнопки заповнити', 'edit rename change description note details settings options boxes fields'],
   drop: ['стерти прибрати викинути відпустити непотрібна кошик', 'remove erase discard trash let go cancel'],
   today: ['запланувати додати на аркуш взяти перетягнути план дня', 'plan schedule add sheet take drag'],
   pick: ['порада пропозиція з чого почати що робити вибрати покласти все', 'suggest advice choose decide what to do next'],

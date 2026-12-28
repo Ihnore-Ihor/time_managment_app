@@ -1,7 +1,7 @@
 /** «Скільки забере?»: швидка відповідь лишилась одним дотиком, поруч проміжок, свій час і «не знаю». */
 import assert from 'node:assert/strict'
 import test, { after, before } from 'node:test'
-import { bar, btn, cardOf, data, hit, launch, onDay, own, person, press, saved, serve, visit } from './kit.mjs'
+import { bar, btn, cardOf, data, hit, launch, onDay, own, person, press, saved, serve, slot, visit } from './kit.mjs'
 
 let b, site
 before(async () => { [b, site] = await Promise.all([launch(), serve()]) })
@@ -58,11 +58,10 @@ test('телефон: одна справа на кожен спосіб від�
   })
   await t.test('оцінити можна й потім, просто з дій справи', async () => {
     await data(p, a => a.bar({ k: 'card', id: Object.values(a.db.world().cards).find(c => c.title === 'Горище').id }))
-    await inBar(p, 'Ще'); await inBar(p, 'Скільки забере'); await inBar(p, 'Приблизно'); await inBar(p, '1–2 год')
+    await slot(p, 'size'); await press(p, 'Приблизно', 'dialog'); await press(p, '1–2 год', 'dialog')
     assert.deepEqual(await said(p, 'Горище'), [90, [60, 120]])
-    await inBar(p, 'Ще'); await inBar(p, 'Скільки забере')
-    assert.equal(await btn(p, '1–2 год', '.tc-bar').getAttribute('aria-pressed'), 'true')
-    await hit(p, bar(p).getByRole('button', { name: /^Не знаю/ }))
+    assert.equal(await btn(p, '1–2 год', 'dialog').getAttribute('aria-pressed'), 'true')
+    await press(p, 'Не знаю', 'dialog')
     assert.deepEqual(await said(p, 'Горище'), [null, null])
   })
   assert.deepEqual(p.errors, [])
@@ -72,17 +71,18 @@ test('телефон: одна справа на кожен спосіб від�
 test('картка справи: вибране діє одразу, рядок думки розуміє «1–3 год»', { timeout: 60_000 }, async () => {
   const { page: p, ctx } = await person(b, 'desk')
   await visit(p, site.url); await own(p)
-  await data(p, a => { const [id] = a.capture('Реферат 1–3 год'); a.over({ k: 'card', id }) })
+  await data(p, a => { const [id] = a.capture('Реферат 1–3 год'); a.over({ k: 'card', id, slot: 'size' }) })
   assert.deepEqual(await said(p, 'Реферат'), [105, [60, 180]])
-  const box = p.locator('dialog.paper-box')
-  await box.getByText('Скільки забере: 1–3 год').waitFor()
-  assert.equal(await box.getByRole('button', { name: '1–3 год' }).getAttribute('aria-pressed'), 'true')
+  // Що вибрано, одразу видно в самому гнізді.
+  const box = p.locator('dialog.paper-box'), shows = text => box.locator('.slot[data-slot=size]', { hasText: text }).waitFor()
+  await shows('1–3 год')
+  assert.equal(await box.getByRole('button', { name: '1–3 год', exact: true }).getAttribute('aria-pressed'), 'true')
   await box.getByLabel('Щонайбільше').selectOption({ label: '5 год' })
-  await box.getByText('Скільки забере: 1–5 год').waitFor()
+  await shows('1–5 год')
   await box.getByLabel('Рівно стільки й стоп').check() // рівно відміряне проміжку не має
-  await box.getByText('Скільки забере: 2 год 15 хв').waitFor()
+  await shows('Рівно 2 год 15 хв')
   await box.getByLabel('Рівно стільки й стоп').uncheck()
-  await box.getByText('Скільки забере: 1–5 год').waitFor()
+  await shows('1–5 год')
   await press(p, 'Свій час', 'dialog.paper-box')
   await box.getByLabel('Свій час', { exact: true }).selectOption({ label: '40 хв' })
   assert.deepEqual(await said(p, 'Реферат'), [40, null])

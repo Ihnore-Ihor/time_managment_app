@@ -9,7 +9,7 @@ after(async () => { await b?.close(); await site?.stop() })
 
 const input = p => p.locator('.water-head input')
 /** Що стоїть у ряді: «Завтра», а те, що не діє, з плюсом: «+Або 19:00». */
-const row = p => p.locator('.water .heard button').evaluateAll(l => l.map(x => (x.getAttribute('aria-pressed') === 'true' ? '' : '+') + x.textContent))
+const row = p => p.locator('.water .heard button:not(.more)').evaluateAll(l => l.map(x => (x.getAttribute('aria-pressed') === 'true' ? '' : '+') + x.textContent))
 const write = async (p, text) => { await input(p).fill(text); await p.waitForTimeout(60) }
 const toss = p => input(p).press('Enter')
 
@@ -19,7 +19,8 @@ test('телефон: зрозуміле видно, знімається й в�
 
   await t.test('звичайна думка не показує нічого зайвого', async () => {
     await write(p, 'Купити хліб'); assert.deepEqual(await row(p), [])
-    assert.equal(await p.locator('.heard').count(), 0)
+    // Лише двері до решти: записати й одразу відкрити.
+    assert.deepEqual(await p.locator('.heard button').allTextContents(), ['Докладніше'])
   })
   await t.test('день, година й тривалість стають словами, решта є назвою', async () => {
     await write(p, 'Завтра о 7 стоматолог, 40 хв')
@@ -82,7 +83,7 @@ test('кнопки ряду від 44 точок і в межах екрана �
     await visit(p, site.url); await own(p)
     await write(p, lang === 'uk' ? 'Нарада з командою у вівторок 29 грудня о 7, 1–3 год' : 'Team meeting on Tuesday December 29 at 7, 1-3 hours')
     const { width, height } = p.viewportSize(), boxes = await p.locator('.heard button').evaluateAll(l => l.map(x => { const r = x.getBoundingClientRect(), at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { x: r.x, r: r.right, y: r.y, b: r.bottom, h: r.height, top: x.contains(at) } }))
-    assert.equal(boxes.length, 4, `${mode} ${lang}`)
+    assert.equal(boxes.length, 5, `${mode} ${lang}`)
     for (const r of boxes) assert.ok(r.h >= 44 && r.x >= 0 && r.r <= width && r.y >= 0 && r.b <= height && r.top, `${mode} ${lang}: ${JSON.stringify(r)}`)
     assert.deepEqual(p.errors, []); await ctx.close()
   }
@@ -103,7 +104,7 @@ test('відсік човна має той самий ряд', async () => {
   const { page: p, ctx } = await person(b)
   await visit(p, site.url); await own(p)
   await data(p, a => { a.act([{ table: 'goals', id: 'g1', set: { title: 'Курсова', kind: 'goal', state: 'active', createdAt: Date.now(), order: 0 } }, { table: 'directions', id: 'd1', set: { goalId: 'g1', title: 'Текст', order: 0 } }]); a.go('yard'); a.set({ boat: 'g1', sec: 'd1' }) })
-  const field = p.locator('.add-here input'), said = () => p.locator('.add-here .heard button').allTextContents()
+  const field = p.locator('.add-here input'), said = () => p.locator('.add-here .heard button:not(.more)').allTextContents()
   await field.fill('Вступ до пʼятниці, 2-3 год')
   assert.deepEqual(await said(), ['2–3 год', 'До пʼятниці, 25 грудня'])
   await hit(p, btn(p, '2–3 год', '.add-here')); await field.press('Enter')

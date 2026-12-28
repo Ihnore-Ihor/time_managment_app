@@ -100,7 +100,7 @@ test('ритми: у свій день справа приходить сама,
   assert.ok(next.until > '2026-12-29' && next.until <= '2027-01-01', next.until)
   // У картці ритм міняється дотиком.
   await data(p, (a, id) => a.over({ k: 'card', id }), next.id)
-  await press(p, 'У дні тижня'); assert.ok((await data(p, (a, id) => a.card(id).repeat, next.id)).days?.length)
+  await press(p, /^Повторення/, 'dialog'); await press(p, 'У дні тижня'); assert.ok((await data(p, (a, id) => a.card(id).repeat, next.id)).days?.length)
   assert.deepEqual(p.errors, [])
   await ctx.close()
 })

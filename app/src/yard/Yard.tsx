@@ -175,7 +175,7 @@ function SectionPanel({ dirId, title, goal }: { dirId: Id; title: string; goal: 
       <header><h2>{title}</h2><button type="button" className="x" onClick={() => app.set({ sec: null, bar: null, sel: null })}>{t('Увесь човен', 'Whole boat')}</button></header>
       <form className="add-here" onSubmit={e => { e.preventDefault(); if (text.trim()) { app.capture(text, { directionId: dirId }, { choice: heard.choice }); setText('') } }}>
         <input type="text" value={text} onChange={e => setText(e.target.value)} placeholder={t('Нова справа сюди', 'New task here')} aria-label={t(`Нова справа: ${title}`, `New task: ${title}`)} enterKeyHint="done" />{text.trim() && <button type="submit" className="x">{t('Додати', 'Add')}</button>}
-        <HeardRow of={heard} />
+        <HeardRow of={heard} onMore={!!text.trim() && !app.ui.lesson && (() => { app.captureMore(text, { directionId: dirId }, heard.choice); setText('') })} />
       </form>
       {group(t('На аркуші', 'On the sheet'), 'paper', at('plan'), size)}{group(t('Можна взяти', 'Ready to pick up'), 'pixel', ready, size)}{group(t('Чекають своєї черги', 'Waiting their turn'), 'pixel later', later, c => wordOf(view, c) || size(c))}
       {group(t('Зроблено', 'Done'), 'wood', done.slice(-12).reverse())}{done.length > 12 && <p className="none">{t(`і ще ${count(done.length - 12, ['дошка', 'дошки', 'дощок'], ['plank', 'planks'])}`, `plus ${count(done.length - 12, ['дошка', 'дошки', 'дощок'], ['plank', 'planks'])}`)}</p>}
