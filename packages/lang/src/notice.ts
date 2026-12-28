@@ -1,6 +1,7 @@
 /** Слова сповіщень. Одні для програми й для сервера. Жодного докору, оклику й лічби невиконаного. */
 import { morningItems, type Notice, type NoticeItem } from '../../rules/src/notices.ts'
 import { calendarDay, clockOf, eventEnd, instantAt, isLong } from '../../rules/src/event.ts'
+import { eveningOf } from '../../rules/src/night.ts'
 import type { View } from '../../rules/src/view.ts'
 import { atTime, cap, date, dur, hhmm, onDay, plainDay, spanWords } from './days.ts'
 import { t } from './index.ts'
@@ -101,6 +102,7 @@ export function noticeText(view: View, n: Pick<Notice, 'kind' | 'cardId' | 'item
     case 'limit': return n.signal === 'forgot'
       ? { title: t('Таймер ще йде', 'The timer is still running'), body: t('Якщо його забули, час можна виправити', 'If you forgot it, the time can be fixed') }
       : { title: t('Метр на сьогодні скінчився', `Today's ruler has run out`), body: t('Далі вже вечір. Решта почекає у воді', 'From here on it is evening. The rest will wait in the water') }
+    case 'bed': return { title: t('Скоро кінець дня', 'The day is almost over'), body: t(`Сьогодні рахуємо до ${hhmm(eveningOf(view))}. Решта почекає у воді`, `Today runs until ${hhmm(eveningOf(view))}. The rest will wait in the water`) }
     case 'timer': return n.signal === 'hard'
       ? { title: t('Півтори години без перерви', 'An hour and a half without a break'), body: t('Очі й спина просять паузи', 'Your eyes and back want a pause') }
       : { title: names ? t(`Міра вийшла: ${title}`, `The measure has run out: ${title}`) : t('Міра справи вийшла', 'The measure has run out'), body: t('Закрити, відкласти чи ще трохи?', 'Finish, pause or a little longer?') }

@@ -28,7 +28,7 @@ describe("слова про день", () => {
     expect(n(dayLine(195, 240))).toBe("Вільно 45 хв");
     expect(dayLine(240, 240)).toBe("Аркуш повний");
     expect(n(dayLine(0, 240))).toBe("Чистий аркуш, 4 год");
-    expect(n(dayLine(270, 240))).toBe("Понад метр на 30 хв");
+    expect(n(dayLine(270, 240))).toBe("Не влазить 30 хв");
   });
   it("що станеться, якщо покласти", () => {
     expect(n(fitLine({ afterMin: 210, leftMin: 30, verdict: "fits" }))).toBe("Лишиться 30 хв");

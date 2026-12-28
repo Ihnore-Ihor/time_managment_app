@@ -176,7 +176,7 @@ test('день, про який нічого не відомо: одним до�
   await t.test('пів дня пішло на інше: лишити те, що влізе', async () => {
     await p.evaluate(() => jump(9 * 3600_000)); await data(p, a => { a.dropSlip(); a.set({ bar: null, small: false }) })
     await p.reload(); await p.waitForSelector('.nudge')
-    await p.getByText(/^До вечора лишилось близько/).waitFor()
+    await p.getByText(/^До 22:00 лишилось близько/).waitFor()
     await press(p, 'Лишити, що влізе')
     assert.deepEqual(await onDay(p), [])
     assert.equal(await btn(p, 'Лишити, що влізе').count(), 0)

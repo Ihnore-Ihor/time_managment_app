@@ -4,7 +4,7 @@ import { isAuto, savedFree } from './guess.ts'
 import { deadlines, goalState, sharesOf } from './goals.ts'
 import { eventDay, eventEnd, isEventOn } from './event.ts'
 import { byDate, every, onDays, perWeek } from './turns.ts'
-import { addDays, daysBetween, weekday, weekOf } from './time.ts'
+import { addDays, daysBetween, endMin, weekday, weekOf } from './time.ts'
 import { LIMITS, STRICT, type Strict } from './limits.ts'
 import { apply, dayRec, goalAwake, isLive, repeatRoot, weekRec } from './world.ts'
 import { ageOf, dueMatters, leftOf, liveCards, look, returnsOf, spokenCards, stageOf, workedOn, type View } from './view.ts'
@@ -270,7 +270,7 @@ export function setHours(view: View, set: { free?: Me['free']; outside?: Me['out
 /** О котрій людина зазвичай закінчує. Коли день уже почато, пізніша година діє із завтра, раніша одразу. */
 export function setEnd(view: View, endsAt: Min | null): Change[] {
   const { me } = view.world, me1: Change = { table: 'me', id: 'me', set: { endsAt } }, was = dayRec(view.world, view.day).endsAt ?? me.endsAt
-  const late = (m: Min | null) => (m === null ? Infinity : m < me.dayStartMin ? m + 1440 : m)
+  const late = (m: Min | null) => (m === null ? Infinity : endMin(m))
   if (workedOn(view, view.day) <= 0 || was === null) return [{ table: 'days', id: view.day, set: { endsAt: null } }, me1]
   return [{ table: 'days', id: view.day, set: { endsAt: late(endsAt) > late(was) ? was : endsAt } }, me1]
 }

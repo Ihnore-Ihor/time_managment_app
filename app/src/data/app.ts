@@ -1,8 +1,8 @@
 /** Стан програми й усі дії людини. Екрани лише показують знімок і кличуть методи звідси. */
 import {
   accept, another, apply, backTo, borrow, capacityOf, closeDay, dayBroke, dayRec, dayState, endOf, finish, fixSession, forecastOf, forgotten, freeToday, goalOf, goBack, laterDay, leftOf, letGo,
-  look, lowPower, newCard, newDirection, newGoal, openDay, opponent, place, placementId, powerBack, releaseGoal, reopen, aboard, launchGoal, restore, resumeTrips, running, said, sleep, sleepGoal, start, staysAwake, stop, stuckBecause,
-  calendarDay, clockOf, eventDay, eventEnd, isAhead, isLive, later, morningItems, nextLess, payDayOf, setBell, setEvent, swap, timer, tomorrowBell, undo, waitFor, wayBack, weekOf, weekState, welcome, woken, cut, addDays, placeMany, noteDone, deadlines, liveCards, scoreOf, setOutside, setToday,
+  look, lowPower, newCard, newDirection, newGoal, openDay, opponent, mayBeUp, noteUp, place, placementId, powerBack, releaseGoal, reopen, aboard, launchGoal, restore, resumeTrips, running, said, sayMore, sleep, sleepGoal, start, staysAwake, stop, stuckBecause,
+  calendarDay, clockOf, eventDay, eventEnd, isAhead, isLive, later, morningItems, nextLess, payDayOf, setBell, setEvent, swap, timer, tomorrowBell, undo, waitFor, wayBack, weekOf, weekState, welcome, woken, cut, addDays, placeMany, noteDone, deadlines, liveCards, scoreOf, setOutside, setToday, setUpTo, startDay,
   answered, around, askAbout, asks, estimated, hazeAsk, isNews, link, notYet, scout, soon, tell, waitOn,
   order, setBefore, setGap, untie,
   askLeft, awayHits, comeBack, enough, firstPace, firstTurn, metToday, offPlan, restTo, setPace,
@@ -22,7 +22,7 @@ import { CHAPTERS, stepsOf } from '../lesson/chapters.ts'
 import { lessonWorld } from '../lesson/world.ts'
 import { chooseLang, openLang } from '../ui/lang.ts'
 import { sound } from '../ui/sound.ts'
-import { about, anchorWords, beforeWords, cap, count, dueWords, dur, gapWords, eventWhen, lower, onDay, paceWords, repeatWords, spanWords, tillDay, titleOf, toDay, untilDay } from '../text.ts'
+import { about, anchorWords, beforeWords, cap, count, dueWords, dur, gapWords, eventWhen, hhmm, lower, onDay, paceWords, repeatWords, spanWords, tillDay, titleOf, toDay, untilDay } from '../text.ts'
 import { lang, t, type Lang } from '@app/lang'
 
 export type Place = 'day' | 'sea' | 'yard'
@@ -170,15 +170,16 @@ export class App {
     openLang(isBare(this.real.world()))
     this.use(this.real)
     if (location.hash === '#demo' || location.hash === '#приклад' || decodeURIComponent(location.hash) === '#приклад') this.demo(true)
-    else this.arrive()
+    else { await this.askElsewhere(); this.arrive() }
     this.real.live?.sync?.engine.start()
     void navigator.storage?.persist?.().catch(() => {})
     addEventListener('resize', this.measure)
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) { this.here = true; this.tellZone(); this.tick() } })
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { this.here = true; this.tellZone(); this.tick(); this.awake() } })
     for (const e of ['focus', 'pageshow']) addEventListener(e, () => { this.here = true; this.tick() })
     for (const e of ['click', 'keyup']) addEventListener(e, this.present)
     this.tellZone()
     this.tick()
+    this.awake()
     this.fromNotice()
     addEventListener('hashchange', this.fromNotice)
   }
@@ -348,16 +349,42 @@ export class App {
   /** Людина справді тут. Доки її немає, ранковий список на телефоні не вважає день побаченим. */
   private present = (): void => {
     this.here = true
-    if (this.isDemo || this.ui.lesson || dayRec(this.view.world, this.view.day).seen || isBare(this.view.world)) return
-    this.db.apply(openDay(this.view), true)
+    if (this.isDemo || this.ui.lesson || isBare(this.view.world)) return
+    if (!dayRec(this.view.world, this.view.day).seen && !this.asking) this.db.apply(openDay(this.view), true)
+    this.awake()
+  }
+  /** Увечері й уночі лишаємо слід, що людина не спить: із нього програма знає, коли день скінчиться й коли він кінчається зазвичай. */
+  private awake(): void {
+    if (this.isDemo || this.ui.lesson || isBare(this.view.world)) return
+    const up = noteUp(this.view)
+    if (up.length) this.db.apply(up, true)
+  }
+
+  private asking = false
+  /** Перш ніж перегорнути аркуш уночі, дізнатись, чи людина не сидить іще за іншим пристроєм. Довше за дві з половиною секунди не чекаємо. */
+  private async askElsewhere(): Promise<void> {
+    const sync = this.real!.live?.sync
+    if (!sync?.account.info() || !navigator.onLine || !mayBeUp(this.view)) return
+    this.asking = true
+    await Promise.race([sync.engine.sync(), new Promise(r => setTimeout(r, 2500))])
+    this.asking = false
+    this.seen = null
   }
 
   private tick = (): void => {
     if (this.clock) clearTimeout(this.clock)
     const view = this.view
-    if (this.day && view.day !== this.day) { if (this.ui.lesson) this.chapter(this.ui.lesson.ch, this.ui.lesson.all); else this.arrive() }
+    if (this.day && view.day !== this.day) { if (this.ui.lesson) this.chapter(this.ui.lesson.ch, this.ui.lesson.all); else void this.turn() }
     else this.emit()
     if (!document.hidden) this.clock = setTimeout(() => { this.here = false; this.tick() }, running(view.world) ? 20_000 : 60_000)
+  }
+
+  /** Настав новий день, доки програму відкрито. */
+  private async turn(): Promise<void> {
+    if (this.asking) return
+    if (!this.isDemo) await this.askElsewhere()
+    if (!this.ui.lesson && this.view.day !== this.day) this.arrive()
+    else this.emit()
   }
 
   /** Людина відкрила програму або настав новий день: один екран, не більше. */
@@ -790,8 +817,8 @@ export class App {
         return
       }
       case 'more': {
-        const c = setToday(view, o.freeMin, day)
-        this.act(c, t(`${cap(onDay(day, view.day))} на справи близько ${dur(o.freeMin)}`, `${cap(onDay(day, view.day))}: about ${dur(o.freeMin)} for tasks`))
+        const c = sayMore(view, o, day)
+        this.act(c, o.upTo !== undefined ? this.till(o.upTo) : t(`${cap(onDay(day, view.day))} на справи близько ${dur(o.freeMin)}`, `${cap(onDay(day, view.day))}: about ${dur(o.freeMin)} for tasks`))
         if (bar.k === 'shut') this.startCard(id)
         else this.putOn(id, { day, at, sure: true })
         return
@@ -1060,6 +1087,18 @@ export class App {
     this.act(c, t(`${cap(onDay(day, view.day))} на справи близько ${dur(freeToday(this.after(c), day))}`, `${cap(onDay(day, view.day))}: about ${dur(freeToday(this.after(c), day))} for tasks`))
   }
   private after(c: readonly Change[]): View { return look(apply(this.view.world, c), this.view.now) }
+
+  private till(min: Min): string { return t(`Сьогодні рахую до ${hhmm(min)}`, `Counting until ${hhmm(min)} tonight`) }
+  /** «Ще не лягаю»: до котрої сьогодні рахувати. null: хай знову рахує програма. */
+  stayUp(min: Min | null): void {
+    this.act(setUpTo(this.view, min), min === null ? t('Вечір знову рахує програма', 'The app works out the evening again') : this.till(min))
+    this.bar(null)
+  }
+  /** Ніч минула без сну або сон уже був: наступний день починається тепер. */
+  startDay(): void {
+    this.act(startDay(this.view))
+    this.tick()
+  }
 
   endDay(): void {
     const { changes } = closeDay(this.view)

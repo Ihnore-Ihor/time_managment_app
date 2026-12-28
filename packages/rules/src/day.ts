@@ -5,6 +5,7 @@ import {
 import { guessOf, isAuto, mostFree } from './guess.ts'
 import { calendarDay, endTrips, eventDay, eventDays, eventEnd, isAhead, isEventOn, isLong, isPast, moveEvent, resumeTrips, rollEvents } from './event.ts'
 import { firstPace, isPaceDay, metToday, paceState, PIECE, portionOf, sizeOn } from './pace.ts'
+import { setUpTo, upTos } from './night.ts'
 import { fixedTurns, onDays, perWeek, rollRepeats } from './turns.ts'
 import { addDays, daysBetween, instantOf, weekday, weekOf } from './time.ts'
 import { dueBehind, taken, waits } from './when.ts'
@@ -23,8 +24,8 @@ export type Option =
   | { kind: 'cut' }
   /** Робити потроху: сьогодні стільки, решта розійдеться по днях до строку. */
   | { kind: 'pace'; portionMin: Min; days: number }
-  /** Вільний час дня був лише здогадом програми, а його більше: стільки. */
-  | { kind: 'more'; freeMin: Min }
+  /** Вільний час дня був лише здогадом програми, а його більше: стільки. upTo: бо людина ще не лягає, рахувати до цієї години. */
+  | { kind: 'more'; freeMin: Min; upTo?: Min }
   /** Все одно взяти; завтра межа менша на стільки. 0: завтра й так вихідний або борг уже враховано. */
   /** lessMin: на стільки коротшим стане день payDay, що поверне взяте. */
   | { kind: 'push'; lessMin: Min; payDay: Day | null }
@@ -204,7 +205,7 @@ export function optionsFor(view: View, card: Card, day: Day, portionMin: Min | n
   const later = laterFor(view, card, day)
   if (later) out.push({ kind: 'later', ...later })
   const more = moreFor(view, day, load.loadMin)
-  if (more?.kind === 'more' && fitsIn(look(apply(view.world, setToday(view, more.freeMin, day)), view.now), card, day, portionMin)) out.push(more)
+  if (more && fitsIn(after(view, sayMore(view, more, day)), card, day, portionMin)) out.push(more)
   if (cap.ceil > cap.min && load.loadMin <= cap.ceil + TOLERANCE) {
     out.push({ kind: 'push', lessMin: nextLess(view, day, load.loadMin), payDay: payDayOf(view, day) })
   }
@@ -222,15 +223,25 @@ export function optionsFor(view: View, card: Card, day: Day, portionMin: Min | n
  * «Сьогодні часу більше»: лише для дня, чий вільний час рахувала програма. Не більше, ніж лишилось до вечора, і лише якщо
  * цього справді вистачить: борг за вчора чи тихий тиждень такою відповіддю не обійти.
  */
-export function moreFor(view: View, day: Day, needMin: Min): Option | null {
-  if (!isAuto(view, day) || kindOf(view, day) !== 'work') return null
-  const step = view.limits.freeStep, freeMin = Math.max(freeOn(view, day) + step, Math.ceil(needMin / view.limits.share / step - 0.2) * step)
-  const said = setToday(view, freeMin, day)
-  if (freeMin > mostFree(view, day) || !said.length) return null
-  return capacityOf(look(apply(view.world, said), view.now), day).min + TOLERANCE >= needMin ? { kind: 'more', freeMin } : null
+export function moreFor(view: View, day: Day, needMin: Min): More | null {
+  if (kindOf(view, day) !== 'work') return null
+  const fits = (o: More): boolean => capacityOf(after(view, sayMore(view, o, day)), day).min + TOLERANCE >= needMin
+  if (isAuto(view, day)) {
+    const step = view.limits.freeStep, freeMin = Math.max(freeOn(view, day) + step, Math.ceil(needMin / view.limits.share / step - 0.2) * step), more: More = { kind: 'more', freeMin }
+    if (freeMin <= mostFree(view, day) && setToday(view, freeMin, day).length && fits(more)) return more
+  }
+  // Вечір уже близько або минув, а людина не лягає: досить сказати, до котрої.
+  if (day === view.day && capacityOf(view, day).parts.some(p => p.why === 'evening')) for (const upTo of upTos(view)) {
+    const more: More = { kind: 'more', freeMin: freeOn(view, day), upTo }
+    if (fits(more)) return more
+  }
+  return null
 }
+/** Що записати, коли людина вибрала «часу більше» або «ще не лягаю». */
+export const sayMore = (view: View, o: More, day: Day = view.day): Change[] => (o.upTo === undefined ? setToday(view, o.freeMin, day) : setUpTo(view, o.upTo))
+type More = Extract<Option, { kind: 'more' }>
+const after = (view: View, changes: Change[]): View => look(apply(view.world, changes), view.now)
 
-/** Чи ляже справа в такий день. У справи «потроху» частка росте разом із метром, тож її рахуємо наново. */
 const fitsIn = (view: View, card: Card, day: Day, portionMin: Min | null): boolean =>
   loadOf(view, day, { card, portionMin: card.pace ? sizeOn(view, card, day) : portionMin }).loadMin <= capacityOf(view, day).min + TOLERANCE
 

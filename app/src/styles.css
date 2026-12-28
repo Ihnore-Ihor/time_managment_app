@@ -81,7 +81,8 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 /* Скільки знизу займає смужка дій: каже сцена карток. */
 #app, .sheet, .sheet-in, .scroll, .slip { --tc-bar: inherit; }
 .nudge { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 2px 0 10px 8px; padding: 6px 6px 6px 12px; background: var(--sheet-2); font-size: 16px; line-height: 1.2; }
-.nudge.parts-now { flex-wrap: wrap; } .nudge.parts-now > div { display: flex; gap: 4px; margin-left: auto; }
+.nudge.parts-now { flex-wrap: wrap; } .nudge.parts-now > div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin-left: auto; }
+.nudge.parts-now > .up-to { justify-content: flex-start; gap: 7px; margin-left: 0; } .nudge .chip { text-decoration: none; } .up-to .chip { padding: 0 10px; } .eve .nudge { margin: 8px 0; }
 .nudge button { flex: none; min-height: 44px; padding: 0 10px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 .throat { display: inline-block; min-height: 44px; padding: 0 12px; background: var(--ink); color: var(--bone-hi); font-weight: 600; font-size: 16px; clip-path: polygon(0 0, 100% 3px, calc(100% - 7px) 100%, 4px calc(100% - 2px)); }
 .hull { flex: none; display: block; width: 24px; height: 40px; } .hull.mid { width: 30px; height: 50px; } .hull.big { width: 58px; height: 98px; }
@@ -467,8 +468,8 @@ input[type=checkbox]:checked { background: linear-gradient(currentColor, current
 .paper-box .x { background: color-mix(in srgb, var(--paper), var(--ink) 10%); font-size: 16px; }
 .paper-box .x { min-width: 44px; text-align: center; }
 .paper-box .txt { min-height: 32px; }
-.paper-box .chip, .tc-bar .heard .chip { background: color-mix(in srgb, var(--paper), var(--ink) 10%); color: var(--ink); }
-:is(.paper-box, .tc-bar .heard) .chip[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+:is(.paper-box, .tc-bar :is(.heard, .up-to)) .chip { background: color-mix(in srgb, var(--paper), var(--ink) 10%); color: var(--ink); }
+:is(.paper-box, .tc-bar :is(.heard, .up-to)) .chip[aria-pressed=true] { background: var(--ink); color: var(--paper); }
 .paper-box .hintchip { background: color-mix(in srgb, var(--paper), var(--brass) 45%); justify-self: start; }
 .paper-box h3 { font-size: 20px; }
 .paper-body > div { display: grid; gap: 16px; }

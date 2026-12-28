@@ -63,12 +63,12 @@ export function rowsOf(was: View, will: View): Row[] {
   const goals: Row[] = [], cards: Row[] = [], rest: Row[] = [], a = was.world, b = will.world
   for (const g of Object.values(b.goals)) { const old = a.goals[g.id], what = old ? goalWords(was, will, old, g) : [t('зʼявиться', 'appears')]; if (what.length) goals.push({ key: g.id, name: named(old ?? g).title, what }) }
   for (const c of Object.values(b.cards)) { const old = a.cards[c.id], what = old ? cardWords(was, will, old, c) : c.state === 'released' ? [] : [t('зʼявиться', 'appears')]; if (what.length) cards.push({ key: c.id, name: (old ?? c).title, what }) }
-  const days = Object.values(b.days).filter(d => d.id >= will.day && (['free', 'kind', 'low', 'outside', 'endsAt'] as const).some(k => differ(a.days[d.id]?.[k], d[k])) || d.id === will.day && !!a.days[d.id]?.closedAt !== !!d.closedAt).map(d => onDay(d.id, will.day))
+  const days = Object.values(b.days).filter(d => d.id >= will.day && (['free', 'kind', 'low', 'outside', 'endsAt', 'upTo'] as const).some(k => differ(a.days[d.id]?.[k], d[k])) || d.id === will.day && !!a.days[d.id]?.closedAt !== !!d.closedAt).map(d => onDay(d.id, will.day))
   if (days.length) rest.push({ key: 'days', name: t('Час окремих днів', 'Time on single days'), what: days })
   const me: string[] = []
   const week = b.me.free?.reduce((sum, min) => sum + min, 0)
   if (differ(a.me.free, b.me.free) && week) me.push(t(`час на справи ${dur(week)} на тиждень`, `time for tasks: ${dur(week)} a week`))
-  else if (differ(a.me.free, b.me.free) || (['outside', 'auto', 'shifts', 'dayStartMin', 'endsAt'] as const).some(k => differ(a.me[k], b.me[k]))) me.push(t('час на справи', 'time for tasks'))
+  else if (differ(a.me.free, b.me.free) || (['outside', 'auto', 'shifts', 'dayStartMin', 'endsAt', 'aimEnd'] as const).some(k => differ(a.me[k], b.me[k]))) me.push(t('час на справи', 'time for tasks'))
   if (differ(a.me.notices, b.me.notices)) me.push(t('сповіщення', 'notifications'))
   if (a.me.mute !== b.me.mute || differ(a.me.tune, b.me.tune)) me.push(t('слова й міра Майстра', `the Shipwright's words and measure`))
   if (me.length) rest.push({ key: 'me', name: t('Налаштування', 'Settings'), what: me })

@@ -440,6 +440,23 @@ export const sections = (): Section[] => [
         go: { k: 'why' },
       },
       {
+        id: 'night', q: t('Лягаю під ранок або щоразу інакше. Як бути?', 'I go to bed near dawn, or never at the same time'),
+        say: [
+          t('Так. Вона сама помічає, коли ти закінчуєш, і рахує вечір звідти. День триває, доки ти не ляжеш, навіть якщо вже світає. Почати наступний раніше можна кнопкою вгорі аркуша.', 'Yes. It notices when you finish and counts the evening from there. The day lasts until you go to sleep, even past dawn. To start the next one sooner, use the button at the top of the sheet.'),
+          t('Сьогодні сидітимеш довше, ніж завжди? Натисни «Ще не лягаю» або торкнись рядка під датою й вибери годину.', `Staying up later than usual? Press “I'm staying up”, or tap the line under the date and pick a time.`),
+          t('Хочеш сталу годину? У налаштуваннях, у «Коли кінчається твій день?», вибери «Скажу годину».', `Want a fixed time? In Settings, under “When does your day end?”, choose “I'll set a time”.`),
+        ],
+        go: { k: 'settings', at: 'hours' },
+      },
+      {
+        id: 'earlier', q: t('Як поволі почати лягати раніше?', 'How do I slowly start going to bed earlier?'),
+        say: [
+          t('У налаштуваннях, у «Мій час», познач «Хочу лягати раніше» й вибери годину, до якої хочеш дійти. Щовечора програма кінчатиме день на пів години раніше, ніж виходило останніми ночами.', 'In Settings, under “My time”, check “I want to go to bed earlier” and pick the time you want to get to. Each evening the app ends the day half an hour earlier than your recent nights.'),
+          t('Пізня ніч нічого не зриває: відлік просто йде звідти. Найбільше допомагають підйом о тій самій порі й денне світло зранку.', `A late night doesn't break anything: the count just goes on from there. Getting up at the same time and daylight in the morning help the most.`),
+        ],
+        go: { k: 'settings', at: 'hours' },
+      },
+      {
         id: 'strict', q: t('Як зробити межу мʼякшою чи суворішою?', 'How do I make the limit softer or stricter?'),
         list: [
           t('«Лише сказати»: попереджає, але не спиняє.', `“Just say so”: warns you but doesn't stop you.`),

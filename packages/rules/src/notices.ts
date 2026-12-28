@@ -3,6 +3,7 @@ import { clockOf, eventDay, instantAt, isEventOn, nextTurn } from './event.ts'
 import { deadlines } from './goals.ts'
 import { forecast } from './forecast.ts'
 import { asks, isNews, weekStarts, type AskWhy } from './hazy.ts'
+import { aimedEnd, eveningOf, lateHours, sleepsTill, tonightAt } from './night.ts'
 import { addDays, dayAt, daysBetween, instantOf } from './time.ts'
 import { restUntil, stop, timer } from './timer.ts'
 import { isPaceDay, metToday, portionOf } from './pace.ts'
@@ -25,10 +26,12 @@ import type { Card, Change, Clock, Day, Id, Min, Ms, NoticePrefs, World } from '
  */
 
 export const NOTICES: NoticePrefs = {
-  event: true, morning: true, due: true, hazy: true, limit: true, timer: false,
+  event: true, morning: true, due: true, hazy: true, limit: true, bed: false, timer: false,
   leadMin: 15, morningMin: 540, quietFrom: 1260, quietTo: 480, perDay: 2,
 }
 export const noticePrefs = (world: World): NoticePrefs => ({ ...NOTICES, ...world.me.notices })
+/** Те, що діє насправді: хто лягає за північ, у того тиша й ранок зсуваються самі. Години, вибрані людиною, не рухаємо. */
+export const prefsNow = (view: View): NoticePrefs => ({ ...NOTICES, ...lateHours(view), ...view.world.me.notices })
 
 const MIN = 60_000
 const DAY_MIN = 1440
@@ -44,10 +47,13 @@ const MORNING_LASTS = 4 * 60
 const PART_WITHIN = 14
 /** За стільки хвилин до першого нагадування таймер на події означає, що вона, по суті, вже почалась. */
 const SOON = 15
+/** За скільки до сьогоднішнього кінця озиватись тому, хто хоче лягати раніше, і доки це ще має сенс. */
+const BED_BEFORE = 30
+const BED_LASTS = 60
 /** Подія почалась, але її ще можна наздогнати. */
 const EVENT_LASTS = 5
 
-export type NoticeKind = 'event' | 'bell' | 'day' | 'limit' | 'timer'
+export type NoticeKind = 'event' | 'bell' | 'day' | 'limit' | 'bed' | 'timer'
 /** event: подія; last, eve: строк сьогодні або до наступного робочого дня; start: час братися; part: сьогоднішня частка справи, яку роблять потроху до строку; back: повернулось із чекання; ask: справа без точного дня, одна. */
 export type ItemWhy = 'event' | 'last' | 'eve' | 'start' | 'part' | 'back' | 'ask'
 export interface NoticeItem {
@@ -135,11 +141,11 @@ function clocks(view: View, prefs: NoticePrefs): Notice[] {
 
 const inQuiet = (p: NoticePrefs, min: Min) => (p.quietFrom <= p.quietTo ? min >= p.quietFrom && min < p.quietTo : min >= p.quietFrom || min < p.quietTo)
 
-/** О котрій приходить ранковий список: не в тишу й не раніше, ніж мине 11 годин перепочинку. */
+/** О котрій приходить ранковий список: не в тишу, не раніше, ніж мине 11 годин перепочинку, і не тоді, коли людина щойно лягла. */
 function morningAt(view: View, day: Day, prefs: NoticePrefs): Ms {
   const min = inQuiet(prefs, prefs.morningMin) ? prefs.quietTo : prefs.morningMin
   const at = instantOf(day, min, view.now.zone, view.world.me.dayStartMin)
-  return day === view.day ? Math.max(at, restUntil(view) ?? 0) : at
+  return day === view.day ? Math.max(at, restUntil(view) ?? 0, view.world.me.notices.morningMin === undefined ? sleepsTill(view) : 0) : at
 }
 
 /** Останній робочий день перед строком: сказати у вихідний означало б послати працювати. */
@@ -158,7 +164,7 @@ function begun(view: View, cardIds: readonly Id[], goalId: Id | null): boolean {
   return Object.values(view.world.sessions).some(s => daysBetween(s.day, view.day) <= 3 && goalOf(view.world, view.world.cards[s.cardId] ?? ({ directionId: null } as Card))?.id === goalId)
 }
 
-export function morningItems(view: View, prefs: NoticePrefs = noticePrefs(view.world), heard: Heard = () => false): NoticeItem[] {
+export function morningItems(view: View, prefs: NoticePrefs = prefsNow(view), heard: Heard = () => false): NoticeItem[] {
   const { world, day } = view
   const kind = kindOf(view, day)
   const low = dayRec(world, day).low
@@ -310,16 +316,24 @@ function whileRunning(view: View, prefs: NoticePrefs): Notice | null {
   return null
 }
 
+/** «Лягати раніше»: людина сама просила сказати, коли час згортатись. Після «Досить на сьогодні» казати вже нема чого. */
+function bedtime(view: View, prefs: NoticePrefs): Notice | null {
+  if (!prefs.bed || aimedEnd(view) === null || dayRec(view.world, view.day).closedAt !== null) return null
+  const at = tonightAt(view, eveningOf(view) - BED_BEFORE)
+  return { id: `bed:${view.day}`, kind: 'bed', at, till: at + BED_LASTS * MIN, cardId: null, items: [], signal: null }
+}
+
 /* ---------- разом ---------- */
 
 /** Що має прозвучати зараз. sent: скільки сьогодні програма вже сказала від себе. */
 export function ringing(view: View, heard: Heard = () => false, sent = 0): Notice[] {
-  const prefs = noticePrefs(view.world), now = view.now.at
+  const prefs = prefsNow(view), now = view.now.at
   const due = clocks(view, prefs).filter(n => n.at <= now && now < n.till).sort((a, b) => a.at - b.at)
   // Кілька нагадувань про ту саму подію могли збігтися, поки пристрій спав: звучить останнє, а раніші після нього вже ні до чого.
   const last = new Map<string, Notice>()
   for (const n of due) last.set(`${n.kind}:${n.cardId}`, n)
-  const out = [...last.values(), ...wanted(view, heard, prefs).filter(n => n.at <= now)].filter(n => !heard(n.id))
+  const bed = bedtime(view, prefs)
+  const out = [...last.values(), ...wanted(view, heard, prefs).filter(n => n.at <= now), ...(bed && bed.at <= now && now < bed.till ? [bed] : [])].filter(n => !heard(n.id))
   const own = [morning(view, heard, prefs), whileRunning(view, prefs)]
   for (const n of own) {
     if (!n || n.at > now || now >= n.till || heard(n.id)) continue
@@ -331,11 +345,11 @@ export function ringing(view: View, heard: Heard = () => false, sent = 0): Notic
 }
 
 /** Чи рахується це сповіщення в денний запас. */
-export const fromApp = (n: Notice): boolean => n.kind !== 'event' && n.kind !== 'bell'
+export const fromApp = (n: Notice): boolean => n.kind !== 'event' && n.kind !== 'bell' && n.kind !== 'bed'
 /** Скільки разів програма вже озвалась сама цього дня. log: що й коли звучало. */
 export function saidToday(view: View, log: Iterable<[string, Ms]>): number {
   let n = 0
-  for (const [key, at] of log) if (/^(day|limit|forgot|box|hard):/.test(key) && dayAt(at, view.now.zone, view.world.me.dayStartMin) === view.day) n++
+  for (const [key, at] of log) if (/^(day|limit|forgot|box|hard):/.test(key) && dayAt(at, view.now.zone, view.world.me.dayStartMin) >= view.day) n++
   return n
 }
 /** Усе, що після цього сповіщення вже сказано. */
@@ -343,13 +357,14 @@ export const keysOf = (n: Notice): string[] => [n.id, ...n.items.map(i => i.key)
 
 /** Коли подивитись наступного разу. Завжди в майбутньому й не далі, ніж до завтрашнього ранкового списку. */
 export function nextRing(view: View, heard: Heard = () => false): Ms {
-  const prefs = noticePrefs(view.world), now = view.now.at
+  const prefs = prefsNow(view), now = view.now.at
   const times = [
     ...clocks(view, prefs).filter(n => !heard(n.id)).map(n => n.at),
-    morningAt(view, view.day, prefs),
+    morningAt(view, view.day, prefs), bedtime(view, prefs)?.at ?? 0,
     ...(prefs.limit || prefs.timer ? timerTurns(view, prefs) : []),
   ].filter(t => t > now)
-  return Math.min(...times, morningAt(view, addDays(view.day, 1), prefs))
+  // Хто ще не лягав, у того новий день настане не о звичній годині, а тоді, коли програма вирішить, що він заснув.
+  return Math.min(...times, Math.max(morningAt(view, addDays(view.day, 1), prefs), dayRec(view.world, view.day).up?.by ?? 0, now + MIN))
 }
 
 /* ---------- відповіді людини ---------- */
@@ -370,7 +385,7 @@ export const comeBack = (view: View, cardId: Id, min: Min): Change[] => [...(run
 
 /** «Завтра»: разом із початком наступного робочого дня, а не ввечері. */
 export function tomorrowBell(view: View, cardId: Id): Change[] {
-  const prefs = noticePrefs(view.world)
+  const prefs = prefsNow(view)
   for (let i = 1; i <= 7; i++) {
     const day = addDays(view.day, i)
     if (kindOf(view, day) === 'work' || i === 7) return setBell(view, cardId, { day, min: prefs.morningMin })

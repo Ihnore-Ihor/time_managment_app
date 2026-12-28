@@ -32,7 +32,7 @@ describe("картка лише показує дані й віддає поді
     stage(<DaySheet cards={[card("a", { minutes: 200 }), card("b", { minutes: 90 })]} limitMin={240} />);
     expect(screen.getByRole("button", { name: /Справа b.*не влазить у день/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Справа a.*не влазить/ })).toBeNull();
-    expect(screen.getByRole("list", { name: /Понад метр на 50/ })).toBeTruthy();
+    expect(screen.getByRole("list", { name: /Не влазить 50/ })).toBeTruthy();
   });
   it("Alt зі стрілкою просить змінити порядок, сама нічого не міняє", () => {
     const move = vi.fn();

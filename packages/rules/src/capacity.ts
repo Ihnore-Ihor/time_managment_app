@@ -1,7 +1,8 @@
-import { addDays, daysBetween, instantOf, weekday, weekOf } from './time.ts'
+import { addDays, daysBetween, weekday, weekOf } from './time.ts'
 import { dayRec, energyOf, isHome, weekRec } from './world.ts'
 import { isLong } from './event.ts'
 import { guessOn, isAuto, savedFree, tillEvening } from './guess.ts'
+import { saidEnd, tonightAt } from './night.ts'
 import { leftOf, running, spentOn, workedOn, type View } from './view.ts'
 import type { Card, Day, Id, Min } from './types.ts'
 
@@ -256,14 +257,15 @@ export function capacityOf(view: View, day: Day = view.day): Capacity {
     if (debt.from) cutTo(debt.fire ? 'fire' : 'yesterday', afterDebt(view, min, debt), debt.from)
   }
   if (rec.low) cutTo('low', b.min * L.lowShare)
-  const endsAt = rec.endsAt ?? view.world.me.endsAt
+  const endsAt = saidEnd(view)
   let last = Infinity // скільки всього вийде, якщо працювати до названої години без перерви
   if (day === view.day && endsAt !== null) {
-    const left = Math.max(0, (instantOf(day, endsAt, view.now.zone, view.world.me.dayStartMin) - view.now.at) / 60_000), done = countedOn(view, day)
+    const left = Math.max(0, (tonightAt(view, endsAt) - view.now.at) / 60_000), done = countedOn(view, day)
     last = Math.floor((done + left) / 5) * 5
     cutTo('evening', left > 0 ? done + left * L.share : last)
-  } else if (day === view.day && isAuto(view, day)) {
-    // Години завершення ніхто не називав, тож вечір лише вкорочує план і нічого не замикає: пів години лишається завжди.
+  }
+  if (day === view.day && (endsAt === null && isAuto(view, day) || view.world.me.aimEnd !== null)) {
+    // Цієї години ніхто не наказував, тож вечір лише вкорочує план і нічого не замикає: пів години лишається завжди.
     cutTo('evening', countedOn(view, day) + Math.max(L.freeStep, tillEvening(view) * L.share))
   }
   const left = pushesLeft(view, day)

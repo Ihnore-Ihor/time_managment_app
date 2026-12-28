@@ -1,6 +1,6 @@
 /** Сповіщення: чи вміє цей пристрій, що саме дзвонить, коли тиша. */
 import { useState, useSyncExternalStore } from 'react'
-import { noticePrefs, type NoticePrefs, type View } from '@app/rules'
+import { lateHours, prefsNow, type NoticePrefs, type View } from '@app/rules'
 import { app } from '../data/app.ts'
 import { notifyState, sample, showNames, tryOne, turnOff, turnOn, wall, watchNotify, wish, type Wall, type Way } from '../data/notify.ts'
 import { dur, hhmm } from '../text.ts'
@@ -26,7 +26,7 @@ const Time = ({ label, value, onSet }: { label: string; value: number; onSet: (m
   <label className="line-field"><span>{label}</span><input type="time" value={hhmm(value)} onChange={e => { const [h, m] = e.target.value.split(':').map(Number); if (e.target.value) onSet(h! * 60 + m!) }} /></label>
 
 export function Notices({ view, demo }: { view: View; demo: boolean }) {
-  const p = noticePrefs(view.world), set = (s: Partial<NoticePrefs>) => app.act([{ table: 'me', id: 'me', set: { notices: { ...view.world.me.notices, ...s } } }])
+  const p = prefsNow(view), own = view.world.me.notices, moved = lateHours(view) !== null && [own.quietFrom, own.quietTo, own.morningMin].some(x => x === undefined), set = (s: Partial<NoticePrefs>) => app.act([{ table: 'me', id: 'me', set: { notices: { ...view.world.me.notices, ...s } } }])
   const tick = (k: 'event' | 'morning' | 'due' | 'hazy' | 'limit' | 'timer', label: string, hint?: string) => <label className="tick"><input type="checkbox" checked={p[k]} onChange={e => set({ [k]: e.target.checked })} /><span>{label}{hint && <small>{hint}</small>}</span></label>
   return (
     <Part id="notices" title={t('Сповіщення', 'Notifications')}>
@@ -47,6 +47,7 @@ export function Notices({ view, demo }: { view: View; demo: boolean }) {
         <Time label={t('Тиша з', 'Quiet from')} value={p.quietFrom} onSet={quietFrom => set({ quietFrom })} />
         <Time label={t('до', 'to')} value={p.quietTo} onSet={quietTo => set({ quietTo })} />
       </div>
+      {moved && <p className="hint">{t('Тишу й ранок зсунуто, бо день у тебе кінчається за північ. Вибереш свої години, і вони стоятимуть на місці.', 'Quiet hours and the morning are shifted because your day ends past midnight. Pick your own hours, and they will stay put.')}</p>}
       <p className="hint">{t('Події й нагадування, які ставиш саме ти, дзвонять завжди, навіть у тиші. Прострочене й незроблене не дзвонить ніколи.', 'Events and reminders you set yourself always ring, even in quiet hours. Overdue and unfinished tasks never do.')}</p>
     </Part>
   )

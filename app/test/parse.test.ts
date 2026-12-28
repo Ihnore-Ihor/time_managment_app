@@ -256,3 +256,15 @@ test('«через тиждень» є днем, а ритм лишається 
   expect(parseThought('Полити раз на два тижні', day)!.repeat).toMatchObject({ everyDays: 14 })
   expect(parseThought('Прибрати стіл за 20 хв', day)).toMatchObject({ title: 'Прибрати стіл', estimateMin: 20 })
 })
+test('глибока ніч, людина ще не лягала: день триває, а година читається за годинником на стіні', () => {
+  // Четвер іще не скінчився, хоч надворі вже пʼятниця. «Завтра» це той самий день, що настане після сну.
+  for (const min of [60, 330]) {
+    const at = (s: string) => { const t = parseThought(s, day, { day: '2026-12-25', min })!; return t.at ? `${t.at.day} ${t.at.min / 60}` : t.on }
+    expect(at('Лікар о 9')).toBe('2026-12-25 9')
+    expect(at('Лікар завтра о 9')).toBe('2026-12-25 9')
+    expect(at('Лікар о 14:00')).toBe('2026-12-25 14')
+    expect(at('Лікар через 2 години')).toBe(`2026-12-25 ${(min + 120) / 60}`)
+    expect(at('Полити квіти сьогодні')).toBe(day)
+    expect(at('Полити квіти завтра')).toBe('2026-12-25')
+  }
+})

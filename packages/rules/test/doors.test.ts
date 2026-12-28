@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  addDays, apply, borrow, capacityOf, dayState, endOffDays, guessOf, firstPace, freeOn, look, setPace, swap, kindOf, letGo, lowPower, openDay, setEnd, setStrict, spanState, endOf, start, timer, noteDone, place, powerBack, setFree, setHours, setOutside, setToday, sleep, smaller, stop, takeOff, tellLeft, leftOf, undo, type Day, type Id, type Min, type View,
+  addDays, apply, borrow, capacityOf, dayState, endOffDays, guessOf, firstPace, freeOn, look, setPace, swap, kindOf, letGo, lowPower, openDay, setEnd, setStrict, spanState, endOf, start, timer, noteDone, place, powerBack, setFree, setHours, sayMore, setOutside, setToday, sleep, smaller, stop, takeOff, tellLeft, leftOf, undo, type Day, type Id, type Min, type View,
 } from '../src/index.ts'
 import { Kit, rng } from './kit.ts'
 
@@ -182,7 +182,7 @@ test('випадкові дні: кожен запропонований вих�
         seen.add(o.kind)
         const works = o.kind === 'bite' ? place(v, id, { day, portionMin: o.portionMin }).ok : o.kind === 'push' ? pushed(v, id, day, o)
           : o.kind === 'later' ? place(v, id, { day: o.day, ...(o.portionMin && { portionMin: o.portionMin }) }).ok
-            : o.kind === 'more' ? place(after(setToday(v, o.freeMin, day)), id, { day }).ok : o.kind === 'pace' ? place(after(setPace(v, id, firstPace(k.c(id)))), id, { day }).ok
+            : o.kind === 'more' ? place(after(sayMore(v, o, day)), id, { day }).ok : o.kind === 'pace' ? place(after(setPace(v, id, firstPace(k.c(id)))), id, { day }).ok
               : o.kind === 'borrow' ? capacityOf(after(borrow(v, null, o.payDays[0]!, day)), day).ceil > capacityOf(v, day).ceil
                 : o.kind === 'swap' ? (s => s.loadMin <= s.capacity.min + 5)(dayState(after(swap(v, id, o.cardIds, day)), day)) : true
         assert.ok(works, `${seed}: ${JSON.stringify([day, o, k.c(id), capacityOf(v, day)])}`)

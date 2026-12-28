@@ -1,13 +1,14 @@
 /** Екрани на весь зріст: одна справа, мало сил, вечір, кістка в горлі, спуск, повернення. Тло дає верф. */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  addDays, capacityOf, dayRec, dropDates, endOf, eventDay, forecastOf, goalState, isAhead, isEventOn, isOpen, kindOf, liveCards, payDayOf, scoreOf, spentOn, timer, welcome, cleanStart,
+  addDays, capacityOf, dayRec, dropDates, endOf, eventDay, forecastOf, goalState, isAhead, isEventOn, isOpen, kindOf, liveCards, nextUp, payDayOf, scoreOf, spentOn, timer, welcome, cleanStart,
   placementId, type Card, type Id,
 } from '@app/rules'
 import { aboardIn, app, local, useApp, type Over } from '../data/app.ts'
-import { after, cap, dur, hhmm, nextDays, onDay, plainDay, plural, where } from '../text.ts'
+import { after, cap, dayName, dur, hhmm, nextDays, nextOn, onDay, plainDay, plural, where } from '../text.ts'
 import { Act } from '../ui/bits.tsx'
 import { anim, calm, clamp } from '../ui/motion.ts'
+import { StartNext } from '../ui/Night.tsx'
 import { t } from '@app/lang'
 import { noticeText } from '@app/lang/notice'
 
@@ -94,7 +95,7 @@ export function Low({ over }: { over: Extract<Over, { k: 'low' }> }) {
 export function Evening() {
   const { view } = useApp(), rec = dayRec(view.world, view.day), end = endOf(view, view.day), over = end.overMin, tomorrow = addDays(view.day, 1), rest = kindOf(view, tomorrow) !== 'work'
   // Перебір повертає перший робочий день: у пʼятницю це понеділок. Борг правила рахують від повного метра, тож у втомі він коротшим не стає.
-  const pay = payDayOf(view, view.day) ?? tomorrow, back = onDay(pay, view.day)
+  const pay = payDayOf(view, view.day) ?? tomorrow, back = nextOn(pay, view), tom = cap(nextOn(tomorrow, view)), itself = tom.replace(/^On /, '')
   const less = capacityOf(view, pay).parts.reduce((sum, p) => (p.why === 'yesterday' || p.why === 'fire' ? sum - p.min : sum), 0)
   // У пʼятницю ввечері наступним є понеділок: на вихідний програма нічого не планує.
   const next = nextDays(tomorrow, 7).find(d => kindOf(view, d) === 'work') ?? tomorrow
@@ -110,17 +111,18 @@ export function Evening() {
     <Screen name={t('Вечір', 'Evening')} cls="eve" delay={calm() || rec.closedAt === null || view.now.at - rec.closedAt > 5000 ? 0 : 700}>
       <h2 data-first tabIndex={-1}>{t('На сьогодні все', `That's all for today`)}</h2>
       {done.length ? <ul>{done.map(c => <li key={c.id}>{c.title}{c.state !== 'done' && <small>, {dur(spentOn(view, c.id, view.day))}</small>}</li>)}</ul> : <p>{t('День без дощок теж день.', 'A day without planks is still a day.')}</p>}
-      <p>{over > 10 ? less > 0 ? t(`Понад метр вийшло ${dur(over)}, тож ${back} він коротший.`, `You went ${dur(over)} past the ruler, so it's shorter ${back}.`) : rest ? t(`Понад метр вийшло ${dur(over)}. Завтра вихідний.`, `You went ${dur(over)} past the ruler. Tomorrow is a day off.`) : t(`Понад метр вийшло ${dur(over)}. Решта знов у воді.`, `You went ${dur(over)} past the ruler. The rest is back in the water.`)
-        : less > 0 ? t(`Решта знов у воді. ${cap(back)} метр коротший на ${dur(less)}.`, `The rest is back in the water. The ruler is ${dur(less)} shorter ${back}.`) : rest ? t('Решта знов у воді. Завтра вихідний.', 'The rest is back in the water. Tomorrow is a day off.') : t('Решта знов у воді. Завтра буде чистий аркуш.', 'The rest is back in the water. Tomorrow starts with a clean sheet.')}</p>
-      {events.length > 0 && <p className="fw">{t('Завтра: ', 'Tomorrow: ')}{events.map(c => (c.at!.noHour || eventDay(view.world, c.at!) !== tomorrow ? c.title : `${hhmm(c.at!.min)} ${c.title}`)).join(', ')}.</p>}
+      <p>{over > 10 ? less > 0 ? t(`Понад метр вийшло ${dur(over)}, тож ${back} він коротший.`, `You went ${dur(over)} past the ruler, so it's shorter ${back}.`) : rest ? t(`Понад метр вийшло ${dur(over)}. ${tom} вихідний.`, `You went ${dur(over)} past the ruler. ${itself} is a day off.`) : t(`Понад метр вийшло ${dur(over)}. Решта знов у воді.`, `You went ${dur(over)} past the ruler. The rest is back in the water.`)
+        : less > 0 ? t(`Решта знов у воді. ${cap(back)} метр коротший на ${dur(less)}.`, `The rest is back in the water. The ruler is ${dur(less)} shorter ${back}.`) : rest ? t(`Решта знов у воді. ${tom} вихідний.`, `The rest is back in the water. ${itself} is a day off.`) : t(`Решта знов у воді. ${tom} буде чистий аркуш.`, `The rest is back in the water. ${itself} starts with a clean sheet.`)}</p>
+      {events.length > 0 && <p className="fw">{tom}: {events.map(c => (c.at!.noHour || eventDay(view.world, c.at!) !== tomorrow ? c.title : `${hhmm(c.at!.min)} ${c.title}`)).join(', ')}.</p>}
       {first && !said && (
         <form className="morrow" onSubmit={e => { e.preventDefault(); app.tomorrowFirst(first.id, step.trim(), next); setSaid(true) }}>
-          <p>{t(`${cap(onDay(next, view.day))} почну з:`, `${cap(onDay(next, view.day))} I'll start with:`)}</p>
+          <p>{t(`${cap(nextOn(next, view))} почну з:`, `${cap(nextOn(next, view))} I'll start with:`)}</p>
           <div className="chips">{list.map(c => <button key={c.id} type="button" className="chip" aria-pressed={c.id === first.id} onClick={() => setPick(c.id)}>{c.title}</button>)}</div>
           <div className="line"><input type="text" value={step} onChange={e => setStep(e.target.value)} placeholder={first.firstStep || t('Перший рух, якщо хочеш', 'First move, if you like')} aria-label={t('Перший рух', 'First move')} enterKeyHint="done" /><Act type="submit">{t('Записати', 'Save')}</Act></div>
         </form>
       )}
-      {said && first && <p className="fw">{t(`${cap(onDay(next, view.day))}: ${after(first.title)}. Тепер можна про це не думати.`, `${cap(plainDay(next, view.day))}: ${after(first.title)}. You can stop thinking about it now.`)}</p>}
+      {said && first && <p className="fw">{t(`${cap(nextOn(next, view))}: ${after(first.title)}. Тепер можна про це не думати.`, `${cap(nextOn(next, view))}: ${after(first.title)}. You can stop thinking about it now.`)}</p>}
+      {nextUp(view) && <div className="nudge"><p>{t(`${cap(dayName(view.day))} триває, доки ти не поспиш.`, `It stays ${dayName(view.day)} until you've slept.`)}</p><StartNext /></div>}
       <button type="button" className="txt" onClick={() => app.reopenDay()}>{t('Розгорнути аркуш знову', 'Unroll the sheet again')}</button>
       <button type="button" className="txt" onClick={() => app.over({ k: 'settings' })}>{t('Налаштування', 'Settings')}</button>
     </Screen>

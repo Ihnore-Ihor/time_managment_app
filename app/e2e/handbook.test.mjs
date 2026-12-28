@@ -218,6 +218,13 @@ const DO = {
   'mine/shifts': async h => { await settings(h, 'hours'); await h.see('Мій час'); await h.tap('Зміни'); const first = () => data(h.p, a => a.db.world().me.shifts.days[0].outside), was = await first(); await h.tap('Зсунути на день'); await h.tap('Зсунути на день'); ok(was !== await first()) },
   'mine/now': async h => { await h.go(); await h.p.locator('.tc-bar .free-now select').first().selectOption({ index: 2 }); eq(await data(h.p, a => a.db.world().me.free[1]), 240); await h.tap('Звичні години'); await h.p.locator('dialog [data-part=hours][data-here]').waitFor() },
   'mine/why': async h => { await h.go(); await h.p.locator('.tc-bar .parts li').first().waitFor(); ok(/70 %/.test(await h.p.locator('.tc-bar .parts').innerText())) },
+  'mine/night': async h => {
+    await h.add('Реферат 2 год', 'Лист 1 год'); await h.put('Реферат', 'Лист'); await data(h.p, a => a.act([{ table: 'me', id: 'me', set: { auto: [0, 1, 2, 3, 4, 5, 6] } }, { table: 'days', id: a.view.day, set: { free: null, guess: null } }]))
+    await h.p.evaluate(() => jump(12.5 * 3600_000)); await data(h.p, a => a.set({})); await h.day(); await h.tap('Ще не лягаю'); await hit(h.p, '.nudge .chip')
+    ok(await data(h.p, a => a.db.world().days[a.view.day].upTo) > 1320)
+    await settings(h, 'hours'); await h.see('Коли кінчається твій день?'); await h.tap('Скажу годину'); eq(await data(h.p, a => a.db.world().me.endsAt), 1320)
+  },
+  'mine/earlier': async h => { await settings(h, 'hours'); await h.see('Мій час'); h.know('Хочу лягати раніше'); await h.p.getByLabel('Хочу лягати раніше').check(); ok(await data(h.p, a => a.db.world().me.aimEnd !== null)); await h.p.getByText(/^Сьогодні день до/).waitFor() },
   'mine/strict': async h => { await settings(h, 'limit'); for (const x of ['Лише сказати', 'Зупинити зовсім', 'Зупинити, з виходом']) { await h.tap(x); eq(await h.p.getByRole('button', { name: x, exact: true }).getAttribute('aria-pressed'), 'true') } },
   'mine/care': async h => { await settings(h, 'limit'); const n = 'Удома багато догляду: малеча, хтось хворіє, ремонт', was = await data(h.p, a => a.view.limits.weekAll); await h.see(n); await h.p.getByLabel(n).check(); ok(await data(h.p, a => a.view.limits.weekAll) < was) },
 

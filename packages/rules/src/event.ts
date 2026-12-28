@@ -1,4 +1,4 @@
-import { addDays, dayAt, daysBetween, instantOf, minuteOfDay } from './time.ts'
+import { addDays, dayAt, daysBetween, instantOf, livedDay, minuteOfDay } from './time.ts'
 import { turnFrom } from './turns.ts'
 import { linksOf } from './when.ts'
 import type { Card, Change, Clock, Day, Happening, Id, Ms, When, World } from './types.ts'
@@ -99,7 +99,7 @@ export function resumeTrips(world: World, day: Day, zone: string): Change[] {
   for (const id in world.cards) {
     const c = world.cards[id]!
     if (c.state !== 'done' || c.repeat || c.actualFrom || !c.doneAt || !c.doneDay || !isLong(world, c.at) || eventEnd(world, c.at) < day) continue
-    if (c.doneDay < eventEnd(world, c.at) && c.doneDay < dayAt(c.doneAt, zone, world.me.dayStartMin)) out.push({ table: 'cards', id, set: { state: 'open', doneAt: null, doneDay: null } })
+    if (c.doneDay < eventEnd(world, c.at) && c.doneDay < livedDay(world, c.doneAt, zone)) out.push({ table: 'cards', id, set: { state: 'open', doneAt: null, doneDay: null } })
   }
   return out
 }

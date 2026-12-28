@@ -8,7 +8,7 @@
  */
 import {
   addDays, anchorOf, apply, around, awayHits, canBefore, canWaitOn, canWake, chained, cut, dayRec, dayState, daysBetween, deadlines, energyOf, enough, estimated, eventDay, eventDays, eventEnd, finish, firstPace, firstTurn,
-  forecastOf, freed, goalDates, goalOf, goalState, hazeAsk, instantAt, isEventOn, isGuess, isLive, isLong, laterDay, leftOf, linksOf, look, metToday, minuteOfDay, needOn, newCard, newDirection, newGoal, noteDone, onDays, opened, paceState,
+  clockOf, eveningOf, forecastOf, freed, goalDates, goalOf, goalState, hazeAsk, instantAt, isEventOn, isGuess, isLive, isLong, laterDay, leftOf, linksOf, look, metToday, minuteOfDay, needOn, newCard, newDirection, newGoal, noteDone, onDays, opened, paceState,
   partly, perWeek, place, placementId, portionOf, proposeDay, readyFor, reopen, repeatOf, repeatRoot, restore, roughOf, running, scoreOf, setBefore, setEvent, setGap, setPace, sizeOn, sleep, sleepGoal, soon, staysAwake, wakeful, surface, takeOff, tell, tellLeft, tie, turnDay, waitFor, waiting, waitOn, waits, weekday, woken,
   type AskWhy, type Card, type Change, type Clock, type Day, type Goal, type Happening, type Id, type Min, type NewId, type Option, type Repeat, type Rest, type Rough, type View,
 } from "../../packages/rules/src/index.ts";
@@ -323,7 +323,7 @@ function badDay(view: View, day: Day | null | undefined, name: string): string |
 function badClock(view: View, at: Args | null | undefined, name: string): string | null {
   if (!at) return null;
   return badDay(view, at["day"], `${name}.day`) ?? (at["time"] && instantAt(view.world, readClock(at), view.now.zone) <= view.now.at
-    ? `${name}: ${at["day"]} ${at["time"]} has already passed, it is ${view.day} ${hhmm(minuteOfDay(view.now))} for the person. Nothing was changed.` : null);
+    ? `${name}: ${at["day"]} ${at["time"]} has already passed, it is ${clockOf(view.now.at, view.now.zone).day} ${hhmm(minuteOfDay(view.now))} for the person. Nothing was changed.` : null);
 }
 
 /** Подія може вже тривати: про поїздку розповідають і посередині. */
@@ -517,7 +517,7 @@ export const TOOLS: readonly Tool[] = [
   {
     name: "get_plan", reads: true,
     title: { uk: "Подивитися план", en: "Look at the plan" },
-    description: "Shows the person's local date and time, and for each day its time limit, free minutes and planned tasks in order. limit_is_a_guess means the person does not know how much time that day will have and the app estimated it: call it approximate, do not ask for exact hours, and if they have more or less time, they change it in the app by tapping the line under the date. Also shows the running timer, deadlines that will not fit, and one_question: the one thing the app itself would ask now about a task with no exact day. Bring it up only if it fits the conversation. Use it before planning, and to answer questions about a day or a week.",
+    description: "Shows the person's local date and time, and for each day its time limit, free minutes and planned tasks in order. limit_is_a_guess means the person does not know how much time that day will have and the app estimated it: call it approximate, do not ask for exact hours, and if they have more or less time, they change it in the app by tapping the line under the date. Also shows the running timer, deadlines that will not fit, and one_question: the one thing the app itself would ask now about a task with no exact day. Bring it up only if it fits the conversation. Use it before planning, and to answer questions about a day or a week. today is the person's own day. It lasts until they go to sleep, so after midnight it is still the evening before: then clock_date is the date on the wall clock, and events at a set time use that one. day_ends_at is when the app expects them to stop today, learned from their evenings; late hours are their own business, do not comment on them.",
     input: object({
       from: date("First day, YYYY-MM-DD. Default: today. Past days show what was done."),
       days: int(1, 14, "How many days to show. Default: 1."),
@@ -547,6 +547,7 @@ export const TOOLS: readonly Tool[] = [
           const ask = hazeAsk(view);
           return tidy({
             today: view.day, weekday: WEEKDAYS[weekday(view.day)], time: `${String(Math.floor(time / 60)).padStart(2, "0")}:${String(time % 60).padStart(2, "0")}`, zone: view.now.zone.replace("Europe/Kiev", "Europe/Kyiv"), // Chrome досі каже давню назву
+            clock_date: clockOf(view.now.at, view.now.zone).day === view.day ? null : clockOf(view.now.at, view.now.zone).day, day_ends_at: hhmm(eveningOf(view)),
             days: Array.from({ length: days as number }, (_, n) => day(addDays(from, n))),
             running: live && { id: live.cardId, title: view.world.cards[live.cardId]?.title, min: Math.max(0, Math.round((view.now.at - live.start) / 60_000)) },
             one_question: ask && tidy({ id: ask.cardId, title: view.world.cards[ask.cardId]!.title, ask: ASKS[ask.why], other_id: ask.otherId, date: ask.day }),
