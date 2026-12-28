@@ -11,7 +11,7 @@ import { Evening, Focus, Launch, Low, Stuck, Welcome } from './over/Full.tsx'
 import { Review } from './over/Review.tsx'
 import { Settings } from './over/Settings.tsx'
 import { Start } from './over/Start.tsx'
-import { peekOf, Sheet, tops } from './sheet/Sheet.tsx'
+import { PEEK, Sheet, tops } from './sheet/Sheet.tsx'
 import { useAlive } from './ui/alive.ts'
 import { newsWords, Slip } from './ui/bits.tsx'
 import { useTheme } from './ui/theme.ts'
@@ -64,11 +64,12 @@ function Screens() {
   const free = !over && !focus && !ui.lesson, calls = free && !ui.slip && ui.news === 'call'
   useEffect(() => { if (calls) setSaid(newsWords()) }, [calls])
   useKeys()
+  useEdges()
 
   return (
     <div
       id="app" data-mode={ui.mode} data-place={ui.place} data-over={scene ? over.k : undefined} data-sea={awake === null ? undefined : alive && !scene ? 'alive' : 'asleep'}
-      style={{ '--top': `${t.yard}px`, '--wat': `${t.water}px`, '--peek': ui.mode === 'desk' ? '0px' : '62px', '--foot': `${ui.mode === 'desk' ? 0 : peekOf(ui)}px`, '--w': `${ui.w}px`, '--h': `${ui.h}px`, '--sx': `${sx}px`, '--dw': `${dw}px` }}
+      style={{ '--top': `${t.yard}px`, '--wat': `${t.water}px`, '--peek': ui.mode === 'desk' ? '0px' : '62px', '--foot': ui.mode === 'desk' ? '0px' : `calc(${PEEK}px + var(--sab))`, '--w': `${ui.w}px`, '--h': `${ui.h}px`, '--sx': `${sx}px`, '--dw': `${dw}px` }}
     >
       <Yard inert={full && over?.k !== 'stuck'} alive={!!alive} />
       <Sheet inert={full} />
@@ -94,6 +95,15 @@ function Trouble({ hard }: { hard: boolean }) {
       <div>{hard && <button type="button" onClick={() => void app.db.retry()}>{t('Спробувати ще', 'Try again')}</button>}<button type="button" onClick={() => (hard ? app.over({ k: 'settings' }) : setOff(true))}>{hard ? t('Забрати копію', 'Save a backup') : t('Зрозуміло', 'Got it')}</button></div>
     </div>
   )
+}
+
+/** iPhone називає вирізи екрана вже після старту й без події resize. Місце програми від цього міняється, тож міряємо наново. */
+function useEdges(): void {
+  useEffect(() => {
+    const seen = new ResizeObserver(() => app.measure())
+    seen.observe(document.getElementById('app')!)
+    return () => seen.disconnect()
+  }, [])
 }
 
 function useKeys(): void {

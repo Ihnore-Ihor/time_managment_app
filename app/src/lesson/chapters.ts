@@ -44,7 +44,7 @@ function atWater(s: Snap, id: Id, say: string): Hint {
   if (s.ui.place === 'yard') return toSheet()
   return { say: t(`Вода за кнопкою «До води». ${cap(uk('її'))}.`, `The water is behind “To the water”. ${cap(en('it'))}.`), aim: [SWITCH] }
 }
-const toSheet = (): Hint => ({ say: t(`Аркуш чекає внизу. ${cap(uk('дати', 'дату'))}.`, `Your sheet is waiting below. ${cap(en('the date'))}.`), aim: ['.date'] })
+const toSheet = (): Hint => ({ say: t(`Час на аркуш. ${cap(uk('«До аркуша»'))}.`, `Time for the sheet. ${cap(en('“To the sheet”'))}.`), aim: ['.to-sheet'] })
 /** Дорога до справи на аркуші. */
 function atSheet(s: Snap, hint: Hint): Hint {
   if (s.ui.day) return { say: t(`Це інший день. ${cap(uk('«Сьогодні»'))}.`, `This is another day. ${cap(en('“Today”'))}.`), aim: ['.head .low'] }

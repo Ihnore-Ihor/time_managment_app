@@ -60,7 +60,7 @@ const WORDS_ONLY = { 'start/words': 'словник', 'time/silent': 'packages/r
 const SERVER = ['own/device', 'own/friend', 'own/key', 'own/gone', 'own/claude', 'own/out']
 
 const DO = {
-  'start/how': async h => { if (h.phone) { await h.tap('До води'); eq(await data(h.p, a => a.ui.place), 'sea') } else { h.know('До води'); for (const x of ['.water', '.sheet', '.yard']) ok(await h.p.locator(x).isVisible(), x) } },
+  'start/how': async h => { if (h.phone) { const at = () => data(h.p, a => a.ui.place); await h.tap('До води'); eq(await at(), 'sea'); await h.tap('До аркуша'); eq(await at(), 'day'); await hit(h.p, '.strip'); eq(await at(), 'yard'); await h.tap('До аркуша'); eq(await at(), 'day') } else { h.know('До води'); h.know('До аркуша'); for (const x of ['.water', '.sheet', '.yard']) ok(await h.p.locator(x).isVisible(), x) } },
   'start/first': async h => {
     await h.go(); ok(await h.p.getByLabel('Нова думка').evaluate(x => x === document.activeElement), 'рядок думки вже чекає')
     for (const x of ['Помити вікна', 'Полагодити стілець', 'Купити лампу']) { await h.write(x); await h.p.keyboard.press('Enter') }

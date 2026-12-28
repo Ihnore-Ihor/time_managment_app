@@ -40,7 +40,8 @@ export const HEAD = 64
 const homeLives = (w: World) => Object.values(w.goals).some(g => g.kind === 'base' && g.state === 'active')
 export const tops = (ui: Snap['ui']) => ui.mode === 'phone' ? { yard: Math.round(Math.min(128, ui.h * 0.16)), water: 84 + ui.sab } : { yard: Math.round(ui.h * 0.27), water: 112 + ui.sab }
 /** Скільки аркуша визирає знизу, коли на екрані верф: лише заголовок, над смужкою «додому». */
-export const peekOf = (ui: Snap['ui']) => 62 + ui.sab
+export const PEEK = 62
+export const peekOf = (ui: Snap['ui']) => PEEK + ui.sab
 
 /** Скільки пікселів займає хвилина, щоб відміряний день улазив в екран разом із вечором. */
 function scale(ui: Snap['ui'], min: number, taken: number, offer: number): { ppm: number; evening: number } {

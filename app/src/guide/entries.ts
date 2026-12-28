@@ -45,7 +45,7 @@ export const sections = (): Section[] => [
           t('Аркуш тримає лише сьогоднішнє.', 'The sheet holds only today.'),
           t('Верф тримає цілі: кожна зроблена справа стає дошкою в човні.', 'The shipyard holds your goals: every finished task becomes a plank in a boat.'),
         ],
-        say: [t('На телефоні воду відкриває «До води», а верф ховається в смужці вгорі. На компʼютері все видно разом.', 'On a phone, “To the water” opens the water, and the shipyard hides in the strip at the top. On a computer you see everything at once.')],
+        say: [t('На телефоні воду відкриває «До води», а верф ховається в смужці вгорі. Назад завжди веде «До аркуша». На компʼютері все видно разом.', 'On a phone, “To the water” opens the water, and the shipyard hides in the strip at the top. “To the sheet” always takes you back. On a computer you see everything at once.')],
       },
       {
         id: 'first', q: t('З чого почати, коли все порожньо?', 'Where do I start when everything is empty?'),

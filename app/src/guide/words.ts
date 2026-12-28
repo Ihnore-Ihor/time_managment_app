@@ -3,7 +3,7 @@
  * Ключ: id запису. Спершу українські слова, потім англійські. Слова з самого запитання повторювати не треба.
  */
 export const WORDS: Record<string, [uk: string, en: string]> = {
-  how: ['огляд екран вода аркуш верф інтерфейс принцип зрозуміти почати де що', 'overview screen water sheet shipyard interface basics understand'],
+  how: ['огляд екран вода аркуш верф інтерфейс принцип зрозуміти почати де що повернутися назад вийти', 'overview screen water sheet shipyard interface basics understand go back return exit'],
   first: ['новий початок перший крок порожньо налаштувати', 'new begin beginner empty setup first'],
   words: ['слова словник термін назва човен відсік опора гавань майстер стапель значить', 'glossary term meaning boat section mainstay harbor shipwright'],
   example: ['демо приклад зразок показати заповнений', 'demo sample preview filled'],
