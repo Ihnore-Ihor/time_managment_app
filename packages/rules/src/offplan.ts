@@ -2,7 +2,7 @@ import { capacityOf, loadOf } from './capacity.ts'
 import { laterFor, place, placementId, takeOff } from './day.ts'
 import { isOpen, paceState } from './pace.ts'
 import { enough, logged } from './timer.ts'
-import { leftOf, look, spentOn, type View } from './view.ts'
+import { leftOf, look, running, spentOn, type View } from './view.ts'
 import { apply } from './world.ts'
 import type { Card, Change, Day, Id, Min, NewId } from './types.ts'
 
@@ -22,8 +22,9 @@ export interface NewStep { title: string; min: Min | null }
 export const stepsMin = (steps: readonly NewStep[]): Min => steps.reduce((sum, s) => sum + (s.min ?? STEP), 0)
 
 const onToday = (view: View, id: Id) => { const p = view.world.placements[placementId(id, view.day)]; return p?.offAt === null ? p : null }
-/** Сьогодні йшов таймер, тож зроблене відоме точно. */
-export const timedToday = (view: View, id: Id): boolean => spentOn(view, id, view.day) >= 1
+const worthy = (view: View, id: Id): boolean => spentOn(view, id, view.day) >= 1
+/** Сьогодні йшов таймер, хай і щойно ввімкнений: тоді зроблене відоме точно, і вгадувати нема чого. */
+export const timedToday = (view: View, id: Id): boolean => worthy(view, id) || running(view.world)?.cardId === id
 
 /** Скільки ще, на думку програми: від цього числа людина відштовхується. Без таймера вважаємо, що зроблено десь половину. */
 export function restGuess(view: View, card: Card): Min {
@@ -85,8 +86,8 @@ export function offPlan(view: View, cardId: Id, say: { steps: readonly NewStep[]
   }
 
   // Сьогодні до справи не дійшло: тоді переїжджає вся.
-  const awake = timed ? after(settle([])) : view // справжнє зроблене має закрити й сьогоднішній шматок
-  out.changes = settle(timed || worked > 0 ? enough(awake, cardId, newId, timed ? undefined : worked) : takeOff(view, cardId, 'later'))
+  const real = worthy(view, cardId), awake = real ? after(settle([])) : view // справжнє зроблене має закрити й сьогоднішній шматок
+  out.changes = settle(real || worked > 0 ? enough(awake, cardId, newId, real ? undefined : worked) : takeOff(view, cardId, 'later'))
   const next = after(out.changes), put = restTo(next, cardId)
   out.did = Math.round(spentOn(next, cardId, view.day))
   if (put) { out.changes = [...out.changes, ...put.changes]; out.rest = put.rest }

@@ -1,6 +1,6 @@
 /** «Не за планом»: вилізли нові кроки, не вистачило часу або те й інше. Один екран на всі три випадки й дві відповіді. */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { isOpen, leftOf, nextStep, offPlan, paceState, restDay, restGuess, restTo, spentOn, STEP, stepsMin, timedToday, type Card, type NewStep } from '@app/rules'
+import { isOpen, leftOf, nextStep, offPlan, paceState, placementId, restDay, restGuess, restTo, spentOn, STEP, stepsMin, timedToday, type Card, type NewStep } from '@app/rules'
 import { app, useApp } from '../data/app.ts'
 import { after, count, dur, onDay, toDay } from '../text.ts'
 import { Act } from '../ui/bits.tsx'
@@ -32,7 +32,7 @@ function Amount({ value, onPick }: { value: number; onPick: (m: number) => void 
   }, [value])
   const to = (m: number | undefined) => () => { if (m) { sound.play('pick'); onPick(m) } }
   return <div className="amount" role="group" aria-label={t('Скільки ще забере', 'How much more it will take')}>
-    <span>{t('Ще десь', 'About this much more:')}</span>
+    <span>{t('Ще десь', 'Still about')}</span>
     <button type="button" aria-label={t('Менше', 'Less')} disabled={!less} onClick={to(less)}><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 12.500 20 11.500" /></svg></button>
     <output><b ref={ref}>{dur(value)}</b></output>
     <button type="button" aria-label={t('Більше', 'More time')} disabled={!more} onClick={to(more)}><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 12.500 20 11.500M11.500 4 12.500 20" /></svg></button>
@@ -62,7 +62,7 @@ export function OffBar({ card, today }: { card: Card; today: boolean }) {
   const tight = !!go && (go.bite !== null || go.overMin > 0), wait = tight && !!later?.rest
   return <form className="bar-col off" onSubmit={e => { e.preventDefault(); add() }}>
     <p className="bar-t">{t(`${card.title}: що ще лишилось?`, `${card.title}: what's left?`)}</p>
-    {today && <p className="bar-s">{timed ? t(`Сьогодні зроблено ${dur(did)}.`, `${dur(did)} done today.`) : did > 0 ? t(`Таймера не було, тож рахую, що сьогодні зроблено десь ${dur(did)}.`, `The timer wasn't on, so I count about ${dur(did)} done today.`) : t('Сьогодні за неї ще не бралися.', `Not started today.`)}</p>}
+    {today && <p className="bar-s">{timed ? did > 0 ? t(`Сьогодні зроблено ${dur(did)}.`, `${dur(did)} done today.`) : t('Щойно почато.', 'Just started.') : did > 0 ? t(`Таймера не було, тож рахую, що сьогодні зроблено десь ${dur(did)}.`, `The timer wasn't on, so I count about ${dur(did)} done today.`) : t('Сьогодні за неї ще не бралися.', `Not started today.`)}</p>}
     {old.length + steps.length > 0 && <ul className="checks left-steps" ref={list}>
       {old.flatMap(id => card.checks.find(c => c.id === id) ?? []).map(c => <li key={c.id}><label><input type="checkbox" checked={c.done} onChange={e => app.edit(card.id, { checks: card.checks.map(x => (x.id === c.id ? { ...x, done: e.target.checked } : x)) })} /><span>{c.title}</span></label></li>)}
       {steps.map((s, i) => <li key={`new${i}`} className="new"><span>{s.title}</span><small>+{dur(s.min ?? STEP)}</small><button type="button" className="x" aria-label={t(`Прибрати «${s.title}»`, `Remove “${s.title}”`)} onClick={() => drop(i)}>{t('Прибрати', 'Remove')}</button></li>)}
@@ -84,9 +84,10 @@ export function OffBar({ card, today }: { card: Card; today: boolean }) {
 export function PartBar({ card }: { card: Card }) {
   const { view } = useApp(), worked = spentOn(view, card.id, view.day), s = paceState(view, card), next = s?.days.find(d => d.day > view.day && d.min > 0)
   const day = card.pace ? null : restDay(view, card.id), to = card.pace || day ? null : restTo(view, card.id), step = nextStep(card), more = card.checks.filter(c => !c.done).length - 1, left = dur(leftOf(view, card))
+  const piece = day && view.world.placements[placementId(card.id, day)]!.portionMin
   return <>
     <p className="bar-t">{t(`${card.title}: на сьогодні все`, `${card.title}: done for today`)}</p>
-    <p className="bar-s">{[worked >= 1 ? t(`Сьогодні ${dur(worked)}`, `${dur(worked)} today`) : '', next ? t(`далі ${onDay(next.day, view.day)}, ${dur(next.min)}`, `next ${onDay(next.day, view.day)}, ${dur(next.min)}`) : card.pace ? '' : day ? t(`решта ${onDay(day, view.day)}, десь ${left}`, `the rest ${onDay(day, view.day)}, about ${left}`) : t(`решта, десь ${left}, почекає`, `the rest, about ${left}, can wait`)].filter(Boolean).join(', ')}.</p>
+    <p className="bar-s">{[worked >= 1 ? t(`Сьогодні ${dur(worked)}`, `${dur(worked)} today`) : '', next ? t(`далі ${onDay(next.day, view.day)}, ${dur(next.min)}`, `next ${onDay(next.day, view.day)}, ${dur(next.min)}`) : card.pace ? '' : piece ? t(`${onDay(day!, view.day)} шматок на ${dur(piece)}, усього лишилось десь ${left}`, `a ${dur(piece)} piece ${onDay(day!, view.day)}, about ${left} left in all`) : day ? t(`решта ${onDay(day, view.day)}, десь ${left}`, `the rest ${onDay(day, view.day)}, about ${left}`) : t(`решта, десь ${left}, почекає`, `the rest, about ${left}, can wait`)].filter(Boolean).join(', ')}.</p>
     {step && <p className="bar-s"><b>{t('Почнеш із:', 'Start with:')}</b> {after(step)}{more > 0 && t(`, і ще ${count(more, ['крок', 'кроки', 'кроків'], ['step', 'steps'])}`, `, plus ${count(more, ['крок', 'кроки', 'кроків'], ['step', 'steps'])}`)}</p>}
     {s && <Strip state={s} />}
     <div className="acts">

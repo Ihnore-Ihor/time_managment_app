@@ -136,3 +136,13 @@ test('навмання: кожна відповідь лишає день у м�
     } else if (x.bite) assert.ok(load <= cap + 5, `${where}: ${load} із ${cap}`)
   }
 })
+
+test('таймер щойно ввімкнули: зробленого не вигадуємо, а «решту потім» переносить усю справу й спиняє таймер', () => {
+  const k = new Kit(MON), id = k.card('Лист', { estimateMin: 60 })
+  put(k, id); k.run(id)
+  const all = leftOf(k.v, k.c(id))
+  assert.equal(restGuess(k.v, k.c(id)), all)
+  const r = say(k, id, 'later')
+  assert.deepEqual([r.did, r.rest?.day, timer(k.v), on(k, id, MON), on(k, id, TUE)], [0, TUE, null, false, true])
+  assert.equal(leftOf(k.v, k.c(id)), all)
+})

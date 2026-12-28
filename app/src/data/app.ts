@@ -899,7 +899,8 @@ export class App {
     const r = offPlan(this.view, id, say, then, newId)
     if (!r) { this.bar(null); return }
     const n = say.steps.length, live = running(this.view.world)?.cardId === id, more = n ? `, ${count(n, ['новий крок', 'нові кроки', 'нових кроків'], ['new step', 'new steps'])}` : ''
-    const label = r.rest && !this.card(id)!.pace ? t(`Решта ${onDay(r.rest.day, this.view.day)}${more}`, `The rest ${onDay(r.rest.day, this.view.day)}${more}`) : t(`Записано: ще ${dur(say.rest)}${more}`, `Saved: ${dur(say.rest)} to go${more}`)
+    const day = r.rest && !this.card(id)!.pace ? onDay(r.rest.day, this.view.day) : null
+    const label = day ? r.rest!.whole ? t(`Решта ${day}${more}`, `The rest ${day}${more}`) : t(`${cap(day)} ще шматок${more}`, `Another piece ${day}${more}`) : t(`Записано: ще ${dur(say.rest)}${more}`, `Saved: ${dur(say.rest)} to go${more}`)
     if (then === 'go' && !live) { this.startCard(id, false, { changes: r.changes, label }); return }
     this.act(r.changes, label)
     if (then === 'go') { this.bar(null); this.set({ small: false }); return }
@@ -912,7 +913,8 @@ export class App {
   putRest(id: Id): void {
     const r = restTo(this.view, id)
     if (!r) { this.bar(null); return }
-    this.act(r.changes, t(`Решта ${onDay(r.rest.day, this.view.day)}`, `The rest ${onDay(r.rest.day, this.view.day)}`))
+    const day = onDay(r.rest.day, this.view.day)
+    this.act(r.changes, r.rest.whole ? t(`Решта ${day}`, `The rest ${day}`) : t(`${cap(day)} ще шматок`, `Another piece ${day}`))
     this.bar({ k: 'part', id }); this.set({ sel: null })
   }
   /** Робити потроху. Без pace: з того, що про справу вже відомо. */
