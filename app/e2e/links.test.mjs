@@ -1,7 +1,7 @@
 /** Ланцюжки: наступна справа відкривається сама, щойно зроблено попередню, і зачиняється, коли «зроблено» повернули. */
 import assert from 'node:assert/strict'
 import test, { after, before } from 'node:test'
-import { bar, btn, card, cardOf, data, hit, launch, own, person, press, saved, serve, visit, ready } from './kit.mjs'
+import { bar, btn, card, cardOf, data, hit, launch, own, person, press, saved, serve, slot, visit, ready } from './kit.mjs'
 
 let b, site
 before(async () => { [b, site] = await Promise.all([launch(), serve()]) })
@@ -14,7 +14,8 @@ const start = async (mode, titles, opts) => {
   await data(p, (a, l) => { for (const x of l) a.capture(x); a.bar(null); a.go('sea') }, titles)
   return { p, ctx }
 }
-const links = async (p, title) => { await hit(p, card(p, title)); await inBar(p, 'Ще'); await inBar(p, 'Звʼязати') }
+const tie = async p => { await slot(p, 'steps'); await press(p, /^Звʼязати/, 'dialog') }
+const links = async (p, title) => { await hit(p, card(p, title)); await tie(p) }
 /** Лежить серед тих, хто чекає, а не на поверхні. */
 const shut = async (p, title) => {
   await data(p, a => { a.bar(null); a.go('sea') }); await card(p, title).first().waitFor()
@@ -29,10 +30,10 @@ const fits = async (p, where) => {
 
 test('ланцюжок рядок за рядком: зробили першу, і наступна вже на поверхні; «Повернути» зачиняє її знов', async () => {
   const { p, ctx } = await start('phone', ['Пофарбувати паркан'])
-  // Хто ланцюжків не робить, той бачить лише одну кнопку всередині «Ще».
+  // Хто ланцюжків не робить, той бачить лише один рядок усередині «Кроків».
   await hit(p, card(p, 'Пофарбувати паркан'))
   assert.equal(await p.locator('.ties-line').count() + await btn(p, 'Звʼязати', '.tc-bar').count(), 0)
-  await inBar(p, 'Ще'); await inBar(p, 'Звʼязати'); await fits(p, 'порожні звʼязки')
+  await tie(p); await fits(p, 'порожні звʼязки')
   await inBar(p, 'Додати справу після цієї'); await write(p, 'Повісити ліхтарики'); await bar(p).getByText('Що далі після «Повісити ліхтарики»?').waitFor()
   await write(p, 'Запросити сусідів'); await bar(p).getByText('Що далі після «Запросити сусідів»?').waitFor(); await inBar(p, 'Готово')
   assert.deepEqual([await shut(p, 'Пофарбувати паркан'), await shut(p, 'Повісити ліхтарики'), await shut(p, 'Запросити сусідів')], [false, true, true])

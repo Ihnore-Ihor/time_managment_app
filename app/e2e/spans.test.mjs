@@ -71,7 +71,7 @@ test('не до кінця, без таймера: день записано, з
   await visit(p, site.url); await own(p)
   await write(p, 'Звіт 2 год'); const { id } = await cardOf(p, 'Звіт')
   await data(p, (a, id) => { a.putOn(id, { sure: true }); a.bar(null) }, id)
-  await open(p, 'Звіт'); await press(p, 'Ще', '.tc-bar'); await press(p, 'Не до кінця', '.tc-bar'); await press(p, 'Десь половина', '.tc-bar')
+  await open(p, 'Звіт'); await press(p, 'Не до кінця', '.tc-bar'); await press(p, 'Десь половина', '.tc-bar')
   await says(p, 'Звіт: на сьогодні все')
   const now = await cardOf(p, 'Звіт'), done = await spent(p, id)
   assert.equal(now.state, 'open'); assert.ok(done >= 45 && done <= 110, `${done} хв із приблизно двох годин`)
@@ -100,7 +100,7 @@ test('ритми: у свій день справа приходить сама,
   assert.ok(next.until > '2026-12-29' && next.until <= '2027-01-01', next.until)
   // У картці ритм міняється дотиком.
   await data(p, (a, id) => a.over({ k: 'card', id }), next.id)
-  await press(p, 'У дні тижня'); assert.ok((await data(p, (a, id) => a.card(id).repeat, next.id)).days?.length)
+  await press(p, /^Повторення/, 'dialog'); await press(p, 'У дні тижня'); assert.ok((await data(p, (a, id) => a.card(id).repeat, next.id)).days?.length)
   assert.deepEqual(p.errors, [])
   await ctx.close()
 })

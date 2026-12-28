@@ -237,7 +237,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 .corner { flex: none; min-height: 44px; padding: 0 12px; font-weight: 600; background: color-mix(in srgb, var(--paper), var(--ink) 10%); clip-path: polygon(0 2px, 100% 0, calc(100% - 3px) 100%, 3px calc(100% - 2px)); }
 /* Вікно справи одного зросту: назва й гнізда стоять, гортається лише те, що під ними. */
 .task .paper-in { height: min(100dvh, 700px); } .task .paper-body { flex: 1; min-height: 0; overflow: hidden; padding-bottom: 0; display: flex; flex-direction: column; gap: 8px; }
-.bench { flex: 1; min-height: 0; display: flex !important; flex-direction: column; gap: 12px !important; } .task .skip { flex: none; padding-bottom: 10px; }
+.bench { flex: 1; min-height: 0; display: flex !important; flex-direction: column; gap: 12px !important; } .task .may-skip { flex: none; padding-bottom: 10px; }
 .bench-in { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; display: grid; align-content: start; gap: 14px; margin: 0 -18px; padding: 6px 18px 18px; }
 .line-field.name { gap: 0; } .line-field.name .long { font: 700 21px/1.2 var(--head); min-height: 46px; max-height: 98px; overflow: auto; padding: 9px 12px 8px; }
 /* Рядок гнізда: ліворуч назва, праворуч те, що вже сказано, або для чого він. Поля з'являються після дотику. */
@@ -245,7 +245,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 .prop { border-bottom: 2px solid color-mix(in srgb, var(--ink) 12%, transparent); }
 .prop-b { width: 100%; min-height: 52px; padding: 6px 2px; display: grid; grid-template-columns: auto minmax(0, 1fr) 12px; align-items: center; gap: 12px; }
 .prop-b b { font-weight: 600; } .prop-b small { font-size: 16px; line-height: 1.2; text-align: right; color: var(--ink-2); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } .prop-b small[data-set] { color: var(--ink); font-weight: 600; } .prop-b svg { color: var(--ink-2); }
-.prop-in { display: grid; gap: 12px; padding: 2px 0 16px; } .prop-in > .when + .hint { margin-top: -4px; } .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.prop-in { display: grid; gap: 12px; padding: 2px 0 16px; } .prop-in > .when + .hint { margin-top: -4px; }
 @media (prefers-reduced-motion: no-preference) { .prop-in { animation: prop 160ms var(--ease); } @keyframes prop { from { opacity: 0; transform: translateY(-6px); } } }
 [data-motion=calm] .prop-in { animation: none; }
 .bench .days-row + * { margin-top: 8px; } .bench .day-chip[aria-pressed=true] { background: var(--ink); box-shadow: none; } .bench .day-chip[aria-pressed=true] :is(b, span) { color: var(--paper); }
@@ -566,7 +566,9 @@ input[type=checkbox]:checked { background: linear-gradient(currentColor, current
 
 /* ---- низький екран: телефон боком або велике збільшення ---- */
 @media (max-height: 520px) {
-  .task .paper-body { display: grid; overflow: auto; } .bench-in { overflow: visible; } .slot { min-height: 62px; padding: 6px 4px 5px; }
+  .task .paper-body { display: grid; overflow: auto; } .bench-in { overflow: visible; }
+  /* Тут кожна точка висоти на рахунку: місце й слово впізнають гніздо й без малюнка. */
+  .slot { min-height: 46px; padding: 5px 4px; grid-template-rows: 1fr; } .slot svg { display: none; } .bar-head .bar-t { padding-top: 0; -webkit-line-clamp: 2; }
   .head { height: 58px; } .eve h2, .launch h2 { font-size: 26px !important; } .big { min-height: 0; } .big h2 { font-size: 26px; }
   .eve, .launch, .start { padding-top: 44px; background: linear-gradient(transparent, rgb(6 14 18 / .9) 44px); align-content: safe end; }
   .two { grid-template-columns: 1fr 1fr; } .two button, [data-mode=desk] .two button { min-height: 96px; }

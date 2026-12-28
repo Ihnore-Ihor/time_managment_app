@@ -85,6 +85,8 @@ export const hit = (p, l) => { const one = (typeof l === 'string' ? p.locator(l)
 export const btn = (p, name, inside) => (inside ? p.locator(inside) : p).getByRole('button', { name, exact: typeof name === 'string' })
 export const press = (p, name, inside) => hit(p, btn(p, name, inside))
 export const bar = p => p.locator('.tc-bar[data-open]')
+/** Гніздо справи: у смужці дій воно відкриває вікно справи, у самому вікні перемикає його. */
+export const slot = async (p, of) => { const box = await p.locator('dialog .slots').count() ? 'dialog' : '.tc-bar'; await hit(p, `${box} .slot[data-slot=${of}]`); await p.locator(`dialog .slot[data-slot=${of}][aria-pressed=true]`).waitFor() }
 export const card = (p, title) => p.locator(`li.tc-card:has(.tc-title:text-is("${title}"))`)
 export const rest = p => p.waitForFunction(() => !document.querySelector('.tc-fly, .tc-board'), null, { timeout: 4000 })
 

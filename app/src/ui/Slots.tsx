@@ -35,7 +35,10 @@ export function Slots({ card, on, onPick }: { card: Card; on?: Slot; onPick: (s:
 
 /** Рядок усередині гнізда: назва й те, що вже сказано. Поля з'являються лише після дотику, тож порожньої анкети не видно ніколи. */
 export function Row({ name, value, hint, open, away, onToggle, children }: { name: string; value?: string; hint: string; open?: boolean; /** Веде в смужку дій, а не розгортається тут. */ away?: boolean; onToggle: () => void; children?: ReactNode }) {
-  return <div className={cx('prop', open && 'open')}>
+  const box = useRef<HTMLDivElement>(null)
+  // Розгорнуте внизу інакше лишилось би за краєм вікна.
+  useEffect(() => { if (open) box.current?.scrollIntoView({ block: 'nearest' }) }, [open])
+  return <div ref={box} className={cx('prop', open && 'open')}>
     <button type="button" className="prop-b" aria-expanded={away ? undefined : !!open} onClick={() => { sound.play('pick'); onToggle() }}>
       <b>{name}</b><small data-set={value ? '' : undefined}>{value || hint}</small>
       <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="2.200" d={away ? 'M3.500 1 8.500 6 3.500 11' : open ? 'M1 8.500 6 3.500 11 8.500' : 'M1 3.500 6 8.500 11 3.500'} /></svg>

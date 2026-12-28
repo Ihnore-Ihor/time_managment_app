@@ -158,8 +158,9 @@ function Bench({ on, onPick, children, ...p }: PartProps & { on: Slot; onPick: (
 
 export function CardSheet({ id, slot, row }: { id: Id; slot?: Slot; row?: string }) {
   const { view } = useApp(), card = view.world.cards[id], [on, setOn] = useState<Slot>(slot ?? 'when'), [first, setFirst] = useState(row)
-  // «Повернути» щойно кинуту думку можна й звідси: тоді показувати вже нема чого.
-  useEffect(() => { if (!card) app.over(null) }, [card])
+  // «Повернути» щойно кинуту думку можна й звідси: вона знов у рядку, тож показувати вже нема чого.
+  const born = useRef(card?.state), gone = !card || card.state === 'released' && born.current !== 'released'
+  useEffect(() => { if (gone) app.over(null) }, [gone])
   if (!card) return null
   const parts = Object.values(view.world.cards).filter(c => c.parentId === id && c.state !== 'released'), parent = card.parentId ? view.world.cards[card.parentId] : null
   const away = (card.state === 'waiting' || card.state === 'sleeping') && !(card.when && isLive(view.world, card, view.day))
@@ -180,9 +181,10 @@ export function CardSheet({ id, slot, row }: { id: Id; slot?: Slot; row?: string
 /* ---------- розбір думок ---------- */
 
 export function Sort() {
-  const { view } = useApp(), [queue] = useState(() => rawThoughts(view).map(c => c.id)), [i, setI] = useState(0), [on, setOn] = useState<Slot>('where')
+  // Розбирати передусім означає сказати, до чого думка належить. Доки цілей немає, питати про це нема чого.
+  const { view, world } = useApp(), [queue] = useState(() => rawThoughts(view).map(c => c.id)), [i, setI] = useState(0), [on, setOn] = useState<Slot>(goalsOf(world).length ? 'where' : 'when')
   const card = view.world.cards[queue[i] ?? '']
-  const next = () => { setI(i + 1); setOn('where') }
+  const next = () => setI(i + 1) // гніздо лишається тим самим: хто міряє час усім думкам поспіль, не перемикає його щоразу
   const done = !card || card.state !== 'open'
   useEffect(() => { if (card && card.state !== 'open') next() }) // відпущену чи розпиляну проминаємо
   const end = !queue[i]
@@ -202,7 +204,7 @@ export function Sort() {
     <Dialog title={queue.length > 1 ? t(`Розбір, ще ${count(queue.length - i, ['думка', 'думки', 'думок'], ['thought', 'thoughts'])}`, `Sorting, ${count(queue.length - i, ['думка', 'думки', 'думок'], ['thought', 'thoughts'])} to go`) : t('Розбір', 'Sorting')} className="task" onClose={() => app.over(null)} wide foot={<>
       <Act onClick={() => take('today')}>{t('На сьогодні', 'For today')}</Act><Act main onClick={() => take('later')}>{t('Хай плаває', 'Let it float')}</Act><Act onClick={() => { app.letGo(card.id); next() }}>{t('Відпустити', 'Let go')}</Act></>}>
       <Bench key={card.id} card={card} on={on} onPick={setOn} sorting />
-      <p className="hint skip">{t('Усе це можна пропустити. Вистачить і назви.', 'You can skip all of this. A name is enough.')}</p>
+      <p className="hint may-skip">{t('Усе це можна пропустити. Вистачить і назви.', 'You can skip all of this. A name is enough.')}</p>
     </Dialog>
   )
 }

@@ -31,5 +31,5 @@ export function slotValue(view: View, card: Card, s: Slot): string {
   if (s === 'where') return where(view.world, card)
   if (s === 'size') return card.pace ? (card.pace.min || card.pace.days ? cap(paceWords(card.pace)) : t('Потроху', 'Little by little')) : card.timebox && card.estimateMin ? t(`Рівно ${guess(card)}`, `Exactly ${guess(card)}`) : guess(card)
   const done = card.checks.filter(c => c.done).length
-  return card.checks.length ? t(`${done} з ${card.checks.length}`, `${done} of ${card.checks.length}`) : card.firstStep ? t('Є перший', 'First one set') : card.doneWhen ? t('Видно кінець', 'End in sight') : ''
+  return card.checks.length ? t(`${done} з ${card.checks.length}`, `${done} of ${card.checks.length}`) : card.firstStep || card.doneWhen
 }

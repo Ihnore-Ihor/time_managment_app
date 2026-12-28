@@ -113,7 +113,7 @@ function CardBar({ card }: { card: Card }) {
   const open = card.when && waits(card.when) ? anchorOf(view.world, card.when, view.day, card) : null
   // Гніздо каже головне. Тут лише решта, і те, що в гніздо цілим не влізло.
   const tied = card.when?.id ? whenWords(view.world, card, view.day) : '', long = (x: string) => (x.length > 20 ? x : '')
-  const facts = [...whenFacts(view, card).filter((x, i) => (i ? x !== tied : long(x))), long(where(view.world, card))].filter(Boolean).map(lower).join(', ')
+  const facts = [...whenFacts(view, card).filter((x, i) => (i ? x !== tied : long(x))).map(lower), long(where(view.world, card))].filter(Boolean).join(', ')
   if (at === 'done') return <>
     <Head card={card} />
     <S>{[whenFacts(view, card).join(', '), where(view.world, card), card.estimateMin ? t(`думалось ${guess(card)}`, `guessed ${guess(card)}`) : '', card.actualMin ? t(`вийшло ${dur(card.actualMin)}`, `took ${dur(card.actualMin)}`) : ''].filter(Boolean).join(', ')}</S>
@@ -137,7 +137,7 @@ function CardBar({ card }: { card: Card }) {
     <Head card={card} />
     <Slots card={card} onPick={slot => app.over({ k: 'card', id: card.id, slot })} />
     {line && <S>{line}.</S>}
-    {card.firstStep && <S><b>{t('Перший крок:', 'First step:')}</b> {after(card.firstStep)}</S>}
+    {card.firstStep && (card.checks.length > 0 || long(card.firstStep)) && <S><b>{t('Перший крок:', 'First step:')}</b> {after(card.firstStep)}</S>}
     <LinkLine card={card} />
     {ps && ps.shortMin > 0 && card.pace!.min && <button type="button" className="throat" onClick={() => app.pace(card.id)}>{t(`До строку не вистачить ${dur(ps.shortMin)}. Поділити інакше?`, `${dur(ps.shortMin)} short by the deadline. Split it differently?`)}</button>}
     {back && !card.pace && <button type="button" className="throat" onClick={() => app.over({ k: 'stuck', id: card.id })}>{t('Поверталась тричі. Чому?', 'Came back three times. Why?')}</button>}
