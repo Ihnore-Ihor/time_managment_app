@@ -66,12 +66,12 @@ test('велика справа не влазить: «Потроху» перш
   await ctx.close()
 })
 
-test('не до кінця, без таймера: день записано, залишок менший, а завтра справа чекає без докорів', async () => {
+test('не за планом, без таймера: день записано, залишок менший, а завтра справа вже на аркуші без докорів', async () => {
   const { page: p, ctx } = await person(b, 'desk')
   await visit(p, site.url); await own(p)
   await write(p, 'Звіт 2 год'); const { id } = await cardOf(p, 'Звіт')
   await data(p, (a, id) => { a.putOn(id, { sure: true }); a.bar(null) }, id)
-  await open(p, 'Звіт'); await press(p, 'Не до кінця', '.tc-bar'); await press(p, 'Десь половина', '.tc-bar')
+  await open(p, 'Звіт'); await press(p, 'Не за планом', '.tc-bar'); await press(p, /^Решту на завтра/, '.tc-bar')
   await says(p, 'Звіт: на сьогодні все')
   const now = await cardOf(p, 'Звіт'), done = await spent(p, id)
   assert.equal(now.state, 'open'); assert.ok(done >= 45 && done <= 110, `${done} хв із приблизно двох годин`)

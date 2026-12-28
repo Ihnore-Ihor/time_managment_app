@@ -211,6 +211,19 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 .cut-rows small { font-size: 16px; color: var(--ink-2); }
 .cut-rows input { height: 46px; padding: 0 12px; border: 0; border-bottom: 2px solid var(--ink); background: color-mix(in srgb, var(--paper), #fff 40%); font-weight: 600; min-width: 0; }
 .cut-rows input:focus { outline: 3px solid var(--lamp); }
+/* «Не за планом»: кроки, одне число, дві відповіді. */
+.left-steps { max-height: 184px; overflow: auto; overscroll-behavior: contain; margin: 0; }
+.left-steps .new { min-height: 44px; justify-content: start; font-size: 18px; } .left-steps .new > span { overflow-wrap: anywhere; min-width: 0; } .left-steps .new small { flex: none; font-size: 16px; font-weight: 600; color: #6d4c12; } .left-steps .new .x { margin-left: auto; } :is(.left-steps, .new-step) .x { flex: none; font-size: 16px; background: color-mix(in srgb, var(--paper), var(--ink) 12%); color: var(--ink); }
+.new-step { display: flex; gap: 8px; }
+.new-step input { flex: 1; min-width: 0; height: 48px; padding: 0 12px; border: 0; border-bottom: 2px solid var(--ink); background: color-mix(in srgb, var(--paper), #fff 40%); font-weight: 600; } .new-step input::placeholder { font-weight: 400; }
+.new-step input:focus { outline: 3px solid var(--lamp); }
+.amount { display: flex; align-items: center; gap: 8px; max-width: 460px; font-size: 17px; color: var(--ink-2); }
+.amount button { flex: none; width: 52px; height: 48px; display: grid; place-items: center; color: var(--ink); background: color-mix(in srgb, var(--paper), var(--ink) 12%); border-bottom: 5px solid var(--brass); } .amount button:disabled { opacity: .45; cursor: default; }
+.amount > span, .amount b { white-space: nowrap; }
+.amount path { fill: none; stroke: currentColor; stroke-width: 3; }
+.amount output { flex: 1; min-width: 104px; max-width: 170px; text-align: center; color: var(--ink); } .amount b { display: inline-block; font: 700 24px/1.1 var(--head); }
+@media (max-width: 359px) { .amount { gap: 4px; } .amount button { width: 44px; } .amount output { min-width: 0; } .amount b { font-size: 19px; } }
+.off .txt { align-self: start; }
 .sug { display: grid; gap: 6px; }
 .sug button { display: grid; gap: 2px; min-height: 54px; padding: 8px 13px; background: color-mix(in srgb, var(--paper), #fff 45%); font-weight: 600; }
 .sug small { font-weight: 400; font-size: 15px; color: var(--ink-2); }

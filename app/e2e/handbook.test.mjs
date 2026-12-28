@@ -109,7 +109,7 @@ const DO = {
   },
   'day/off': async h => {
     await h.add('Лист 20 хв'); await h.put('Лист'); await h.day(); await h.pick('Лист'); await h.tap('Ще'); await h.tap('У воду'); eq(await onDay(h.p), []); eq((await cardOf(h.p, 'Лист')).state, 'open')
-    await h.put('Лист'); await h.day(); await h.pick('Лист'); await h.push('Почати'); await h.p.evaluate(() => globalThis.jump(6 * 60_000)); await h.push('Пауза'); await h.day(); await h.pick('Лист'); await h.push('Ще'); await h.push('У воду'); eq(await onDay(h.p), [])
+    await h.put('Лист'); await h.day(); await h.pick('Лист'); await h.push('Почати'); await h.p.evaluate(() => globalThis.jump(6 * 60_000)); await h.push('Пауза'); await h.day(); await h.pick('Лист'); await h.tap('Ще'); await h.tap('У воду'); eq(await onDay(h.p), [])
   },
   'day/order': async h => { await h.add('Лист 20 хв', 'Звіт 20 хв'); await h.put('Лист', 'Звіт'); await h.day(); eq(await titles(h.p, 'day'), ['Лист', 'Звіт']); await h.pick('Звіт'); await h.tap('Ще'); await h.tap('Вище'); await h.p.waitForTimeout(400); eq(await titles(h.p, 'day'), ['Звіт', 'Лист']); await h.tap('Нижче'); await h.p.waitForTimeout(400); eq(await titles(h.p, 'day'), ['Лист', 'Звіт']) },
   'day/full': async h => { await h.add('Велика 5 год'); await h.sea(); await h.pick('Велика'); await h.push('На сьогодні'); eq(await onDay(h.p), []); await hit(h.p, h.p.locator('.line-out')); for (const x of ['Не брати', 'Потроху']) await h.see(x); if (await h.p.getByText('Ще варіанти').count()) await h.push('Ще варіанти'); await h.see('Розпиляти'); await h.tap('Не брати'); eq((await cardOf(h.p, 'Велика')).state, 'open') },
@@ -135,9 +135,14 @@ const DO = {
   },
   'do/pause': async h => { await h.add('Лист 40 хв'); await h.put('Лист'); await h.day(); await h.pick('Лист'); await h.tap('Почати'); await h.p.evaluate(() => globalThis.jump(5 * 60_000)); await h.tap('Пауза'); eq(await data(h.p, a => Object.values(a.db.world().sessions).some(s => s.end === null)), false); eq(await onDay(h.p), ['Лист']); await h.day(); await h.pick('Лист'); await h.tap('Почати'); await h.tap('До аркуша'); eq(await data(h.p, a => Object.values(a.db.world().sessions).some(s => s.end === null)), true) },
   'do/part': async h => {
-    await h.add('Лист 40 хв', 'Звіт 40 хв'); await h.put('Лист', 'Звіт'); await h.day(); await h.pick('Лист'); await h.push('Почати'); await h.p.evaluate(() => globalThis.jump(10 * 60_000)); await h.tap('Не до кінця')
-    for (const x of ['Майже готово', 'Лише почато']) await h.see(x); await h.tap('Десь половина'); ok((await cardOf(h.p, 'Лист')).state !== 'done')
-    await h.day(); await h.pick('Звіт'); await h.see('Не до кінця')
+    // Вилізли нові кроки, а сили є: допиши й роби далі.
+    await h.add('Лист 40 хв', 'Звіт 40 хв'); await h.put('Лист', 'Звіт'); await h.day(); await h.pick('Лист'); await h.push('Почати'); await h.p.evaluate(() => globalThis.jump(10 * 60_000)); await h.tap('Не за планом')
+    const step = async x => { await bar(h.p).getByLabel('Новий крок').fill(x); await h.p.keyboard.press('Enter') }
+    await step('Знайти адресу 20 хв'); await h.tap('Роблю далі'); const c = await cardOf(h.p, 'Лист'); eq(c.checks.map(x => x.title), ['Знайти адресу']); ok(c.left.min > 30, 'час кроку додався'); await h.p.locator('.focus').waitFor()
+    await data(h.p, a => a.stopTimer())
+    // Те й інше: кроки є, а решта їде на завтра.
+    await h.day(); await h.pick('Звіт'); await h.push('Не за планом'); await step('Перепитати дані'); await h.push('Решту на завтра'); eq((await cardOf(h.p, 'Звіт')).state, 'open')
+    eq(await data(h.p, a => a.view.byDay.get('2026-12-22').filter(x => x.offAt === null).length), 1)
   },
   'do/call': async h => {
     await h.add('Прання 40 хв', 'Духовка 40 хв'); await h.put('Прання', 'Духовка'); await h.day(); await h.pick('Прання'); await h.push('Почати'); await h.tap('Далі йде саме, поклич мене'); await h.push('30 хв'); ok((await cardOf(h.p, 'Прання')).bell)
