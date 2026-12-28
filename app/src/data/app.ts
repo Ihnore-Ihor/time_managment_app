@@ -5,8 +5,8 @@ import {
   calendarDay, clockOf, eventDay, eventEnd, isAhead, isLive, later, morningItems, nextLess, payDayOf, setBell, setEvent, swap, timer, tomorrowBell, undo, waitFor, wayBack, weekOf, weekState, welcome, woken, cut, addDays, placeMany, noteDone, deadlines, liveCards, scoreOf, setOutside, setToday,
   answered, around, askAbout, asks, estimated, hazeAsk, isNews, link, notYet, scout, soon, tell, waitOn,
   order, setBefore, setGap, untie,
-  askLeft, awayHits, comeBack, enough, firstPace, firstTurn, metToday, partly, setPace, tellLeft,
-  type Ask, type Card, type Change, type Clock, type Day, type Direction, type Finished, type Goal, type Happening, type Id, type Min, type Ms, type Move, type Now, type Option, type Outcome, type Pace, type Pick, type Repeat, type Rest, type Rough, type Said, type Span, type StuckWhy, type View, type Way, type World,
+  askLeft, awayHits, comeBack, enough, firstPace, firstTurn, metToday, offPlan, restTo, setPace,
+  type Ask, type Card, type Change, type Clock, type Day, type Direction, type Finished, type Goal, type Happening, type Id, type Min, type Ms, type Move, type NewStep, type Now, type OffThen, type Option, type Outcome, type Pace, type Pick, type Repeat, type Rough, type Said, type Span, type StuckWhy, type View, type Way, type World,
 } from '@app/rules'
 import { newId } from '@app/sync'
 import { useSyncExternalStore } from 'react'
@@ -61,8 +61,8 @@ export type Bar =
   | { k: 'note'; title: string; text?: string }
   /** «Потроху»: скільки на день і як це розійдеться по днях. */
   | { k: 'pace'; id: Id }
-  /** «Скільки ще?» today: разом із відповіддю сьогоднішнє закрито, справа була не до кінця. */
-  | { k: 'left'; id: Id; today: boolean }
+  /** «Не за планом». today: разом із відповіддю вирішуємо, що з рештою. back: прийшли від таймера. */
+  | { k: 'left'; id: Id; today: boolean; back?: true }
   /** Сьогоднішній шматок зроблено, справа триває. */
   | { k: 'part'; id: Id }
   /** Нагадування: подія ось-ось або прийшла година, яку людина назвала сама. */
@@ -835,10 +835,11 @@ export class App {
 
   /* ---------- робота ---------- */
 
-  startCard(id: Id, fire = false): void {
-    const r = start(this.view, id, newId, { fire })
-    if (!r.ok) { this.toDay(); this.ring({ t: 'refused', id }); this.bar(r.why === 'gone' ? null : { k: 'shut', id, options: r.options }); return }
-    this.act(r.changes)
+  /** first: що записати перед стартом. «Повернути» тоді забирає обидві дії разом. */
+  startCard(id: Id, fire = false, first?: { changes: Change[]; label: string }): void {
+    const r = start(first ? look(apply(this.view.world, first.changes), this.view.now) : this.view, id, newId, { fire })
+    if (!r.ok) { if (first) this.act(first.changes, first.label); this.toDay(); this.ring({ t: 'refused', id }); this.bar(r.why === 'gone' ? null : { k: 'shut', id, options: r.options }); return }
+    this.act([...(first?.changes ?? []), ...r.changes], first?.label)
     const key = `wip:${this.view.day}`
     const wip = r.wip && !local.get(key) ? r.wip : null
     if (wip) local.set(key, '1')
@@ -859,7 +860,7 @@ export class App {
     const view = this.view, card = view.world.cards[id], key = `rest:${view.day}:${id}`
     if (!card || this.ui.lesson || this.ui.over || !askLeft(view, card) || local.get(key)) return false
     local.set(key, '1')
-    this.bar({ k: 'left', id, today: false })
+    this.bar({ k: 'left', id, today: view.world.placements[placementId(id, view.day)]?.offAt === null && !this.isPart(id) })
     return true
   }
   /** Сьогоднішній шматок справи лежить на аркуші: тоді закривають його, а не всю справу. */
@@ -882,16 +883,39 @@ export class App {
     if (!ask || !this.askRest(id)) this.bar({ k: 'part', id })
     this.set({ sel: null })
   }
-  /** «Не до кінця»: спинити таймер і спитати, скільки ще. */
+  /** «Не за планом»: що ще лишилось і куди це. Таймер іде далі, доки людина не скаже «решту потім». */
   notWhole(id: Id): void {
-    if (running(this.view.world)?.cardId === id) this.act(stop(this.view))
-    this.set({ over: null, small: false })
-    this.bar({ k: 'left', id, today: true })
+    const back = !this.ui.small && running(this.view.world)?.cardId === id
+    this.set({ over: null, small: true })
+    this.bar({ k: 'left', id, today: true, ...(back && { back }) })
   }
-  tellLeft(id: Id, say: Rest | Min, today: boolean): void {
-    const view = this.view, c = today ? partly(view, id, say, newId) : tellLeft(view, id, say), next = look(apply(view.world, c), view.now), left = dur(leftOf(next, next.world.cards[id]!))
-    this.act(c, t(`Записано: ще ${left}`, `Saved: ${left} to go`))
-    if (today) { sound.play('nail', { step: 1 }); this.bar({ k: 'part', id }); this.set({ sel: null }) } else this.bar({ k: 'card', id })
+  /** Нічого не міняти: хто прийшов від таймера, до нього й вертається. */
+  offBack(): void {
+    const bar = this.ui.bar, back = bar?.k === 'left' && bar.back
+    this.bar(null)
+    if (back) this.set({ small: false })
+  }
+  offPlan(id: Id, say: { steps: readonly NewStep[]; rest: Min }, then: OffThen): void {
+    const r = offPlan(this.view, id, say, then, newId)
+    if (!r) { this.bar(null); return }
+    const n = say.steps.length, live = running(this.view.world)?.cardId === id, more = n ? `, ${count(n, ['новий крок', 'нові кроки', 'нових кроків'], ['new step', 'new steps'])}` : ''
+    const day = r.rest && !this.card(id)!.pace ? onDay(r.rest.day, this.view.day) : null
+    const label = day ? r.rest!.whole ? t(`Решта ${day}${more}`, `The rest ${day}${more}`) : t(`${cap(day)} ще шматок${more}`, `Another piece ${day}${more}`) : t(`Записано: ще ${dur(say.rest)}${more}`, `Saved: ${dur(say.rest)} to go${more}`)
+    if (then === 'go' && !live) { this.startCard(id, false, { changes: r.changes, label }); return }
+    this.act(r.changes, label)
+    if (then === 'go') { this.bar(null); this.set({ small: false }); return }
+    if (then === 'note') { this.bar({ k: 'card', id }); return }
+    this.set({ over: null, small: false })
+    sound.play('nail', { step: 1 })
+    this.bar({ k: 'part', id }); this.set({ sel: null })
+  }
+  /** Решту на найближчий день, де для неї є місце. */
+  putRest(id: Id): void {
+    const r = restTo(this.view, id)
+    if (!r) { this.bar(null); return }
+    const day = onDay(r.rest.day, this.view.day)
+    this.act(r.changes, r.rest.whole ? t(`Решта ${day}`, `The rest ${day}`) : t(`${cap(day)} ще шматок`, `Another piece ${day}`))
+    this.bar({ k: 'part', id }); this.set({ sel: null })
   }
   /** Робити потроху. Без pace: з того, що про справу вже відомо. */
   pace(id: Id): void {

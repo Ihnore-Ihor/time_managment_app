@@ -1,7 +1,7 @@
 /** Екрани на весь зріст: одна справа, мало сил, вечір, кістка в горлі, спуск, повернення. Тло дає верф. */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  addDays, capacityOf, dayRec, dropDates, endOf, eventDay, forecastOf, goalState, isAhead, isEventOn, kindOf, liveCards, payDayOf, scoreOf, spentOn, timer, welcome, cleanStart,
+  addDays, capacityOf, dayRec, dropDates, endOf, eventDay, forecastOf, goalState, isAhead, isEventOn, isOpen, kindOf, liveCards, payDayOf, scoreOf, spentOn, timer, welcome, cleanStart,
   placementId, type Card, type Id,
 } from '@app/rules'
 import { aboardIn, app, local, useApp, type Over } from '../data/app.ts'
@@ -34,7 +34,7 @@ export function Focus() {
   const bite = app.isPart(card.id) ? view.world.placements[placementId(card.id, run.session.day)]!.portionMin! : null, did = bite === null ? run.totalMin : Math.floor(spentOn(view, card.id, run.session.day))
   const total = did + Math.max(0, run.leftMin), part = clamp(did / Math.max(5, total)), f = bite ?? forecastOf(view, card).min
   const signal = run.signal === 'soft' ? t('Пʼятдесят хвилин поспіль. Добра мить встати.', 'Fifty minutes straight. A good moment to stand up.') : run.signal === 'hard' ? t('Півтори години без перерви. Очі й спина просять паузи.', 'An hour and a half without a break. Your eyes and back want a pause.')
-    : run.signal === 'box' ? (bite !== null ? t('Сьогоднішній шматок готовий. Досить чи ще трохи?', `Today's piece is done. Enough, or a bit more?`) : card.timebox ? t('Відведений час вийшов.', 'The set time is up.') : t('Міра вийшла. Закрити, відкласти чи ще трохи?', 'The measure has run out. Finish, pause or a little longer?')) : run.signal === 'shut' ? t('Метр на сьогодні скінчився. Далі вже вечір.', `Today's ruler has run out. From here on it's evening.`) : ''
+    : run.signal === 'box' ? (bite !== null ? t('Сьогоднішній шматок готовий. Досить чи ще трохи?', `Today's piece is done. Enough, or a bit more?`) : card.timebox ? t('Відведений час вийшов.', 'The set time is up.') : card.at ? t('Міра вийшла. Закрити чи ще трохи?', 'The measure has run out. Finish or a little longer?') : t('Відміряний час вийшов. Ще не все? Натисни «Не за планом», і решті знайдеться місце.', `The measured time is up. Not done yet? Press “Not as planned” and the rest will find its place.`)) : run.signal === 'shut' ? t('Метр на сьогодні скінчився. Далі вже вечір.', `Today's ruler has run out. From here on it's evening.`) : ''
   const wip = ui.wip ? view.world.cards[ui.wip] : null
   return (
     <Screen name={t(`Зараз: ${card.title}`, `Now: ${card.title}`)} cls="focus">
@@ -55,9 +55,10 @@ export function Focus() {
       <div className="acts">
         {bite !== null ? <Act main onClick={() => app.enough(card.id)}><span data-first>{t('Решту потім', 'The rest later')}</span></Act> : <Act main onClick={() => app.finishCard(card.id)}><span data-first>{t('Зроблено', 'Done')}</span></Act>}
         <Act onClick={() => app.stopTimer()}>{t('Пауза', 'Pause')}</Act>
-        {bite !== null ? <Act onClick={() => app.finishCard(card.id)}>{t('Уже все', `It's all done`)}</Act> : !card.at && <Act onClick={() => app.notWhole(card.id)}>{t('Не до кінця', 'Partly done')}</Act>}
+        {bite !== null ? <Act onClick={() => app.finishCard(card.id)}>{t('Уже все', `It's all done`)}</Act> : !card.at && <Act note={t('є нові кроки, не встигаю', 'new steps, not enough time')} onClick={() => app.notWhole(card.id)}>{t('Не за планом', 'Not as planned')}</Act>}
         <Act onClick={() => app.set({ small: true })}>{t('До аркуша', 'To the sheet')}</Act>
       </div>
+      {bite !== null && !isOpen(card) && <button type="button" className="txt alone" onClick={() => app.notWhole(card.id)}>{t('Не за планом', 'Not as planned')}</button>}
       {!card.at && bite === null && <button type="button" className="txt alone" onClick={() => { app.set({ small: true }); app.bar({ k: 'when', id: card.id, ask: 'wait' }) }}>{t('Далі йде саме, поклич мене', 'It runs by itself now, call me')}</button>}
     </Screen>
   )

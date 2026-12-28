@@ -148,6 +148,12 @@ export function fixSession(view: View, sessionId: Id, min: Min): Change[] {
   return [{ table: 'sessions', id: sessionId, set: { fixedMin: fixed, end: s.end ?? s.start + fixed * 60_000 } }]
 }
 
+/** Записати зроблене без таймера: щойно й стільки, скільки сказано. */
+export function logged(view: View, cardId: Id, min: Min, newId: NewId): Change {
+  const id = newId()
+  return { table: 'sessions', id, set: { id, cardId, start: view.now.at - min * 60_000, end: view.now.at, day: view.day, fixedMin: min } }
+}
+
 /**
  * «Решту потім»: справа триває, а сьогоднішній шматок закрито. Скільки зроблено, стільки він і важить; решта
  * розійдеться сама. min: скільки насправді, якщо працювали без таймера; без цього вважаємо, що зроблено весь шматок.
@@ -159,11 +165,7 @@ export function enough(view: View, cardId: Id, newId: NewId, min?: Min): Change[
   const p = view.world.placements[placementId(cardId, view.day)], on = p?.offAt === null ? p : null
   let worked = spentOn(view, cardId, view.day)
   const add = min !== undefined ? min : worked >= 1 ? 0 : on?.portionMin ?? sizeOn(view, card) ?? 0
-  if (add > 0) {
-    const id = newId()
-    changes.push({ table: 'sessions', id, set: { id, cardId, start: view.now.at - add * 60_000, end: view.now.at, day: view.day, fixedMin: add } })
-    worked += add
-  }
+  if (add > 0) { changes.push(logged(view, cardId, add, newId)); worked += add }
   if (worked < 1) return changes
   const pid = placementId(cardId, view.day)
   changes.push({
