@@ -1,4 +1,4 @@
-/** З верфі й гавані завжди видно дорогу назад, хоч би що телефон казав про свій екран. */
+/** З верфі, гавані й води завжди видно дорогу назад, хоч би що телефон казав про свій екран, і кожна кнопка сама каже, що робить. */
 import assert from 'node:assert/strict'
 import test, { after, before } from 'node:test'
 import { data, hit, launch, own, person, press, serve, visit } from './kit.mjs'
@@ -33,9 +33,9 @@ test('смужка вгорі веде на верф, а «До аркуша» �
       await hit(p, '.strip'); assert.equal(await place(p), 'yard')
       await data(p, go)
       await p.waitForTimeout(120)
-      for (const q of ['.to-sheet', '.date']) await reach(p, q, `${mode}, ${name}`)
+      for (const q of ['.to-sheet', '.unfold']) await reach(p, q, `${mode}, ${name}`)
       await press(p, 'До аркуша'); assert.equal(await place(p), 'day', `${mode}, ${name}`)
-      await hit(p, '.strip'); await hit(p, '.date'); assert.equal(await place(p), 'day', `${mode}, ${name}: дата`)
+      await hit(p, '.strip'); await press(p, /^Аркуш/); assert.equal(await place(p), 'day', `${mode}, ${name}: смужка`)
     }
     assert.deepEqual(p.errors, [])
     await ctx.close()
@@ -47,7 +47,7 @@ test('на компʼютері й на телефоні боком розгор
     const { p, ctx } = await boat(mode)
     assert.equal(await p.locator('.to-sheet').count(), 0, 'аркуш і так поруч')
     await data(p, a => a.go('yard')); await p.waitForTimeout(120)
-    for (const q of ['.to-sheet', '.date']) await reach(p, q, mode)
+    for (const q of ['.to-sheet', '.unfold']) await reach(p, q, mode)
     await press(p, 'До аркуша'); assert.equal(await place(p), 'day')
     await ctx.close()
   }))
@@ -58,17 +58,33 @@ test('iPhone: вирізи екрана стали відомі після ст�
     const { p, ctx } = await boat('phone')
     await p.evaluate(() => { const s = document.documentElement.style; s.setProperty('--sat', '59px'); s.setProperty('--sab', '34px') })
     await data(p, a => a.go('yard')); await p.waitForTimeout(150)
-    for (const q of ['.to-sheet', '.date', '.tabs .to-harbour']) await reach(p, q, 'пізні вирізи')
+    for (const q of ['.to-sheet', '.unfold', '.tabs .to-harbour']) await reach(p, q, 'пізні вирізи')
     assert.deepEqual(await data(p, a => [a.ui.h, a.ui.sab]), [785, 34], 'програма переміряла екран сама')
     await ctx.close()
   }
   const wrong = async () => {
     const { p, ctx } = await boat('phone', () => { const real = Object.getOwnPropertyDescriptor(window, 'innerHeight').get; Object.defineProperty(window, 'innerHeight', { get: () => real.call(window) + 59 }) })
     await data(p, a => a.go('yard')); await p.waitForTimeout(150)
-    const bottom = await p.locator('.date').evaluate(e => e.getBoundingClientRect().bottom)
-    assert.ok(bottom <= 844, `дата аркуша на ${bottom}`)
+    const bottom = await p.locator('.unfold').evaluate(e => e.getBoundingClientRect().bottom)
+    assert.ok(bottom <= 844, `смужка аркуша на ${bottom}`)
     await press(p, 'До аркуша'); assert.equal(await place(p), 'day')
     await ctx.close()
   }
   await Promise.all([late(), wrong()])
+})
+
+test('дата лише вибирає день, смужка «Аркуш» лише вертає на аркуш: однакових на вигляд кнопок із різною дією немає', async () => {
+  await Promise.all(['phone', 'small', 'tablet', 'desk', 'land'].map(async mode => {
+    const { p, ctx } = await boat(mode), wide = ['desk', 'land'].includes(mode), count = q => p.locator(q).count(), days = () => data(p, a => a.ui.bar?.k ?? null)
+    assert.deepEqual([await count('.date'), await count('.unfold')], [1, 0], `${mode}: на аркуші`)
+    await press(p, /Вибрати інший день$/); assert.deepEqual([await place(p), await days()], ['day', 'days'], mode)
+    await data(p, a => a.bar(null))
+    for (const at of wide ? ['yard'] : ['yard', 'sea']) {
+      await data(p, (a, at) => a.go(at), at); await p.waitForTimeout(120)
+      assert.deepEqual([await count('.date'), await count('.unfold')], [0, 1], `${mode}: ${at}`)
+      await reach(p, '.unfold', `${mode}, ${at}`)
+      await press(p, /^Аркуш/); assert.deepEqual([await place(p), await days()], ['day', null], `${mode}: ${at}`)
+    }
+    await ctx.close()
+  }))
 })
