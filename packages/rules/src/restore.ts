@@ -50,7 +50,7 @@ export function backTo(view: View, file: World): Change[] {
     if (!file.placements[id] && p.offAt === null && (file.cards[p.cardId] || extra.has(p.cardId)) && !lived(p.cardId, p.day)) out.push({ table: 'placements', id, set: { offAt: view.now.at, offWhy: 'swap' } })
   }
 
-  for (const id in file.days) if (!world.days[id] || id >= day) put('days', id, file.days[id]!)
+  for (const id in file.days) if (!world.days[id] || id >= day) put('days', id, file.days[id]!, ['up']) // чи лягала людина, файл не знає
   for (const id in world.days) if (!file.days[id] && id > day) put('days', id, emptyDay(id))
   for (const id in file.weeks) if (!world.weeks[id] || id >= weekOf(day)) put('weeks', id, file.weeks[id]!)
   for (const table of ['sessions', 'says'] as const) for (const id in file[table]) if (!world[table][id]) put(table, id, file[table][id]!)

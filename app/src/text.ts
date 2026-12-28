@@ -1,7 +1,7 @@
 /** Усі слова про час, дні й місця. Числа рахує packages/rules, тут вони лише стають реченнями. */
-import { addDays, anchorOf, chained, daysBetween, linksOf, roughOf, waits, weekday, type Ask, type Before, type CapWhy, type Card, type Day, type Direction, type Goal, type Id, type Min, type Move, type Reason, type When, type World } from '@app/rules'
+import { addDays, anchorOf, chained, clockOf, daysBetween, linksOf, roughOf, waits, weekday, type Ask, type Before, type CapWhy, type Card, type Day, type Direction, type Goal, type Id, type Min, type Move, type Reason, type View, type When, type World } from '@app/rules'
 import { count, isEn, plural, t } from '@app/lang'
-import { cap, date, dayName, dur, durRange, month, MONTHS_EN, num, onDay, plainDay, spanWords, type Week } from '@app/lang/days'
+import { atTime, cap, date, dayName, dur, durRange, month, MONTHS_EN, num, onDay, plainDay, spanWords, type Week } from '@app/lang/days'
 import { named } from './data/home.ts'
 
 export { cap, count, date, dayName, dur, durRange, onDay, plainDay, plural, spanWords }
@@ -168,8 +168,8 @@ export function askWords(world: World, ask: Ask, now: Day): [string, string] {
   }
 }
 
-/** Чому метр сьогодні саме такий. onHand: скільки всього часу на справи; fewer: пар і роботи того дня менше, ніж завжди; from: день, який узяв понад метр. */
-export function capReason(why: CapWhy, min: Min, onHand: Min = 0, fewer = true, from?: Day, now?: Day): string {
+/** Чому метр сьогодні саме такий. onHand: скільки всього часу на справи; fewer: пар і роботи того дня менше, ніж завжди; from: день, який узяв понад метр; till: до котрої сьогодні рахуємо. */
+export function capReason(why: CapWhy, min: Min, onHand: Min = 0, fewer = true, from?: Day, now?: Day, till: Min = 0): string {
   // Минулу пʼятницю в понеділок звуть днем тижня, а не числом: для цього дивимось на неї з позавчора від неї самої.
   const ago = from && now ? daysBetween(from, now) : 1, at = from && ago > 1 ? addDays(from, -2) : now
   const past = ago === 1 || !from ? t('Учора', 'Yesterday') : cap(t(onDay(from, at!), plainDay(from, at!)))
@@ -189,9 +189,12 @@ export function capReason(why: CapWhy, min: Min, onHand: Min = 0, fewer = true, 
     case 'yesterday': return t(`${past} взято понад метр: ${less}`, `${past} went past the ruler: ${less}`)
     case 'quiet': return t(`Тихий тиждень: ${less}`, `A quiet week: ${less}`)
     case 'low': return t(`Мало сил: ${less}`, `Low energy: ${less}`)
-    case 'evening': return t(`Вечір близько: ${less}`, `Evening is close: ${less}`)
+    case 'evening': return t(`День для справ кінчається ${atTime(till)}: ${less}`, `The day for tasks ends ${atTime(till)}: ${less}`)
   }
 }
+
+/** «Завтра», а після півночі «у вівторок»: о першій ночі «завтра» кожен розуміє по-своєму. */
+export const nextOn = (day: Day, view: View): string => onDay(day, clockOf(view.now.at, view.now.zone).day > view.day ? addDays(day, -3) : view.day)
 
 /** Слова Майстра. Одне речення, без докору. */
 export function master(move: Move, now: Day): string {

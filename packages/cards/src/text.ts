@@ -37,7 +37,7 @@ export function fitLine(f: Fit): string {
 /** Рядок під датою: скільки вільно просто зараз. */
 export function dayLine(usedMin: number, limitMin: number): string {
   const left = limitMin - usedMin;
-  if (left < 0) return t(`Понад метр на ${short(-left)}`, `${short(-left)} past the ruler`);
+  if (left < 0) return t(`Не влазить ${short(-left)}`, `${short(-left)} over`);
   if (left === 0) return t("Аркуш повний", "The sheet is full");
   return usedMin ? t(`Вільно ${short(left)}`, `${short(left)} free`) : t(`Чистий аркуш, ${short(left)}`, `Clean sheet, ${short(left)}`);
 }

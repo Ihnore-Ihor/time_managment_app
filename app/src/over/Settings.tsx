@@ -1,10 +1,10 @@
 /** Налаштування: вигляд, час, сповіщення, Майстер, пристрої, копія. */
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { addDays, clockOf, daysBetween, guessOf, setCare, setEnd, setHours, setStrict, weekday, workedOn, LIMITS, STRICT, type Me, type Strict, type View } from '@app/rules'
+import { addDays, aimedEnd, clockOf, daysBetween, endMin, guessOf, nights, setCare, setEnd, setHours, setStrict, usualEnd, weekday, workedOn, LIMITS, STRICT, type Me, type Strict, type View } from '@app/rules'
 import { AccountError, BackupError, exportBackup, formatCode, importBackup, type DeviceInfo, type InviteInfo, type PersonInfo } from '@app/sync'
 import { openBackup, worldToText } from '@app/sync/world'
 import { app, local, useApp } from '../data/app.ts'
-import { atTime, cap, count, dur, onDay, shortDay } from '../text.ts'
+import { atTime, cap, count, dur, hhmm, onDay, shortDay } from '../text.ts'
 import { Act, Choice, Dialog, newsWords, Part } from '../ui/bits.tsx'
 import { LANGS } from '../ui/lang.ts'
 import { calm } from '../ui/motion.ts'
@@ -80,7 +80,6 @@ function Hours({ view, me, started }: { view: View; me: Me; started: boolean }) 
   // Що стояло, коли налаштування відкрили, лишається у списках, хоч би що вибрали потім.
   const [was] = useState(() => rows.map(r => r.now))
   const pick = (r: typeof rows[number], key: keyof Shift) => <HourPick value={r.now[key]} own={[...was, ...rows.map(x => x.now)].map(x => x[key])} label={`${r.name}, ${key === 'free' ? t('час на справи', 'time for tasks') : t('пари, робота', 'classes, job')}`} auto={key === 'free' ? r.auto : undefined} zero={key === 'free' ? t('вихідний', 'day off') : t('немає', 'none')} onPick={m => r.set({ ...r.now, [key]: m })} />
-  const ends = me.endsAt === null ? '' : `${String(Math.floor(me.endsAt / 60)).padStart(2, '0')}:${String(me.endsAt % 60).padStart(2, '0')}`
   return (
     <Part id="hours" title={t('Мій час', 'My time')}>
       <Choice<string> label={t('Графік', 'Schedule')} value={days ? 'shift' : 'week'} options={[['week', t('Щотижня однаковий', 'Same every week')], ['shift', t('Зміни', 'Shifts')]]} onPick={v => { if (v === 'week') put(null); else if (!days) put(CYCLES.two) }} />
@@ -95,9 +94,32 @@ function Hours({ view, me, started }: { view: View; me: Me; started: boolean }) 
         <p className="hint">{t('Після останнього рядка все починається спочатку.', 'After the last row it all starts over.')}</p>
         <div className="acts"><Act onClick={() => put([...days.slice(1), days[0]!])}>{t('Зсунути на день', 'Shift by a day')}</Act>{n < 28 && <Act onClick={() => put([...days, OFF])}>{t('Додати день', 'Add a day')}</Act>}{n > 2 && <Act onClick={() => put(days.slice(0, -1))}>{t('Прибрати останній', 'Remove the last')}</Act>}</div>
       </>}
-      <label className="line-field"><span>{t('О котрій зазвичай закінчуєш (необовʼязково)', 'When you usually finish (optional)')}</span><input type="time" value={ends} onChange={e => { const [h, m] = e.target.value.split(':').map(Number); app.act(setEnd(view, e.target.value ? h! * 60 + m! : null)) }} /></label>
+      <Ends view={view} me={me} />
     </Part>
   )
+}
+/** Година з поля. Порожнє поле нічого не міняє: на iPhone воно буває порожнім, поки вибирають. */
+const Time = ({ label, value, onSet }: { label: string; value: number; onSet: (min: number) => void }) =>
+  <label className="line-field"><span>{label}</span><input type="time" value={hhmm(value)} onChange={e => { const [h, m] = e.target.value.split(':').map(Number); if (e.target.value) onSet(h! * 60 + m!) }} /></label>
+
+/** Коли кінчається день: програма помічає сама або людина каже. І, якщо хочеться, як поволі лягати раніше. */
+function Ends({ view, me }: { view: View; me: Me }) {
+  const usual = usualEnd(view), known = nights(view).size, tonight = aimedEnd(view), set = (s: Partial<Me>) => app.act([{ table: 'me', id: 'me', set: s }])
+  const late = Math.max(me.endsAt === null ? 0 : endMin(me.endsAt), usual)
+  return <>
+    <Choice<string> label={t('Коли кінчається твій день?', 'When does your day end?')} value={me.endsAt === null ? 'auto' : 'mine'} options={[['mine', t('Скажу годину', `I'll set a time`)], ['auto', t('Помічає програма', 'The app notices')]]} onPick={v => { if (v === 'auto') app.act(setEnd(view, null)); else if (me.endsAt === null) app.act(setEnd(view, usual % 1440)) }} />
+    {me.endsAt !== null && <Time label={t('Зазвичай закінчую о', 'I usually finish at')} value={me.endsAt} onSet={min => app.act(setEnd(view, min))} />}
+    {(me.endsAt === null || me.aimEnd === null) && <p className="hint">{me.endsAt !== null ? t(`До цієї години програма рахує щодня й сама її не міняє. ${known > 2 ? `За останніми вечорами вона порахувала б до ${hhmm(usual)}.` : ''}`, `The app counts until this time every day and won't change it by itself. ${known > 2 ? `Going by your recent evenings, it would count until ${hhmm(usual)}.` : ''}`)
+      : known > 2 ? t(`Зараз рахує до ${hhmm(usual)}: так видно з твоїх останніх вечорів. Можна лягати й під ранок, день триває, доки ти не ляжеш.`, `Right now it counts until ${hhmm(usual)}, going by your recent evenings. Staying up till morning is fine too: the day lasts until you go to sleep.`)
+        : t(`Поки що рахує до ${hhmm(usual)}. За кілька вечорів побачить, коли ти лягаєш насправді, і підправить.`, `For now it counts until ${hhmm(usual)}. After a few evenings it will see when you really go to bed and adjust.`)}</p>}
+    <label className="tick"><input type="checkbox" checked={me.aimEnd !== null} onChange={e => set({ aimEnd: e.target.checked ? Math.max(1320, Math.min(late - 120, 1440)) % 1440 : null })} /><span>{t('Хочу лягати раніше', 'I want to go to bed earlier')}<small>{t('без ривка, щовечора на пів години', 'gently, half an hour at a time')}</small></span></label>
+    {tonight !== null && <>
+      <Time label={t('Зрештою закінчувати о', 'Finish in the end at')} value={me.aimEnd!} onSet={aimEnd => set({ aimEnd })} />
+      <p className="hint">{t(`Сьогодні день до ${hhmm(tonight)}. Щовечора це на пів години раніше, ніж виходило останніми ночами. Пізня ніч нічого не зриває: відлік просто йде звідти.`, `Today runs until ${hhmm(tonight)}. Each evening that's half an hour earlier than your recent nights. A late night doesn't break anything: the count just goes on from there.`)}</p>
+      <p className="hint">{t('Найбільше допомагають підйом щодня о тій самій порі й денне світло одразу зранку.', 'What helps most is getting up at the same time every day and daylight first thing in the morning.')}</p>
+      <label className="tick"><input type="checkbox" checked={!!me.notices.bed} onChange={e => set({ notices: { ...me.notices, bed: e.target.checked } })} /><span>{t('Сповістити за пів години до кінця дня', 'Notify me half an hour before the day ends')}</span></label>
+    </>}
+  </>
 }
 const rest = (auto: number[], i: number): number[] | null => { const left = auto.filter(d => d !== i); return left.length ? left : null }
 const same = (a: Shift[], b: Shift[], by: number) => a.length === b.length && a.every((x, i) => x.free === b[(i + by) % b.length]!.free && x.outside === b[(i + by) % b.length]!.outside)

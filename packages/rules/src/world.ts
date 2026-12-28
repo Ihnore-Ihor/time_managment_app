@@ -6,7 +6,7 @@ import type {
 } from './types.ts'
 
 export function newMe(set: Partial<Me> = {}): Me {
-  return { id: 'me', free: null, outside: null, auto: null, shifts: null, dayStartMin: 240, endsAt: null, zone: null, mute: false, notices: {}, tune: {}, ...set }
+  return { id: 'me', free: null, outside: null, auto: null, shifts: null, dayStartMin: 240, endsAt: null, aimEnd: null, zone: null, mute: false, notices: {}, tune: {}, ...set }
 }
 
 export function emptyWorld(me: Partial<Me> = {}): World {
@@ -16,7 +16,7 @@ export function emptyWorld(me: Partial<Me> = {}): World {
 }
 
 export const emptyDay = (id: Day): DayRec => ({
-  id, seen: false, free: null, freeWas: null, guess: null, kind: null, low: false, outside: null, fireId: null, endsAt: null, borrowed: false, paidOn: null, closedAt: null,
+  id, seen: false, free: null, freeWas: null, guess: null, kind: null, low: false, outside: null, fireId: null, endsAt: null, upTo: null, up: null, borrowed: false, paidOn: null, closedAt: null,
 })
 export const emptyWeek = (id: Day): Week => ({ id, focusIds: [], quiet: false, reviewed: false })
 

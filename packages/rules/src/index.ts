@@ -1,6 +1,6 @@
 export * from './types.ts'
 export { LIMITS, limitsOf, STRICT, type Limits, type Strict } from './limits.ts'
-export { addDays, dayAt, daysBetween, instantOf, minuteOfDay, today, weekday, weekOf } from './time.ts'
+export { addDays, dayAt, daysBetween, endMin, instantOf, livedDay, minuteOfDay, today, weekday, weekOf } from './time.ts'
 export {
   apply, repeatRoot, dayRec, emptyWorld, energyOf, goalAwake, goalOf, isHome, isLive, newCard, newDirection, newGoal, newMe, speaks, undo, weekRec,
 } from './world.ts'
@@ -13,10 +13,11 @@ export {
   capacityOf, countedOn, dayState, freeOn, homeOn, kindOf, loadOf, needOn, nextLess, outsideOf, overOf, payDayOf, unsaidFree, usualFree, weekHours,
   type Capacity, type CapWhy, type DayKind, type DayState, type Level, type OnDay,
 } from './capacity.ts'
-export { eveningOf, guessOf, guessOn, isAuto, isGuess, mostFree, savedFree, tillEvening, type Guess } from './guess.ts'
+export { aimedEnd, eveningOf, lateHours, mayBeUp, nextUp, nights, noteUp, saidEnd, setUpTo, startDay, tonightAt, upTos, usualEnd } from './night.ts'
+export { guessOf, guessOn, isAuto, isGuess, mostFree, savedFree, tillEvening, type Guess } from './guess.ts'
 export {
   accept, another, awayHits, borrow, borrowDays, canFire, closeDay, coldStart, dayBroke, doneInWeek, endOf, isEasy, laterDay, lowPower, openDay, rollDay, pickOne, place, placeMany, placementId,
-  canSetOutside, canSetToday, freeToday, powerBack, pressing, proposeDay, scoreOf, setEvent, setOutside, setToday, swap, takeOff, todayParts, type DayEnd, type Option, type Outcome, type Pick, type PlaceAsk, type Reason,
+  canSetOutside, canSetToday, freeToday, powerBack, pressing, proposeDay, sayMore, scoreOf, setEvent, setOutside, setToday, swap, takeOff, todayParts, type DayEnd, type Option, type Outcome, type Pick, type PlaceAsk, type Reason,
 } from './day.ts'
 export {
   cut, enough, finish, fixSession, forgotten, joinBack, keep, letGo, noteDone, partly, reopen, restore, restUntil, SAID, sleep, smaller, start, started,
@@ -47,7 +48,7 @@ export { backTo, goBack, wayBack, type Way } from './restore.ts'
 export { surface, turnDay, type Stack, type Surface } from './surface.ts'
 export { byDate, every, firstTurn, fixedTurns, nextInWeek, onDays, perWeek, repeatOf, rollRepeats, turnFrom } from './turns.ts'
 export {
-  comeBack, fromApp, keysOf, later, leadsOf, morningItems, nextRing, noticePrefs, NOTICES, ringing, saidToday, setBell, tomorrowBell,
+  comeBack, fromApp, keysOf, later, leadsOf, morningItems, nextRing, noticePrefs, NOTICES, prefsNow, ringing, saidToday, setBell, tomorrowBell,
   type Heard, type ItemWhy, type Notice, type NoticeItem, type NoticeKind,
 } from './notices.ts'
 export { opponent, said, type Moment, type Move } from './opponent.ts'

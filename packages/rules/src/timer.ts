@@ -75,7 +75,7 @@ function shutOptions(view: View, card: Card): Option[] {
   if (later) out.push({ kind: 'later', ...later })
   // Відміряне за здогадом скінчилось, а до вечора ще є час: одним дотиком стільки, скільки його справді лишилось.
   const more = moreFor(view, view.day, countedOn(view, view.day) + Math.min(leftOf(view, card), 60))
-  if (more?.kind === 'more') out.push({ kind: 'more', freeMin: mostFree(view, view.day) })
+  if (more) out.push(more.upTo === undefined ? { kind: 'more', freeMin: mostFree(view, view.day) } : more)
   if (canFire(view)) out.push({ kind: 'fire' })
   const pay = borrowGain(view, view.day, countedOn(view, view.day))
   if (pay.length) out.push({ kind: 'borrow', payDays: pay })

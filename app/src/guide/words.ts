@@ -64,6 +64,8 @@ export const WORDS: Record<string, [uk: string, en: string]> = {
   shifts: ['графік два через два доба чергування змінна', 'rota two on two off night duty schedule'],
   now: ['сьогодні скасували пари вільний зайнятий менше більше', 'canceled classes busy free less more today'],
   why: ['чому стільки мало часу короткий метр причина відсотків', 'reason short little time percent'],
+  night: ['сова ніч пізно спати сон опівночі новий день режим хаотичний безсоння зміна доби', 'owl late sleep midnight new day bedtime irregular schedule stay up all night'],
+  earlier: ['сон режим спати виспатись раніше пізно сова налагодити', 'sleep schedule bedtime earlier owl fix routine'],
   strict: ['суворо мʼяко вимкнути блокування зупиняти попереджати налаштувати', 'lenient turn off block stop warn setting'],
   care: ['дитина малеча хворий догляд ремонт батьки сімʼя', 'child baby sick parents family caregiving'],
   install: ['завантажити скачати іконка екран додаток айфон андроїд windows mac', 'download icon home screen iphone android windows mac'],

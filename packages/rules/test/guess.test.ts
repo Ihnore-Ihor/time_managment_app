@@ -64,11 +64,11 @@ test('годинник: що ближче вечір, то коротший ме
   assert.equal(capacityOf(k.v).min, 30)
   const note = k.card('Лист', { estimateMin: 20 })
   assert.equal(start(k.v, note, k.id).ok, true)
-  // Хто часто працює до півночі, тому вечір пізніший, але не далі за північ.
+  // Хто часто працює за північ, тому вечір пізніший: день кінчається, коли людина лягає, а не за годинником.
   const owl = auto()
   for (let i = 0; i < 6; i++) { const id = owl.card('Ніч'); owl.open(addDays(MON, i)).to(addDays(MON, i), 22 * 60).run(id); owl.to(addDays(MON, i), 60); owl.do([{ table: 'sessions', id: `n${owl.n}`, set: { end: owl.now.at } }]) }
   owl.open('2026-03-09')
-  assert.equal(eveningOf(owl.v), 1440)
+  assert.equal(eveningOf(owl.v), 1500)
   assert.equal(eveningOf(auto(MON, 540, { endsAt: 1140 }).v), 1140)
 })
 
@@ -87,7 +87,7 @@ test('«сьогодні часу більше»: лише коли число �
   assert.deepEqual(!s.ok && s.options.find(o => o.kind === 'more'), { kind: 'more', freeMin: 480 })
   k.do(setToday(k.v, 480))
   assert.equal(capacityOf(k.v).min, 335)
-  // Програма думає, що о десятій кінець, а людина хоче посидіти до ночі: її слово головніше, та не далі за північ.
+  // Програма думає, що о десятій кінець, а людина хоче посидіти до ночі: її слово головніше, та не далі за північ, доки вона не скаже «ще не лягаю».
   const owl = auto(SAT, 600); owl.do(noteDone(owl.v, 'Щось', 125, owl.id)).to(SAT, 21 * 60 + 45)
   assert.equal(mostFree(owl.v, SAT), 300)
   owl.do(setToday(owl.v, 300))

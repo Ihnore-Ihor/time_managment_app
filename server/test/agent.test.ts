@@ -1,7 +1,7 @@
 /** Підключення Claude від першого запиту до змін на пристрої людини. */
 import { createHash, randomBytes } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { addDays, closeDay, dayState, look, newCard, newGoal, weekday, type Change, type Now } from "../../packages/rules/src/index.ts";
+import { addDays, clockOf, closeDay, dayState, look, newCard, newGoal, weekday, type Change, type Now } from "../../packages/rules/src/index.ts";
 import { Account, HttpTransport, MemoryStorage, SyncEngine } from "../../packages/sync/src/index.ts";
 import { WorldStore } from "../../packages/sync/src/world.ts";
 import { allow, CLOUD, connectClaude, type Claude } from "./claude.ts";
@@ -509,7 +509,18 @@ describe("дії", () => {
     await mac.put([{ table: "me", id: "me", set: { free: null, auto: [0, 1, 2, 3, 4, 5, 6] } }]);
     expect((await claude.call("get_plan", { days: 2 })).days).toMatchObject([{ limit_is_a_guess: true }, { limit_is_a_guess: true }]);
     await mac.put([{ table: "days", id: today, set: { free: 300 } }]);
-    expect((await claude.call("get_plan")).days[0].limit_is_a_guess).toBeUndefined();
+    const now = await claude.call("get_plan");
+    expect(now.days[0].limit_is_a_guess).toBeUndefined();
+    const clock = clockOf(Date.now(), ZONE).day; // після півночі це вже не today
+    expect(now).toMatchObject({ today, day_ends_at: expect.stringMatching(/^\d\d:\d\d$/) });
+    expect(now.clock_date).toBe(clock === today ? undefined : clock);
+
+    // Людина ще не лягала: її день триває, а Claude бачить і дату на годиннику.
+    const before = addDays(today, -1);
+    await mac.put([{ table: "days", id: before, set: { seen: true, up: { at: Date.now() - 60_000, by: Date.now() + 3 * 3_600_000 } } }]);
+    expect(await claude.call("get_plan")).toMatchObject({ today: before, clock_date: clock });
+    await mac.put([{ table: "days", id: today, set: { seen: true } }]);
+    expect((await claude.call("get_plan")).today).toBe(today);
   });
 
   test("ритми й поїздка: до свого дня справа спить, поїздка звільняє свої дні", async () => {

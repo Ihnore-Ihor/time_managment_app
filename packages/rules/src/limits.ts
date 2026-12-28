@@ -36,9 +36,17 @@ export interface Limits {
   guessMin: number
   guessMax: number
   guessDays: number
-  /** Коли кінчається день того, хто години завершення не назвав, і найпізніше, коли він може кінчатись. */
+  /** Коли кінчається день того, про кого ще нічого не відомо, і найпізніше, коли він може кінчатись: 2040 є десятою наступного ранку. */
   nightAt: number
   nightMax: number
+  /** Скільки «уявних вечорів» важить nightAt, і в скільки разів кожен давніший вечір важить менше за наступний. */
+  nightPrior: number
+  nightFade: number
+  /** Стільки тиші вночі означає сон. Друге число для того, чий звичний кінець ще не настав. */
+  asleepAfter: number
+  asleepAfterLate: number
+  /** «Лягати раніше»: на скільки сьогоднішній вечір раніший за те, як виходило останніми ночами. */
+  aimStep: number
   share: number
   /** Стеля дня як частка межі. */
   ceil: number
@@ -127,7 +135,7 @@ export const LIMITS: Limits = {
   kStart: 1.4, kMin: 0.5, kMax: 4, kPrior: 4, historyCards: 20, historyDays: 180,
   wSaid: 0.5, wAbout: 0.25, wFixed: 0.5, spreadStart: 0.5, smallMin: 15, blindMin: 45, blindSpread: 0.9,
 
-  freeWork: 360, freeStep: 30, guessStart: 180, guessMin: 180, guessMax: 480, guessDays: 56, nightAt: 1320, nightMax: 1440, share: 0.7, ceil: 1.25, pushesPer7: 2, blockAt: 1, carryFloor: 0.5,
+  freeWork: 360, freeStep: 30, guessStart: 180, guessMin: 180, guessMax: 480, guessDays: 56, nightAt: 1320, nightMax: 2040, nightPrior: 3, nightFade: 0.9, asleepAfter: 240, asleepAfterLate: 360, aimStep: 30, share: 0.7, ceil: 1.25, pushesPer7: 2, blockAt: 1, carryFloor: 0.5,
   restMin: 120, dayAll: 600, dayAllMax: 660, weekAll: 2880, weekRed: 3300, careWeekAll: 2400, crumbs: 45, workRun: 6, nightRest: 660, firesPer7: 2,
   lowShare: 0.5, nearAt: 0.85, heavyFree: 2, heavyFactor: 1.5, cutFrom: 240,
   proposeFill: 0.85, proposeCards: 5, coldDays: 2, coldBite: 30,

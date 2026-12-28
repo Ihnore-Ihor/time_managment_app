@@ -1,4 +1,5 @@
-import { addDays, daysBetween, instantOf, weekday, weekOf } from './time.ts'
+import { addDays, weekday, weekOf } from './time.ts'
+import { eveningOf, saidEnd, tonightAt } from './night.ts'
 import { dayRec, weekRec } from './world.ts'
 import { workedOn, type View } from './view.ts'
 import type { Day, Min } from './types.ts'
@@ -97,35 +98,15 @@ export function hereShare(view: View, day: Day): number {
   return share
 }
 
-const saidEnd = (view: View): Min | null => dayRec(view.world, view.day).endsAt ?? view.world.me.endsAt
+const till = (view: View, min: Min): Min => Math.max(0, (tonightAt(view, min) - view.now.at) / 60_000)
+/** Кінець дня для того, хто сам каже, скільки часу має: до півночі можна посидіти будь-кому, а далі тому, хто лягає пізніше. */
+const furthest = (view: View): Min => saidEnd(view) ?? Math.max(1440, eveningOf(view))
+/** Скільки хвилин лишилось до вечора. Хто сказав, що часу сьогодні більше, тому віримо: слово людини головніше за здогад. */
+export const tillEvening = (view: View): Min => till(view, dayRec(view.world, view.day).free !== null ? furthest(view) : eveningOf(view))
 
-/**
- * Котрої години день для справ скінчиться: сказана людиною, інакше десята вечора. Хто часто працює пізніше, тому рахуємо
- * до його звичної години, але не далі за північ.
- */
-export function eveningOf(view: View): Min {
-  const { me } = view.world, L = view.limits, said = saidEnd(view)
-  if (said !== null) return said
-  if (view.memo.evening !== null) return view.memo.evening
-  const last = new Map<Day, number>()
-  for (const id in view.world.sessions) {
-    const s = view.world.sessions[id]!
-    if (s.end !== null && s.day < view.day && daysBetween(s.day, view.day) <= KIN_DAYS) last.set(s.day, Math.max(last.get(s.day) ?? 0, s.end))
-  }
-  const ends = [...last].map(([day, at]) => (at - instantOf(day, L.nightAt, view.now.zone, me.dayStartMin)) / 60_000).sort((a, b) => a - b)
-  const usual = ends.length >= 5 ? ends[Math.floor(ends.length * 0.75)]! : 0
-  return view.memo.evening = clamp(L.nightAt + Math.round(usual / L.freeStep) * L.freeStep, L.nightAt, L.nightMax)
-}
-
-// Північ пишеться як 1440, а це вже наступна доба календаря.
-const till = (view: View, min: Min): Min => Math.max(0, (instantOf(view.day, min % 1440, view.now.zone, view.world.me.dayStartMin) - view.now.at) / 60_000)
-/** Скільки хвилин лишилось до вечора. Хто сказав, що часу сьогодні більше, той може сидіти й до півночі: слово людини головніше за здогад. */
-export const tillEvening = (view: View): Min =>
-  till(view, dayRec(view.world, view.day).free !== null ? saidEnd(view) ?? view.limits.nightMax : eveningOf(view))
-
-/** Найбільше вільного часу, який такий день може мати: сьогодні ще й не більше, ніж лишилось до півночі чи до названого кінця дня. */
+/** Найбільше вільного часу, який такий день може мати: сьогодні ще й не більше, ніж лишилось до кінця дня. */
 export function mostFree(view: View, day: Day): Min {
   const L = view.limits
-  const most = day > view.day ? L.guessMax : Math.min(L.guessMax, workedOn(view, day) / L.share + till(view, saidEnd(view) ?? L.nightMax))
+  const most = day > view.day ? L.guessMax : Math.min(L.guessMax, workedOn(view, day) / L.share + till(view, furthest(view)))
   return Math.floor(most / L.freeStep) * L.freeStep
 }

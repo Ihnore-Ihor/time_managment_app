@@ -59,15 +59,24 @@ export function instantOf(day: Day, min: Min, zone: string, dayStartMin: Min): M
   return b + offset(b, zone) === local ? b : Math.min(a, b)
 }
 
+/** «Закінчую о третій», «о шостій ранку»: до цієї години це ніч після дня, а не його ранок. */
+export const NIGHT_TILL = 600
+/** Сказана година завершення в хвилинах від півночі, з якої день почався: третя ночі це 1620. */
+export const endMin = (min: Min): Min => (min < NIGHT_TILL ? min + 1440 : min)
+
+/** До котрого дня належить мить. Хто після початку нової доби ще не лягав, у того триває попередній день: DayRec.up. */
+export function livedDay(world: World, at: Ms, zone: string): Day {
+  const day = dayAt(at, zone, world.me.dayStartMin), before = addDays(day, -1), up = world.days[before]?.up
+  return up && at < up.by ? before : day
+}
+
 /**
- * Сьогодні. Якщо людина перелетіла на захід і календар відступив на день,
- * лишаємо вже початий день: прожити його двічі не можна.
+ * Сьогодні. Уже початий день не відступає: ні тоді, коли людина перелетіла на захід і календар відступив на день, ні тоді,
+ * коли вона сама почала новий день посеред безсонної ночі. Прожити день двічі не можна.
  */
 export function today(world: World, now: Now): Day {
-  const day = dayAt(now.at, now.zone, world.me.dayStartMin)
-  const next = addDays(day, 1)
-  const rec = world.days[next]
-  return rec?.seen ? next : day
+  const day = dayAt(now.at, now.zone, world.me.dayStartMin), next = addDays(day, 1)
+  return world.days[next]?.seen ? next : world.days[day]?.seen ? day : livedDay(world, now.at, now.zone)
 }
 
 /** Місцевий час дня в хвилинах від опівночі. */
