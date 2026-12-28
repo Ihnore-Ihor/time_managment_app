@@ -148,9 +148,9 @@ test('виріз і смужка «додому» нічого не затуля
   const inside = (r, what) => { assert.ok(r, what); assert.ok(r.y >= 58, `${what} під вирізом: ${r.y}`); assert.ok(r.y + r.height <= 844 - 33, `${what} під смужкою: ${r.y + r.height}`) }
   inside(await box('.strip span'), 'Верф'); inside(await box('.water-head .add'), 'поле думки')
   await data(p, a => a.go('yard')); await p.waitForTimeout(100)
-  inside(await box('.boat-head'), 'назва човна'); inside(await box('.tabs'), 'вкладки'); inside(await box('.date'), 'дата аркуша')
+  inside(await box('.boat-head'), 'назва човна'); inside(await box('.tabs'), 'вкладки'); inside(await box('.unfold'), 'смужка аркуша')
   await data(p, a => a.go('sea')); await p.waitForTimeout(100)
-  inside(await box('.water-head .add'), 'поле думки у воді'); inside(await box('.date'), 'дата над водою')
+  inside(await box('.water-head .add'), 'поле думки у воді'); inside(await box('.unfold'), 'смужка над водою')
   await data(p, a => { a.go('day'); a.over({ k: 'settings' }) }); await p.waitForTimeout(100)
   assert.ok((await box('dialog header')).y >= 59, 'заголовок діалогу')
   await ctx.close()

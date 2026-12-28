@@ -177,7 +177,7 @@ export const sections = (): Section[] => [
       },
       {
         id: 'days', q: t('Як подивитись інші дні?', 'How do I see other days?'),
-        say: [t('Торкнись дати вгорі. Смужка під числом показує, скільки того дня вже зайнято. Назад веде «Сьогодні».', 'Tap the date at the top. The strip under each number shows how full that day is. “Today” takes you back.')],
+        say: [t('Торкнись дати вгорі, біля неї календар. Смужка під числом показує, скільки того дня вже зайнято. Назад веде «Сьогодні».', 'Tap the date at the top, the one with the calendar. The strip under each number shows how full that day is. “Today” takes you back.')],
         go: { k: 'days' }, ch: 'ahead',
       },
       {

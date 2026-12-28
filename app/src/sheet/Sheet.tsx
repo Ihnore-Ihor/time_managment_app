@@ -53,7 +53,7 @@ function scale(ui: Snap['ui'], min: number, taken: number, offer: number): { ppm
 /** Скільки літер дати стає поруч із кнопками: ширина рядка без них, поділена на середню літеру. */
 function headRoom(ui: Snap['ui']): number {
   const desk = ui.mode === 'desk', w = desk ? sides(ui.w).dw - 24 : ui.w, tight = ui.w < 360 || ui.h <= 480
-  return (w - (tight ? 227 : 239) - (isEn() ? 12 : 0)) / (desk && ui.w > 1256 && ui.h > 480 ? 14.1 : 10.9)
+  return (w - (tight ? 231 : 243) - (isEn() ? 12 : 0)) / (desk && ui.w > 1256 && ui.h > 480 ? 14.1 : 10.9)
 }
 
 export function Sheet({ inert }: { inert: boolean }) {
@@ -81,15 +81,18 @@ export function Sheet({ inert }: { inert: boolean }) {
   // Нема з чого вибирати: тоді порожнє місце кличе записати першу думку.
   const bare = !rows.length && !liveCards(view).some(c => c.state === 'open')
   const running = cards.find(c => c.state === 'running')?.id
+  // Згорнутий аркуш є смужкою, як і верф: вона називає місце й лише розгортає його. Дні вибирають на самому аркуші.
+  const shut = ui.place !== 'day', title = ui.mode === 'tablet' ? dayTitle(day) : dayHead(day, headRoom(ui))
 
   return (
     <section ref={around} className="sheet" aria-label={today ? t('Сьогодні', 'Today') : t(`Аркуш ${onDay(day, view.day)}`, `Sheet, ${plainDay(day, view.day)}`)} inert={inert}>
       <div className="sheet-in">
-        <header className="head">
-          <h1><button type="button" className="date" aria-expanded={ui.bar?.k === 'days'} onClick={() => (ui.place !== 'day' ? app.go('day') : app.bar(ui.bar?.k === 'days' ? null : { k: 'days' }))}>{ui.mode === 'tablet' ? dayTitle(day) : dayHead(day, headRoom(ui))}<Tick /></button></h1>
-          <Left words={words} home={homeWords} over={over > 5 || !!pend} />
+        <header className={shut ? 'head shut' : 'head'}>
+          {shut ? <h1><button type="button" className="unfold" onClick={() => app.go('day')}><span>{t('Аркуш', 'Sheet')}</span><small className={over > 5 || pend ? 's-over' : undefined}>{ui.mode === 'phone' ? dayHead(day, 14) : dayTitle(day)}, {words[0]!.toLowerCase() + words.slice(1)}</small></button></h1>
+            : <><h1><button type="button" className="date" aria-expanded={ui.bar?.k === 'days'} aria-label={t(`${title}. Вибрати інший день`, `${title}. Pick another day`)} onClick={() => app.bar(ui.bar?.k === 'days' ? null : { k: 'days' })}>{title}<Leaf /></button></h1>
+              <Left words={words} home={homeWords} over={over > 5 || !!pend} /></>}
           <div className="head-act">
-            {today ? <button type="button" className="low" onClick={() => app.tired()}>{t('Мало сил', 'Low energy')}</button> : <button type="button" className="low" onClick={() => app.set({ day: null, bar: null, sel: null })}>{t('Сьогодні', 'Today')}</button>}
+            {shut ? null : today ? <button type="button" className="low" onClick={() => app.tired()}>{t('Мало сил', 'Low energy')}</button> : <button type="button" className="low" onClick={() => app.set({ day: null, bar: null, sel: null })}>{t('Сьогодні', 'Today')}</button>}
             <button type="button" className="gear ask-q" aria-label={t('Як користуватись', 'How it works')} onClick={() => app.over({ k: 'help' })}><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="2.6" d="M6.500 9V6.500L9 4H15L17.500 6.500V9.500L12 13V16" /><path fill="currentColor" d="M12 18l2 2-2 2-2-2z" /></svg></button>
             <button type="button" className="gear" data-news={(ui.news && !ui.lesson) || undefined} aria-label={ui.news && !ui.lesson ? `${t('Налаштування', 'Settings')}. ${newsWords()}` : t('Налаштування', 'Settings')} onClick={() => app.over({ k: 'settings' })}><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="2.4" d="M3 7h10M19 7h2M3 17h2M11 17h10" /><path fill="currentColor" d="M16 3l4 4-4 4-4-4zM8 13l4 4-4 4-4-4z" /></svg></button>
           </div>
@@ -121,7 +124,8 @@ function Left({ words, home, over }: { words: string; home: string; over: boolea
   const now = fit ? fitLine(fit) : words
   return <p className={cx('left', bad && 's-over')}><button type="button" onClick={() => app.bar({ k: 'why' })} aria-label={t(`${now}. Чому стільки?`, `${now}. Why this much?`)}>{now}{home && !fit && <small>{home}</small>}</button></p>
 }
-const Tick = () => <svg viewBox="0 0 12 8" width="12" height="8" aria-hidden="true"><path d="M1 1.500 6 6.500 11 1.500" fill="none" stroke="currentColor" strokeWidth="2.200" /></svg>
+/** Листок календаря: за датою стоїть вибір дня, і це має бути видно без здогадів. */
+const Leaf = () => <svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="2" d="M2 4h14v12H2zM5.500 1v4M12.500 1v4" /><path fill="currentColor" d="M2 6h14v2H2zM9 10h4v4H9z" /></svg>
 
 /** Напружена неділя: строк уже завтра, а день відпочинку. Програма каже це прямо й дає два виходи. */
 function RestDue({ cards, day, capMin }: { cards: Card[]; day: Day; capMin: number }) {
