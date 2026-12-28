@@ -120,6 +120,7 @@ run(finish(view(), cards[0].cardId).changes)                  // готово, �
 | `todayParts(view)` | сьогоднішні частки, яких ще немає на аркуші |
 | `enough(view, id, newId, min)` | «решту потім»: закрити шматок, а не справу |
 | `partly(view, id, say, newId)`, `tellLeft` | «не до кінця»: `almost`, `half`, `begun` або хвилини. `askLeft` каже, чи час питати самому |
+| `offPlan(view, id, {steps, rest}, then, newId)` | «не за планом»: нові кроки, скільки ще, і `go` (роблю далі), `later` (решту на найближчий день) чи `note`. `restGuess` ставить перше число, `restTo` шукає день, `nextStep` каже, з чого почати |
 | `leftOf(view, card)` | скільки ще лишилось; саме це число йде в день, строк і ціль |
 | `repeatOf({ days / times / date, month / everyDays })` | ритм зі слів людини. `nextInWeek`, `turnFrom`, `rollRepeats` рахують наступний раз |
 | `setEvent(view, id, { …, to, along })` | подія на кілька днів. `along`: решта справ іде як завжди. `awayHits` назве, що вона зачепить; `endTrips` закриває минулу, `resumeTrips` відкриває продовжену на іншому пристрої (обидва кличе `openDay`) |

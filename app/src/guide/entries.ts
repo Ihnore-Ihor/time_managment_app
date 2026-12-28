@@ -148,7 +148,7 @@ export const sections = (): Section[] => [
       },
       {
         id: 'off', q: t('Як прибрати справу з дня?', 'How do I take a task off the day?'),
-        say: [t('Вибери її й натисни «У воду». Справа не зникне, а чекатиме у воді. Якщо її вже почато, ця кнопка під «Ще».', `Select it and press “To the water”. The task won't disappear, it will wait in the water. If it's already started, this button is under “More”.`)],
+        say: [t('Вибери її, натисни «Ще», далі «У воду». Справа не зникне, а чекатиме у воді.', `Select it, press “More”, then “To the water”. The task won't disappear, it will wait in the water.`)],
       },
       {
         id: 'order', q: t('Як поміняти справи місцями?', 'How do I reorder tasks?'),
@@ -212,8 +212,14 @@ export const sections = (): Section[] => [
         say: [t('Натисни «Пауза»: час стане, а справа лишиться на аркуші. Щоб продовжити, вибери її й натисни «Почати». «До аркуша» лише згортає екран, а таймер іде далі.', 'Press “Pause”: the clock stops, and the task stays on the sheet. To go on, select it and press “Start”. “To the sheet” only folds the screen away while the timer keeps running.')],
       },
       {
-        id: 'part', q: t('Зроблено лише частину. Що натиснути?', `I only did part of it. What do I press?`),
-        say: [t('«Не до кінця». Ця кнопка є під таймером, а на картці під «Ще». Скажи на око, скільки ще: «Майже готово», «Десь половина» чи «Лише почато». Решта дочекається свого дня.', '“Partly done”. The button is under the timer, and on a card it is under “More”. Say roughly how much is left: “Almost done”, “About half” or “Just begun”. The rest will wait for its day.')],
+        id: 'part', q: t('Вилізли нові кроки або бракує часу. Що робити?', `New steps came up, or time ran short. What now?`),
+        steps: [
+          t('Натисни «Не за планом» під таймером або на картці.', 'Press “Not as planned” under the timer or on the card.'),
+          t('Вилізло щось нове? Допиши кроки, їхній час додасться сам.', 'Something new came up? Add the steps, and their time adds itself.'),
+          t('Глянь, скільки ще лишилось, і поправ число, якщо воно не схоже на правду.', `Look at how much is left, and fix the number if it doesn't look right.`),
+          t('Є сили й час: «Роблю далі». На сьогодні досить: поруч стоїть день, на який поїде решта.', 'Got the time and energy: “Keep going”. Enough for today: the day for the rest is right next to it.'),
+        ],
+        say: [t('Нового нічого немає, просто забракло часу? Пропусти другий крок. Те й інше разом? Допиши кроки й віддай решту на інший день. Програма сама знайде найближчий, де є місце.', 'Nothing new, just not enough time? Skip the second step. Both at once? Add the steps and hand the rest to another day. The app finds the nearest one with room.')],
       },
       {
         id: 'call', q: t('Справа йде сама. Як не забути вернутись?', 'It runs by itself. How do I remember to come back?'),

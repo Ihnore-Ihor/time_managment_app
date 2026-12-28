@@ -28,7 +28,7 @@ export const WORDS: Record<string, [uk: string, en: string]> = {
   run: ['таймер почати закрити виконати зроблено завершити відмітити галочка кружок', 'timer start stop finish complete done check off circle mark'],
   cannot: ['не дає почати заблоковано метр скінчився кнопка вечір обмеження горить терміново', 'blocked locked limit ran out button evening urgent refuse'],
   pause: ['зупинити перерва відпочити продовжити стоп', 'stop break rest resume continue'],
-  part: ['не закінчено половина залишок решта частково не встигло', 'unfinished half remaining rest partly incomplete'],
+  part: ['проблема проблеми несподівано несподіванка зʼявились додаткові кроки розрослась ускладнилась затягнулась не за планом не закінчено не до кінця не вийшло доробити половина залишок решта частково', 'problem unexpected surprise extra additional grew bigger dragged unfinished not finished half remaining rest partly partial incomplete'],
   call: ['прання духовка варити чекати фон паралельно таймер покликати', 'laundry oven cooking wait background parallel call me'],
   forgot: ['забутий таймер працював увесь час виправити години', 'left running forgotten timer correct hours'],
   oops: ['помилково відмінити зроблено назад скасувати повернути', 'accident mistake uncheck reopen restore undo'],

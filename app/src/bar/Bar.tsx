@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  addDays, anchorOf, canSetOutside, canSetToday, capacityOf, canWaitOn, chained, clockOf, dayBroke, dayRec, dayState, daysBetween, estimated, eventDay, forecastOf, freeOn, freeToday, guessOf, isAuto, isGuess, isLive, payDayOf, isLong, isOpen, kindOf, leftOf, loadOf, metToday, monthSpan, morningItems, noticePrefs, opened, outsideOf, paceState, placementId, pressing, proposeDay, returnsOf, rhythm, seasonOf, seasonSpan, sizeOn, spentOn, tomorrowBell, unsaidFree, usualFree, waits, weekHours, weekday,
+  addDays, anchorOf, canSetOutside, canSetToday, capacityOf, canWaitOn, chained, clockOf, dayBroke, dayRec, dayState, daysBetween, estimated, eventDay, forecastOf, freeOn, freeToday, guessOf, isAuto, isGuess, isLive, payDayOf, isLong, isOpen, kindOf, leftOf, loadOf, metToday, monthSpan, morningItems, nextStep, noticePrefs, opened, outsideOf, paceState, placementId, pressing, proposeDay, returnsOf, rhythm, seasonOf, seasonSpan, sizeOn, spentOn, tomorrowBell, unsaidFree, usualFree, waits, weekHours, weekday,
   type Ask, type Card, type Day, type Id, type Option, type Pick, type Rest, type Span,
 } from '@app/rules'
 import { app, isToday, placeOf, shownDay, useApp, type Bar as BarState } from '../data/app.ts'
@@ -9,6 +9,7 @@ import { ActionBar } from '@app/cards'
 import { Act, cx, Master } from '../ui/bits.tsx'
 import { SPRING, anim, calm } from '../ui/motion.ts'
 import { LinkLine, linkRows, Links, OpenedList, Tie } from './Links.tsx'
+import { OffBar, parseMin, PartBar } from './Off.tsx'
 import { PaceEdit, Strip } from '../ui/Pace.tsx'
 import { HourPick } from '../ui/Hours.tsx'
 import { Sizes, sizeOf } from '../ui/Sizes.tsx'
@@ -38,7 +39,7 @@ export function Bar({ inert }: { inert: boolean }) {
     return () => clearInterval(tick)
   }, [ui.bar, ui.lesson])
 
-  return <ActionBar topic={key} cardId={bar && 'id' in bar ? bar.id : null} onClose={shut}>{bar && <Body bar={bar} />}</ActionBar>
+  return <ActionBar topic={key} cardId={bar && 'id' in bar ? bar.id : null} onClose={bar?.k === 'left' ? () => app.offBack() : shut}>{bar && <Body bar={bar} />}</ActionBar>
 }
 
 const T = ({ children, warn }: { children: ReactNode; warn?: boolean }) => <p className={cx('bar-t', warn && 'warn')}>{children}</p>
@@ -66,7 +67,7 @@ function Body({ bar }: { bar: BarState }) {
     case 'haze': return card ? <Haze card={card} ask={bar.ask} /> : null
     case 'done': return card ? <Done bar={bar} card={card} /> : null
     case 'pace': return card ? <PaceBar card={card} /> : null
-    case 'left': return card ? <LeftBar card={card} today={bar.today} /> : null
+    case 'left': return card ? <OffBar key={card.id} card={card} today={bar.today} /> : null
     case 'part': return card ? <PartBar card={card} /> : null
     case 'suggest': return <Suggest />
     case 'why': return <Why />
@@ -122,12 +123,12 @@ function CardBar({ card }: { card: Card }) {
   const usual = begun ? going : isOpen(card) ? '' : card.pace ? t(`усього десь ${dur(leftOf(view, card))}`, `about ${dur(leftOf(view, card))} in all`) : isLong(view.world, card.at) ? '' : card.at && card.estimateMin ? dur(f.min) : card.estimateMin ? t(`Зазвичай ${dur(f.min)}`, `Usually ${dur(f.min)}`) : t(`Ще не міряно, кладу ${dur(f.min)}`, `Not measured yet, assuming ${dur(f.min)}`)
   const away = !isLive(view.world, card, view.day), unknown = away && !!open && !open.day && !open.over && !open.gone && card.when!.what !== '' && !chained(view.world, card)
   if (card.state === 'released') return <><T>{card.title}</T><S>{t('Відпущена. Повернути можна будь-коли.', 'Let go. You can bring it back any time.')}</S><Acts><Act main onClick={() => app.restore(card.id)}>{t('Повернути у воду', 'Return to the water')}</Act></Acts></>
-  const water = <Act onClick={() => app.toWater(card.id)}>{t('У воду', 'To the water')}</Act>, partly = <Act onClick={() => app.notWhole(card.id)}>{t('Не до кінця', 'Partly done')}</Act>
+  const water = <Act onClick={() => app.toWater(card.id)}>{t('У воду', 'To the water')}</Act>, off = <Act onClick={() => app.notWhole(card.id)}>{t('Не за планом', 'Not as planned')}</Act>
   const whole = <Act onClick={() => app.finishCard(card.id)}>{card.pace || part ? t('Уже все', `It's all done`) : t('Уже зроблено', 'Already done')}</Act>, little = <Act onClick={() => app.pace(card.id)}>{t('Потроху', 'Little by little')}</Act>
   return <>
     <T>{card.title}</T>
     <S>{[facts, card.timebox && !card.pace ? t(`рівно ${dur(f.min)} і стоп`, `exactly ${dur(f.min)}, then stop`) : usual, r ? card.repeat?.times ? t(`цього тижня ${r.done} з ${r.enough}`, `${r.done} of ${r.enough} this week`) : t(`за сім днів ${r.done} з ${r.enough}`, `${r.done} of ${r.enough} in seven days`) : ''].filter(Boolean).map((x, i) => (i ? lower(x) : cap(x))).join('. ').replace(/\. (?=[a-zа-яіїєґ])/g, ', ')}.</S>
-    {card.firstStep && <S><b>{t('Перший крок:', 'First step:')}</b> {after(card.firstStep)}</S>}
+    {begun && nextStep(card) ? <S><b>{t('Далі:', 'Next:')}</b> {after(nextStep(card)!)}</S> : card.firstStep && <S><b>{t('Перший крок:', 'First step:')}</b> {after(card.firstStep)}</S>}
     <LinkLine card={card} />
     {ps && ps.shortMin > 0 && card.pace!.min && <button type="button" className="throat" onClick={() => app.pace(card.id)}>{t(`До строку не вистачить ${dur(ps.shortMin)}. Поділити інакше?`, `${dur(ps.shortMin)} short by the deadline. Split it differently?`)}</button>}
     {back && !card.pace && <button type="button" className="throat" onClick={() => app.over({ k: 'stuck', id: card.id })}>{t('Поверталась тричі. Чому?', 'Came back three times. Why?')}</button>}
@@ -136,7 +137,7 @@ function CardBar({ card }: { card: Card }) {
         <Act main onClick={() => app.startCard(card.id)}>{met ? t('Ще трохи', 'A bit more') : t('Почати', 'Start')}</Act>
         {met ? <><Act onClick={() => app.bar({ k: 'left', id: card.id, today: false })}>{t('Скільки ще?', 'How much left?')}</Act>{whole}</>
           : part ? <><Act onClick={() => app.enough(card.id)}>{t('Решту потім', 'The rest later')}</Act>{water}</>
-            : <><Act onClick={() => app.finishCard(card.id)}>{t('Зроблено', 'Done')}</Act>{begun ? partly : water}</>}
+            : <><Act onClick={() => app.finishCard(card.id)}>{t('Зроблено', 'Done')}</Act>{card.at ? water : off}</>}
       </> : on ? <><Act onClick={() => app.toWater(card.id)}>{t('У воду', 'To the water')}</Act><Act onClick={() => app.bar({ k: 'when', id: card.id, ask: 'day' })}>{t('Інший день', 'Another day')}</Act></>
         : <><Act main note={size !== null && dur(size)} onClick={() => app.putOn(card.id)}>{away ? t('Узяти зараз', 'Take it now') : cap(toDay(day, view.day))}</Act>{unknown ? <Act onClick={() => app.bar({ k: 'date', id: card.id, for: 'tell' })}>{t('Уже відомо коли', 'Date is known')}</Act> : slow ? little : card.pace ? <Act onClick={() => app.pace(card.id)}>{t('Скільки на день', 'How much a day')}</Act> : <Act onClick={() => app.bar({ k: 'cut', id: card.id, place: true })}>{t('Розпиляти', 'Cut up')}</Act>}<Act onClick={() => app.letGo(card.id)}>{t('Відпустити', 'Let go')}</Act></>}
       {!more && <Act onClick={() => setMore(true)}>{t('Ще', 'More')}</Act>}
@@ -144,9 +145,9 @@ function CardBar({ card }: { card: Card }) {
     {more && <Acts>
       <Act onClick={() => app.over({ k: 'card', id: card.id })}>{t('Докладніше', 'Details')}</Act>
       {!begun && !card.pace && !isLong(view.world, card.at) && <Act onClick={() => app.bar({ k: 'size', id: card.id, then: 'stay', at: null, day })}>{t('Скільки забере', 'How long')}</Act>}
-      {on && today && (part && !met ? whole : !part && !begun && !card.at ? partly : null)}
-      {on && today && !part && begun && water}
-      {begun && !met && <Act onClick={() => app.bar({ k: 'left', id: card.id, today: false })}>{t('Скільки ще?', 'How much left?')}</Act>}
+      {on && today && part && !met && <>{whole}{!isOpen(card) && off}</>}
+      {on && today && !part && !card.at && water}
+      {begun && !(on && today) && !isOpen(card) && <Act onClick={() => app.bar({ k: 'left', id: card.id, today: false })}>{t('Скільки ще?', 'How much left?')}</Act>}
       {card.pace && on ? <Act onClick={() => app.pace(card.id)}>{t('Скільки на день', 'How much a day')}</Act> : !card.at && !card.repeat && !card.pace && (on || !slow) && (card.estimateMin === null || leftOf(view, card) >= 60) && little}
       {(on || unknown || slow || card.pace) && <Act onClick={() => app.bar({ k: 'cut', id: card.id, place: false })}>{t('Розпиляти', 'Cut up')}</Act>}
       {(!on || today) && <Act onClick={() => app.bar({ k: 'when', id: card.id, ask: 'day' })}>{t('На інший день', 'For another day')}</Act>}
@@ -178,30 +179,6 @@ function PaceBar({ card }: { card: Card }) {
       {blind && <Act onClick={() => app.bar({ k: 'size', id: card.id, then: 'pace', at: null, day: view.day })}>{t('Знаю, скільки всього', 'I know the total')}</Act>}
       <Act onClick={() => { app.setPace(card.id, null); app.bar({ k: 'card', id: card.id }) }}>{t('Знову цілою', 'Make it whole')}</Act>
     </Acts>
-  </>
-}
-
-/** «Скільки ще?» Відповідь на око: рахувати відсотки людині нема чого. */
-function LeftBar({ card, today }: { card: Card; today: boolean }) {
-  const { view } = useApp(), spent = view.spent.get(card.id) ?? 0, say = (x: Rest | number) => () => app.tellLeft(card.id, x, today)
-  return <>
-    <T>{t(`Скільки ще забере «${card.title}»?`, `How much more will “${card.title}” take?`)}</T>
-    {spent >= 1 && <S>{t(`Уже зроблено ${dur(spent)}.`, `${dur(spent)} done so far.`)}</S>}
-    <Acts><Act onClick={say('almost')}>{t('Майже готово', 'Almost done')}</Act><Act onClick={say('half')}>{t('Десь половина', 'About half')}</Act><Act onClick={say('begun')}>{t('Лише почато', 'Just begun')}</Act></Acts>
-    <S>{t('Або ще стільки:', 'Or this much more:')}</S>
-    <Sizes unknown={false} rough={false} onPick={m => typeof m === 'number' && say(m)()} />
-    <Acts><Act onClick={() => (today ? app.enough(card.id, false) : shut())}>{t('Не знаю', 'Not sure')}</Act><Act onClick={() => app.finishCard(card.id)}>{t('Уже все', `It's all done`)}</Act></Acts>
-  </>
-}
-
-/** Сьогоднішнє зроблено, справа триває. Скільки ще й коли, без жодного «залишилось багато». */
-function PartBar({ card }: { card: Card }) {
-  const { view } = useApp(), worked = spentOn(view, card.id, view.day), s = paceState(view, card), next = s?.days.find(d => d.day > view.day && d.min > 0)
-  return <>
-    <T>{t(`${card.title}: на сьогодні все`, `${card.title}: done for today`)}</T>
-    <S>{[t(`Сьогодні ${dur(worked)}`, `${dur(worked)} today`), next ? t(`далі ${onDay(next.day, view.day)}, ${dur(next.min)}`, `next ${onDay(next.day, view.day)}, ${dur(next.min)}`) : card.pace ? '' : t(`решта, десь ${dur(leftOf(view, card))}, почекає`, `the rest, about ${dur(leftOf(view, card))}, can wait`)].filter(Boolean).join(', ')}.</S>
-    {s && <Strip state={s} />}
-    <Acts><Act onClick={shut}>{t('Гаразд', 'OK')}</Act>{!isOpen(card) && <Act onClick={() => app.bar({ k: 'left', id: card.id, today: false })}>{t('Скільки ще?', 'How much left?')}</Act>}<Act onClick={() => app.finishCard(card.id)}>{t('Уже все', `It's all done`)}</Act></Acts>
   </>
 }
 
@@ -316,12 +293,6 @@ function CutBar({ card, put }: { card: Card; put: boolean }) {
     <Acts><Act main type="submit" disabled={names.length < 1}>{names.length === 1 ? t('Записати крок', 'Save the step') : t('Розпиляти', 'Cut up')}</Act><Act onClick={shut}>{t('Лишити цілою', 'Keep it whole')}</Act></Acts>
   </form>
 }
-function parseMin(line: string): { title: string; min: number | null } {
-  const m = line.match(/^(.*?)[\s,]+(?:(\d+)\s*(?:год[а-яіїє.]*|h(?:ours?|rs?)?\.?))?\s*(?:(\d+)\s*(?:хв[а-яіїє.]*|min(?:ute)?s?\.?))?\s*$/i)
-  const min = m ? Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0) : 0
-  return m && min > 0 && m[1]!.trim() ? { title: m[1]!.trim(), min } : { title: line.trim(), min: null }
-}
-
 function First({ card, put }: { card: Card; put: boolean }) {
   const [v, setV] = useState(card.firstStep), ref = useRef<HTMLInputElement>(null)
   useEffect(() => { ref.current?.focus({ preventScroll: true }) }, [])
