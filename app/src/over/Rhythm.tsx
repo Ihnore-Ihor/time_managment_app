@@ -23,13 +23,13 @@ export function Rhythm({ card }: { card: Card }) {
   // Проміжок, якого в переліку немає («кожні 10 днів»), теж має бути видно.
   if (r && !list.some(([k]) => k === kind)) list.push([kind, repeatWords(r)])
   return <>
-    <Choice<Kind> label={t('Повторюється', 'Repeats')} value={kind} options={list} onPick={pick} />
+    <Choice<Kind> hideLabel label={t('Повторюється', 'Repeats')} value={kind} options={list} onPick={pick} />
     {kind === 'days' && <fieldset className="choice"><legend>{repeatWords(r!)}</legend>
       <div className="week-row">{[0, 1, 2, 3, 4, 5, 6].map(d => <button key={d} type="button" className="chip" aria-pressed={days.includes(d)} onClick={() => { const next = days.includes(d) ? days.filter(x => x !== d) : [...days, d]; if (next.length) put({ days: next }) }}>{shortDay(d)}</button>)}</div>
       <p className="hint">{t('Пропущене не накопичується: чекає лише до наступного разу.', `Missed ones don't pile up: they only wait until the next time.`)}</p></fieldset>}
     {kind === 'times' && <><Choice<number> label={t('Скільки разів', 'How many times')} value={r!.times!} options={[1, 2, 3, 4, 5, 6].map(n => [n, timesWords(n)] as const)} onPick={times => put({ times })} />
       <p className="hint">{t('У які дні, байдуже. Щопонеділка рахунок починається з нуля.', `Any days will do. The count starts from zero every Monday.`)}</p></>}
-    {(kind === 'month' || kind === 'year') && <p className="hint">{and([repeatWords(r!)])}. {card.at ? t('Щоб змінити число, зміни день події.', 'To change the date, change the day of the event.') : t('Щоб змінити число, постав інший строк нижче.', 'To change the date, set another deadline below.')}</p>}
+    {(kind === 'month' || kind === 'year') && <p className="hint">{and([repeatWords(r!)])}. {card.at ? t('Щоб змінити число, зміни день події.', 'To change the date, change the day of the event.') : t('Щоб змінити число, постав інший строк.', 'To change the date, set another deadline.')}</p>}
     {kind[0] === 'd' && kind !== 'days' && <Choice label={t('Наступна рахується', 'The next one counts')} value={r!.from} options={[['done', t('Відколи зроблено', `From when it's done`)], ['calendar', t('За календарем', 'By the calendar')]]} onPick={from => put({ everyDays: r!.everyDays, from })} />}
   </>
 }

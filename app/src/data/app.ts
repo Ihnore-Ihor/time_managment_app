@@ -16,6 +16,7 @@ import { heard, type Heard } from './heard.ts'
 import { parseThoughts, type Choice } from './parse.ts'
 import { HOME, HOME_NAMES, HOUSE, named } from './home.ts'
 import { atFor, rowsOf } from './sheet.ts'
+import type { Slot } from './slots.ts'
 import type { PartId, Spot } from '../guide/entries.ts'
 import { CHAPTERS, stepsOf } from '../lesson/chapters.ts'
 import { lessonWorld } from '../lesson/world.ts'
@@ -29,7 +30,7 @@ export type Mode = 'phone' | 'tablet' | 'desk'
 
 export type Bar =
   | { k: 'card'; id: Id }
-  | { k: 'size'; id: Id; then: 'place' | 'stay' | 'pace'; at: number | null; day: Day }
+  | { k: 'size'; id: Id; then: 'place' | 'pace'; at: number | null; day: Day }
   | { k: 'over'; id: Id; at: number | null; day: Day; why: Extract<Outcome, { ok: false }>['why']; options: Option[]; /** Спершу один рядок, вибір відкриває дотик. */ open: boolean; more: boolean }
   | { k: 'shut'; id: Id; options: Option[] }
   | { k: 'borrow'; /** null: позичаємо під увесь аркуш, далі буде пропозиція. */ id: Id | null; day: Day; at: number | null; payDays: Day[]; start: boolean }
@@ -67,8 +68,6 @@ export type Bar =
   | { k: 'part'; id: Id }
   /** Нагадування: подія ось-ось або прийшла година, яку людина назвала сама. */
   | { k: 'notice'; id: Id; kind: 'event' | 'bell' }
-  /** «Нагадати»: коли саме. */
-  | { k: 'bell'; id: Id }
   /** Ранковий список, на який натиснули в сповіщенні. eve: лише завтрашні строки, бо решту сьогодні вже бачили. */
   | { k: 'today'; eve?: true }
 
@@ -86,7 +85,8 @@ export type Over =
   | { k: 'sort' }
   /** at: частина, до якої перегорнути; back: де людина була в довіднику, звідки прийшла. */
   | { k: 'settings'; at?: PartId; back?: Spot }
-  | { k: 'card'; id: Id }
+  /** slot: яке гніздо відкрити першим; row: який рядок у ньому розгорнути. */
+  | { k: 'card'; id: Id; slot?: Slot; row?: string }
   | { k: 'goal'; id: Id | null }
   /** Перед тим, як приспати ціль, у якій є справи з власною датою. */
   | { k: 'nap'; id: Id }
@@ -559,6 +559,12 @@ export class App {
     return ids
   }
 
+  /** Записати думку й одразу відкрити її вікно. Кілька думок разом лише записує: у кожної вікно своє. */
+  captureMore(text: string, set: Partial<Card> = {}, choice?: Choice): void {
+    const ids = this.capture(text, set, { choice })
+    if (ids.length === 1) this.over({ k: 'card', id: ids[0]! })
+  }
+
   edit(id: Id, set: Partial<Card>, label?: string): void {
     // Строк, названий рукою, від чужої дати вже не залежить.
     const free = 'due' in set && !('before' in set) && this.card(id)?.before ? { before: null } : {}
@@ -722,6 +728,20 @@ export class App {
     if (day === view.day) this.speak(opponent(this.view, { at: 'placed', cardId: id }))
   }
 
+  /** День справи з її вікна: дотик кладе, другий дотик по тому самому дню знімає. Екран за вікном лишається тим самим. */
+  layOn(id: Id, day: Day): void {
+    const { place, sec, boat } = this.ui, view = this.view
+    if (view.world.placements[placementId(id, day)]?.offAt === null) {
+      this.act(day === view.day ? another(view, id).changes : [{ table: 'placements', id: placementId(id, day), set: { offAt: view.now.at, offWhy: 'back' } }], t('Справа знов у воді', 'Back in the water'))
+      return
+    }
+    this.putOn(id, { day, sure: true })
+    const bar = this.ui.bar
+    // Не влазить: вибір лежить на аркуші, тож вікно поступається йому одразу розгорнутим.
+    if (bar?.k === 'over') { this.over(null); this.bar({ ...bar, open: true }); return }
+    this.set({ place, sec, boat, bar: null, sel: null })
+  }
+
   private toDay(): void { if (this.ui.place !== 'day') Object.assign(this.ui, { place: 'day', sec: null }) }
   private landed(id: Id): void { this.ring({ t: 'landed', id }) }
 
@@ -732,7 +752,6 @@ export class App {
     this.asked.add(id)
     const say = estimated(size), min = say.estimateMin
     if (min !== null || was.estimateMin !== null) this.act([{ table: 'cards', id, set: { ...say, touchedAt: this.now().at, touchedDay: this.view.day } }])
-    if (bar.then === 'stay') { this.bar({ k: 'card', id }); return }
     if (bar.then === 'pace') { const c = this.card(id)!; if (min !== null && c.due) this.setPace(id, { min: null, days: c.pace?.days ?? null }); this.bar({ k: 'pace', id }); return }
     this.putOn(id, { at: bar.at, day: bar.day, sure: true })
     const card = this.card(id)!

@@ -86,7 +86,8 @@ export function ActionBar({ children, topic, label = t("Дії", "Actions"), car
 
   useEffect(() => {
     if (!open || !byKey.current) return;
-    bar.current?.querySelector<HTMLElement>("[data-first], input, button:not([disabled])")?.focus({ preventScroll: true });
+    const find = (q: string) => bar.current?.querySelector<HTMLElement>(q);
+    (find("[data-first]") ?? find("input, button:not([disabled])"))?.focus({ preventScroll: true });
   }, [open, topic]);
 
   return (

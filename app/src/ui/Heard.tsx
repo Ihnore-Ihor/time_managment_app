@@ -1,4 +1,7 @@
-/** Ряд під рядком думки: що програма зрозуміла. Кожне слово є кнопкою, дотик знімає його, і воно лишається просто словом у назві. */
+/**
+ * Ряд під рядком думки: що програма зрозуміла. Кожне слово є кнопкою, дотик знімає його, і воно лишається просто словом у назві.
+ * Наприкінці ряду «Докладніше»: записати думку й одразу відкрити її гнізда, не шукаючи її потім у воді.
+ */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { t } from '@app/lang'
 import { app, useApp } from '../data/app.ts'
@@ -17,8 +20,8 @@ export function useHeard(text: string) {
   return { list, choice, setChoice, touch: (h: Heard) => setChoice(c => touched(c, h)) }
 }
 
-export function HeardRow({ of: { list, touch }, pixel }: { of: ReturnType<typeof useHeard>; pixel?: boolean }) {
-  const box = useRef<HTMLDivElement>(null), said = list.filter(h => h.on).map(h => h.label).join(', '), some = list.length > 0
+export function HeardRow({ of: { list, touch }, pixel, onMore }: { of: ReturnType<typeof useHeard>; pixel?: boolean; /** Немає, коли в полі порожньо. */ onMore?: (() => void) | false }) {
+  const box = useRef<HTMLDivElement>(null), said = list.filter(h => h.on).map(h => h.label).join(', '), some = list.length > 0 || !!onMore
   // Хто не бачить екрана, чує те саме, але тоді, коли перестав писати.
   useEffect(() => { if (!said) return; const wait = setTimeout(() => app.say(t(`Зрозуміло: ${said}`, `Understood: ${said}`)), 1200); return () => clearTimeout(wait) }, [said])
   // Рядок «Повернути» від попередньої думки стає над цим рядом, а не під ним.
@@ -35,6 +38,7 @@ export function HeardRow({ of: { list, touch }, pixel }: { of: ReturnType<typeof
         // Поле не втрачає фокуса, тож клавіатура на телефоні лишається на місці.
         <button key={h.key} type="button" className={pixel ? undefined : 'chip'} aria-pressed={h.on} title={t(`Прочитано з «${h.from}»`, `Read from “${h.from}”`)} onMouseDown={e => e.preventDefault()} onClick={() => touch(h)}><span>{h.label}</span><Mark on={h.on} /></button>
       ))}
+      {onMore && <button type="button" className={pixel ? 'more' : 'chip more'} onMouseDown={e => e.preventDefault()} onClick={onMore}>{t('Докладніше', 'Details')}</button>}
     </div>
   )
 }
