@@ -51,7 +51,8 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 .yard-ui > * { pointer-events: auto; }
 .sheet { top: var(--top); left: 0; right: 0; bottom: calc(var(--wat) - 22px); transition: transform 460ms var(--ease-io); }
 .water { left: 0; right: 0; top: var(--peek); bottom: 0; transform: translateY(calc(100% - var(--wat))); transition: transform 460ms var(--ease-io); }
-#app[data-place=yard] .sheet { transform: translateY(calc(var(--h) - var(--top) - var(--foot))); }
+/* Рахуємо від справжнього низу екрана, а не від виміряної висоти: з хибною висотою аркуш тікав за край, і з верфі не було дороги назад. */
+#app[data-place=yard] .sheet { transform: translateY(calc(100% + var(--wat) - 22px - var(--foot))); }
 #app[data-place=yard] .water { transform: translateY(100%); }
 #app[data-place=sea] .sheet { transform: translateY(calc(var(--top) * -1)); }
 #app[data-place=sea] .water { transform: none; }
@@ -253,6 +254,10 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 .in-sec .boat-head :is(p, .nap) { display: none; }
 .nap { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 8px; padding: 0 14px 0 11px; font-weight: 600; text-shadow: none; background: rgb(12 28 34 / .86); color: #f3ecd8; clip-path: polygon(4px 0, 100% 2px, calc(100% - 3px) 100%, 0 calc(100% - 2px)); }
 .nap svg { color: #f0b45c; }
+/* Дорога назад стоїть там, де була смужка верфі: палець уже там. Вона з паперу, бо веде на аркуш, і вночі її видно на темному небі. */
+.to-sheet { position: absolute; right: 10px; top: 12px; min-height: 48px; padding: 0 14px; font-weight: 600; white-space: nowrap; background: var(--paper) var(--fibre); color: var(--ink); clip-path: polygon(3px 2px, 100% 0, calc(100% - 4px) 100%, 0 calc(100% - 2px)); }
+#app[data-place=yard] .date svg { transform: scaleY(-1); }
+#app[data-place=yard] .boat-head { max-width: min(270px, 60%, calc(100% - 150px)); }
 /* Гавань завжди на видноті: приспані цілі будять лише там, а човнів може бути більше, ніж влазить у смужку. */
 .tabs .to-harbour { position: sticky; right: -4px; z-index: 1; flex: none; min-width: 76px; background: #0f232b; opacity: 1; }
 .sea-labels button { color: #f3ecd8; background: rgb(12 28 34 / .88); }
@@ -356,6 +361,7 @@ input[type=checkbox]:checked { background: linear-gradient(currentColor, current
 [data-mode=tablet] .tc-bar-in { padding: 20px max(20px, calc(50% - 340px)) 24px; }
 [data-mode=tablet] .secs { width: 190px; right: 22px; top: 120px; }
 [data-mode=tablet] .boat-head { left: 24px; top: 20px; }
+[data-mode=tablet] .to-sheet { right: 22px; top: 20px; }
 [data-mode=tablet] .boat-head h2 { font-size: 40px; }
 [data-mode=tablet] .strip span:not(.yard-aim) { font-size: 26px; }
 [data-mode=tablet] .sec { min-height: 58px; }
@@ -367,7 +373,7 @@ input[type=checkbox]:checked { background: linear-gradient(currentColor, current
 [data-mode=desk] .water-head { top: 14px; padding: 0 16px; }
 [data-mode=desk][data-over] .water { transform: translateX(-100%) !important; transition: transform 700ms var(--ease-io), visibility 0s 700ms; }
 [data-mode=desk] .sheet { left: var(--sx); right: auto; width: var(--dw); top: 0; bottom: 0; padding: 14px 10px 14px 14px; clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 12%, 100% 31%, calc(100% - 7px) 55%, calc(100% - 1px) 78%, calc(100% - 6px) 100%, 0 100%); z-index: 2; }
-#app[data-mode=desk][data-place=yard] .sheet { transform: translateY(calc(var(--h) - 90px)); }
+#app[data-mode=desk][data-place=yard] .sheet { transform: translateY(calc(100% - 90px)); }
 [data-mode=desk] .head h1 { font-size: 27px; }
 [data-mode=desk] .left { font-size: 18px; }
 @media (max-width: 1256px) { [data-mode=desk] .head h1 { font-size: 21px; } }
@@ -383,6 +389,7 @@ input[type=checkbox]:checked { background: linear-gradient(currentColor, current
 [data-mode=desk] .panel { bottom: 0; height: 50%; }
 [data-mode=desk][data-place=yard] .panel { left: auto; width: 380px; height: 100%; clip-path: none; }
 [data-mode=desk] .boat-head { left: 24px; top: 20px; }
+[data-mode=desk] .to-sheet { right: 16px; top: 20px; } [data-mode=desk] .in-sec .to-sheet { display: none; }
 [data-mode=desk] .boat-head h2 { font-size: 36px; }
 [data-mode=desk] .ended { bottom: 118px; left: 24px; } [data-mode=desk] .tabs .to-harbour { right: -10px; }
 [data-mode=desk] :is(.eve, .launch, .start) { padding: 110px 64px 48px; }
