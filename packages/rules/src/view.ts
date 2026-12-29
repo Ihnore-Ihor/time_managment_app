@@ -155,12 +155,13 @@ export function forecastOf(view: View, card: Card): Forecast {
 /**
  * Скільки ще лишилось: прогноз мінус зроблене, але не менше чверті години, поки не закрито. Що ближче міра до кінця, то менше їй
  * віри: справа, яка вийшла за прогноз і не скінчилась, у середньому ще на таку саму його частку й затягнеться.
+ * Коли людина сама сказала «ще десять хвилин», то це й лишилось.
  */
 export function leftOf(view: View, card: Card): Min {
   const f = forecastOf(view, card)
   const spent = view.spent.get(card.id) ?? 0, from = card.left?.spent ?? 0
   const tail = Math.min(1, Math.max(0, spent - from) / Math.max(1, f.min - from)) * (f.high - f.min)
-  return Math.max(Math.min(15, f.min), Math.round(Math.max(f.min - spent, tail) / 5) * 5)
+  return Math.max(Math.min(15, f.min, card.left?.min ?? 15), Math.round(Math.max(f.min - spent, tail) / 5) * 5)
 }
 
 /** Картки, з якими можна щось робити сьогодні. */

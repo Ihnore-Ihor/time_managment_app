@@ -9,6 +9,7 @@ import { ActionBar } from '@app/cards'
 import { Act, cx, Master } from '../ui/bits.tsx'
 import { SPRING, anim, calm } from '../ui/motion.ts'
 import { LinkLine, Links, OpenedList, Tie } from './Links.tsx'
+import { DidBar } from './Did.tsx'
 import { OffBar, parseMin, PartBar } from './Off.tsx'
 import { PaceEdit, Strip } from '../ui/Pace.tsx'
 import { HourPick } from '../ui/Hours.tsx'
@@ -71,6 +72,7 @@ function Body({ bar }: { bar: BarState }) {
     case 'done': return card ? <Done bar={bar} card={card} /> : null
     case 'pace': return card ? <PaceBar card={card} /> : null
     case 'left': return card ? <OffBar key={card.id} card={card} today={bar.today} /> : null
+    case 'did': return card ? <DidBar key={card.id} card={card} part={bar.part} /> : null
     case 'part': return card ? <PartBar card={card} /> : null
     case 'suggest': return <Suggest />
     case 'why': return <Why />
@@ -80,6 +82,7 @@ function Body({ bar }: { bar: BarState }) {
     case 'shut': return card ? <>
       <T>{t('Метр на сьогодні скінчився', `Today's ruler has run out`)}</T><S>{t(`Відміряне вже зроблено. «${card.title}» дочекається.`, `The measured work is done. “${card.title}” can wait.`)}</S>
       <Acts col>{bar.options.map(o => <OptionAct key={o.kind} o={o} card={card} day={view.day} main={o.kind === 'later'} />)}<Act onClick={() => app.endDay()}>{t('Досить на сьогодні', 'Enough for today')}</Act></Acts>
+      <Already card={card} />
     </> : null
     case 'borrow': return <>
       <T>{t('Який день віддати за сьогоднішній?', 'Which day will you trade for today?')}</T><S>{t('Сьогодні можна більше, натомість вибраний день стане вихідним.', 'You can do more today, and the day you pick becomes a day off.')}</S>
@@ -132,7 +135,7 @@ function CardBar({ card }: { card: Card }) {
   const line = [facts, usual, r ? card.repeat?.times ? t(`цього тижня ${r.done} з ${r.enough}`, `${r.done} of ${r.enough} this week`) : t(`за сім днів ${r.done} з ${r.enough}`, `${r.done} of ${r.enough} in seven days`) : ''].filter(Boolean).map((x, i) => (i ? lower(x) : cap(x))).join(', ')
   const away = !isLive(view.world, card, view.day), unknown = away && !!open && !open.day && !open.over && !open.gone && card.when!.what !== '' && !chained(view.world, card)
   const water = <Act onClick={() => app.toWater(card.id)}>{t('У воду', 'To the water')}</Act>, off = <Act onClick={() => app.notWhole(card.id)}>{t('Не за планом', 'Not as planned')}</Act>
-  const whole = <Act onClick={() => app.finishCard(card.id)}>{card.pace || part ? t('Уже все', `It's all done`) : t('Уже зроблено', 'Already done')}</Act>, little = <Act onClick={() => app.pace(card.id)}>{card.pace ? t('Скільки на день', 'How much a day') : t('Потроху', 'Little by little')}</Act>
+  const whole = <Act onClick={() => app.finishCard(card.id)}>{t('Уже все', `It's all done`)}</Act>, did = <Act note={card.at ? undefined : t('усе чи частину', 'all or part')} onClick={() => app.already(card.id)}>{t('Уже зроблено', 'Already done')}</Act>, little = <Act onClick={() => app.pace(card.id)}>{card.pace ? t('Скільки на день', 'How much a day') : t('Потроху', 'Little by little')}</Act>
   const other = <Act onClick={() => app.bar({ k: 'when', id: card.id, ask: 'day' })}>{t('На інший день', 'For another day')}</Act>, less = <Act onClick={() => app.bar({ k: 'left', id: card.id, today: false })}>{t('Скільки ще?', 'How much left?')}</Act>
   const drop = <Act onClick={() => app.letGo(card.id)}>{t('Відпустити', 'Let go')}</Act>, wait = <Act onClick={() => app.bar({ k: 'when', id: card.id, ask: 'wait' })}>{t('Чекаю', 'Waiting')}</Act>
   return <>
@@ -146,24 +149,23 @@ function CardBar({ card }: { card: Card }) {
     <Acts>
       {on && today ? <>
         <Act main first onClick={() => app.startCard(card.id)}>{met ? t('Ще трохи', 'A bit more') : t('Почати', 'Start')}</Act>
-        {met ? <>{less}{whole}</>
+        {met ? <><Act onClick={() => app.already(card.id, true)}>{t('Зроблено більше', 'Did more')}</Act>{whole}</>
           : part ? <><Act onClick={() => app.enough(card.id)}>{t('Решту потім', 'The rest later')}</Act>{water}</>
             : <><Act onClick={() => app.finishCard(card.id)}>{t('Зроблено', 'Done')}</Act>{card.at ? water : off}</>}
-      </> : on ? <><Act first onClick={() => app.toWater(card.id)}>{t('У воду', 'To the water')}</Act>{other}</>
-        : <><Act main first note={size !== null && dur(size)} onClick={() => app.putOn(card.id)}>{away ? t('Узяти зараз', 'Take it now') : cap(toDay(day, view.day))}</Act>{unknown ? <Act onClick={() => app.bar({ k: 'date', id: card.id, for: 'tell' })}>{t('Уже відомо коли', 'Date is known')}</Act> : slow || card.pace ? little : other}{drop}</>}
+      </> : on ? <><Act first onClick={() => app.toWater(card.id)}>{t('У воду', 'To the water')}</Act>{other}{did}</>
+        : <><Act main first note={size !== null && dur(size)} onClick={() => app.putOn(card.id)}>{away ? t('Узяти зараз', 'Take it now') : cap(toDay(day, view.day))}</Act>{unknown ? <Act onClick={() => app.bar({ k: 'date', id: card.id, for: 'tell' })}>{t('Уже відомо коли', 'Date is known')}</Act> : slow || card.pace ? little : other}{did}</>}
       {!more && <Act onClick={() => setMore(true)}>{t('Ще', 'More')}</Act>}
     </Acts>
     {more && <Acts>
       {on && today && part && !met && <>{whole}{!isOpen(card) && off}</>}
       {on && today && !part && !card.at && water}
-      {begun && !(on && today) && !isOpen(card) && less}
+      {met && !isOpen(card) && less}
       {on && card.pace && little}
       {(on ? today : unknown || slow || card.pace) && other}
       {wait}
       {!on && <Act onClick={() => app.startCard(card.id)}>{t('Почати зараз', 'Start now')}</Act>}
-      {!(on && today) && whole}
       {on && <><Act onClick={() => app.nudge(card.id, -1)}>{t('Вище', 'Up')}</Act><Act onClick={() => app.nudge(card.id, 1)}>{t('Нижче', 'Down')}</Act></>}
-      {on && drop}
+      {drop}
     </Acts>}
   </>
 }
@@ -242,6 +244,9 @@ function OptionAct({ o, card, day, main }: { o: Option; card: Card; day: Day; ma
   }
 }
 
+/** Справу кладуть на повний аркуш і тоді, коли її вже зроблено: тут не міняти план треба, а записати правду. */
+const Already = ({ card }: { card: Card }) => <button type="button" className="txt already" onClick={() => app.already(card.id)}>{t('Це вже зроблено', `It's already done`)}</button>
+
 function Over({ bar, card }: { bar: Extract<BarState, { k: 'over' }>; card: Card }) {
   const { view } = useApp(), st = dayState(view, bar.day), need = loadOf(view, bar.day, { card, portionMin: sizeOn(view, card, bar.day) }).loadMin - st.capacity.min
   // Найлегша відмова перша: перенести мусить бути простіше, ніж перебрати.
@@ -263,6 +268,7 @@ function Over({ bar, card }: { bar: Extract<BarState, { k: 'over' }>; card: Card
       <Act onClick={shut} note={t('хай плаває', 'let it float')}>{t('Не брати', 'Leave it')}</Act>
       {!bar.more && options.length > 3 && <Act onClick={() => app.bar({ ...bar, more: true })}>{t('Ще варіанти', 'More options')}</Act>}
     </Acts>
+    {bar.day === view.day && <Already card={card} />}
   </>
 }
 

@@ -6,7 +6,7 @@ import {
 } from '@app/rules'
 import { aboardIn, app, local, useApp, type Over } from '../data/app.ts'
 import { after, cap, dayName, dur, hhmm, nextDays, nextOn, onDay, plainDay, plural, where } from '../text.ts'
-import { Act } from '../ui/bits.tsx'
+import { Act, Slip } from '../ui/bits.tsx'
 import { anim, calm, clamp } from '../ui/motion.ts'
 import { StartNext } from '../ui/Night.tsx'
 import { t } from '@app/lang'
@@ -111,6 +111,7 @@ export function Evening() {
     <Screen name={t('Вечір', 'Evening')} cls="eve" delay={calm() || rec.closedAt === null || view.now.at - rec.closedAt > 5000 ? 0 : 700}>
       <h2 data-first tabIndex={-1}>{t('На сьогодні все', `That's all for today`)}</h2>
       {done.length ? <ul>{done.map(c => <li key={c.id}>{c.title}{c.state !== 'done' && <small>, {dur(spentOn(view, c.id, view.day))}</small>}</li>)}</ul> : <p>{t('День без дощок теж день.', 'A day without planks is still a day.')}</p>}
+      <Slip inside />
       <p>{over > 10 ? less > 0 ? t(`Понад метр вийшло ${dur(over)}, тож ${back} він коротший.`, `You went ${dur(over)} past the ruler, so it's shorter ${back}.`) : rest ? t(`Понад метр вийшло ${dur(over)}. ${tom} вихідний.`, `You went ${dur(over)} past the ruler. ${itself} is a day off.`) : t(`Понад метр вийшло ${dur(over)}. Решта знов у воді.`, `You went ${dur(over)} past the ruler. The rest is back in the water.`)
         : less > 0 ? t(`Решта знов у воді. ${cap(back)} метр коротший на ${dur(less)}.`, `The rest is back in the water. The ruler is ${dur(less)} shorter ${back}.`) : rest ? t(`Решта знов у воді. ${tom} вихідний.`, `The rest is back in the water. ${itself} is a day off.`) : t(`Решта знов у воді. ${tom} буде чистий аркуш.`, `The rest is back in the water. ${itself} starts with a clean sheet.`)}</p>
       {events.length > 0 && <p className="fw">{tom}: {events.map(c => (c.at!.noHour || eventDay(view.world, c.at!) !== tomorrow ? c.title : `${hhmm(c.at!.min)} ${c.title}`)).join(', ')}.</p>}
@@ -123,6 +124,7 @@ export function Evening() {
       )}
       {said && first && <p className="fw">{t(`${cap(nextOn(next, view))}: ${after(first.title)}. Тепер можна про це не думати.`, `${cap(nextOn(next, view))}: ${after(first.title)}. You can stop thinking about it now.`)}</p>}
       {nextUp(view) && <div className="nudge"><p>{t(`${cap(dayName(view.day))} триває, доки ти не поспиш.`, `It stays ${dayName(view.day)} until you've slept.`)}</p><StartNext /></div>}
+      <button type="button" className="txt" onClick={() => app.over({ k: 'extra' })}>{t('Записати зроблене', 'Add what I did')}</button>
       <button type="button" className="txt" onClick={() => app.reopenDay()}>{t('Розгорнути аркуш знову', 'Unroll the sheet again')}</button>
       <button type="button" className="txt" onClick={() => app.over({ k: 'settings' })}>{t('Налаштування', 'Settings')}</button>
     </Screen>

@@ -115,7 +115,8 @@ export function Sheet({ inert }: { inert: boolean }) {
             <div className="evening" style={{ minHeight: evening }}>
               <span className="pile-aim" ref={useTarget<HTMLSpanElement>('pile')} aria-hidden="true" />
               <EveningArt key={day} pile={pileOf(view, day)} />
-              {today && <button type="button" className="enough" onClick={() => app.endDay()}>{t('Досить на сьогодні', 'Enough for today')}</button>}
+              {today && <div><button type="button" className="enough" onClick={() => app.endDay()}>{t('Досить на сьогодні', 'Enough for today')}</button>
+                <button type="button" className="txt" onClick={() => app.over({ k: 'extra' })}>{t('Записати зроблене', 'Add what I did')}</button></div>}
             </div>
           </DaySheet>
         </div>

@@ -147,6 +147,7 @@ test('після будь-якої послідовності дій кожна 
       choose: () => { const b = app.ui.bar; if (b?.k === 'over' || b?.k === 'shut') app.choose(pick(b.options)!) },
       toWater: with1(c => { if (app.view.world.placements[placementId(c.id, app.view.day)]?.offAt === null) app.toWater(c.id) }),
       start: with1(c => app.startCard(c.id)), stop: () => { if (running(app.view.world)) app.stopTimer() }, enough: with1(c => app.enough(c.id)), off: with1(c => app.offPlan(c.id, { steps: r() < 0.5 ? [{ title: 'Купити деталь', min: r() < 0.5 ? 40 : null }] : [], rest: pick([5, 30, 90, 600])! }, pick(['go', 'later', 'note'] as const)!)), putRest: with1(c => app.putRest(c.id)),
+      did: with1(c => app.did(c.id, { min: pick([5, 40, 300])!, rest: c.at || r() < 0.4 ? null : pick([5, 45, 600])! })), extra: () => { const d = app.draft('Поза планом'); app.did(d.id, { min: 20, rest: r() < 0.5 ? null : 30 }, d.changes) }, shutExtra: () => app.shutExtra(),
       finish: with1(c => { app.finishCard(c.id); if (app.card(c.id)!.state !== 'done') throw new Error(`не закрилась: ${c.title}`) }),
       again: () => { const c = pick(cards(app).filter(c => c.state === 'done')); if (c) app.openAgain(c.id) },
       cut: with1(c => app.cutCard(c.id, [{ title: 'Перша', min: 60 }, { title: 'Друга', min: r() < 0.3 ? 480 : 30 }, ...(r() < 0.5 ? [{ title: 'Третя', min: 60 }] : [])], false)),

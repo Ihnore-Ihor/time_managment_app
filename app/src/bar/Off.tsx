@@ -21,8 +21,8 @@ export function parseMin(line: string): { title: string; min: number | null } {
 /** Що більше лишилось, то рідший крок: точніше на око однаково не буває. */
 const SCALE = [5, 10, 15, 20, 30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 480, 600, 720, 960, 1200, 1500, 1800, 2400, 3000, 3600, 4800, 6000]
 
-/** Скільки ще, одним числом. Програма вже поставила своє: чіпати його треба, лише коли воно не схоже на правду. */
-function Amount({ value, onPick }: { value: number; onPick: (m: number) => void }) {
+/** Час одним числом. Програма вже поставила своє: чіпати його треба, лише коли воно не схоже на правду. */
+export function Amount({ label, name, value, onPick }: { label: string; name: string; value: number; onPick: (m: number) => void }) {
   const ref = useRef<HTMLElement>(null), was = useRef(value), less = [...SCALE].reverse().find(m => m < value), more = SCALE.find(m => m > value)
   useEffect(() => {
     if (was.current === value) return
@@ -31,8 +31,8 @@ function Amount({ value, onPick }: { value: number; onPick: (m: number) => void 
     void anim(ref.current, [{ transform: `translateY(${up}px)`, opacity: 0.4 }, { transform: 'none', opacity: 1 }], { duration: 160 })
   }, [value])
   const to = (m: number | undefined) => () => { if (m) { sound.play('pick'); onPick(m) } }
-  return <div className="amount" role="group" aria-label={t('Скільки ще забере', 'How much more it will take')}>
-    <span>{t('Ще десь', 'Still about')}</span>
+  return <div className="amount" role="group" aria-label={name}>
+    <span>{label}</span>
     <button type="button" aria-label={t('Менше', 'Less')} disabled={!less} onClick={to(less)}><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 12.500 20 11.500" /></svg></button>
     <output><b ref={ref}>{dur(value)}</b></output>
     <button type="button" aria-label={t('Більше', 'More time')} disabled={!more} onClick={to(more)}><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 12.500 20 11.500M11.500 4 12.500 20" /></svg></button>
@@ -71,7 +71,7 @@ export function OffBar({ card, today }: { card: Card; today: boolean }) {
       <input ref={input} type="text" value={line} onChange={e => setLine(e.target.value)} placeholder={steps.length ? t('Ще один крок', 'One more step') : t('Вилізло щось нове? Допиши крок', 'Something new came up? Add a step')} aria-label={t('Новий крок', 'New step')} enterKeyHint="done" />
       {typed.length > 0 && <button type="submit" className="x">{t('Додати', 'Add')}</button>}
     </div>
-    {!open && <Amount value={say.rest} onPick={m => setRest(Math.max(5, m - stepsMin(typed)))} />}
+    {!open && <Amount label={t('Ще десь', 'Still about')} name={t('Скільки ще забере', 'How much more it will take')} value={say.rest} onPick={m => setRest(Math.max(5, m - stepsMin(typed)))} />}
     {go && later ? <div className="acts">
       <Act main={!wait} note={go.bite ? t(`сьогодні влізе ще ${dur(go.bite)}`, `${dur(go.bite)} more fits today`) : go.overMin > 0 ? t(`понад метр на ${dur(go.overMin)}`, `${dur(go.overMin)} past the ruler`) : t('сьогодні ще влізе', 'it still fits today')} onClick={() => app.offPlan(card.id, say, 'go')}>{timed ? t('Роблю далі', 'Keep going') : t('Роблю зараз', 'Do it now')}</Act>
       <Act main={wait} note={!later.rest ? card.due ? t('до строку вільного дня немає', 'no free day before the deadline') : t('почекає у воді', 'it waits in the water') : later.rest.whole ? t('там є місце', `there's room`) : card.pace ? t(`${dur(later.rest.min)}, далі як завжди`, `${dur(later.rest.min)}, then as usual`) : t(`шматок на ${dur(later.rest.min)}`, `a ${dur(later.rest.min)} piece`)} onClick={() => app.offPlan(card.id, say, 'later')}>{later.rest ? t(`Решту ${toDay(later.rest.day, view.day)}`, `The rest ${toDay(later.rest.day, view.day)}`) : t('Решту потім', 'The rest later')}</Act>
