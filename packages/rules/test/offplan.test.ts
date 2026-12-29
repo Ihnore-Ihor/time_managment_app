@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  addDays, capacityOf, closeDay, dayState, finish, leftOf, loadOf, metToday, nextStep, offPlan, openDay, place, placementId, restDay, restGuess, restTo, setPace, spentOn, stop, timer, type NewStep, type OffThen,
+  addDays, apply, capacityOf, clockOf, closeDay, dayRec, dayState, did, didGuess, endOf, finish, leftOf, loadOf, look, metToday, nextStep, offPlan, openDay, overOf, place, placementId, restDay, restGuess, restTo, setPace, spentOn, stop, timer, undo, waitFor, type DidSay, type NewStep, type OffThen,
 } from '../src/index.ts'
 import { Kit, rng } from './kit.ts'
 
@@ -145,4 +145,97 @@ test('таймер щойно ввімкнули: зробленого не ви
   const r = say(k, id, 'later')
   assert.deepEqual([r.did, r.rest?.day, timer(k.v), on(k, id, MON), on(k, id, TUE)], [0, TUE, null, false, true])
   assert.equal(leftOf(k.v, k.c(id)), all)
+})
+
+/* ---------- зроблене, якого не було в плані ---------- */
+
+const record = (k: Kit, id: string, set: DidSay) => { const r = did(k.v, id, set, k.id)!; assert.ok(r); k.do(r.changes); return r }
+
+test('майже зроблена справа з води: сьогодні важить зроблене, у воді лишається тільки решта', () => {
+  const k = new Kit(MON), id = k.card('Звіт', { estimateMin: 60, timebox: true })
+  assert.deepEqual(didGuess(k.v, k.c(id)), { all: 60, part: 30, rest: 30 })
+  record(k, id, { min: 50, rest: 10 })
+  assert.deepEqual([k.c(id).state, spentOn(k.v, id, MON), leftOf(k.v, k.c(id)), dayState(k.v).loadMin, metToday(k.v, k.c(id)), restDay(k.v, id)], ['open', 50, 10, 50, true, null])
+  assert.equal(k.c(id).estimateMin, 60, 'учиться програма на першій оцінці')
+  k.do(finish(k.v, id)!.changes)
+  assert.equal(k.c(id).state, 'done')
+})
+
+test('зроблена повністю: час той, що сказано, а якщо чисел не чіпали, то звичний', () => {
+  const k = new Kit(MON), a = k.card('Кран', { estimateMin: 60, timebox: true }), b = k.card('Лист', { estimateMin: 30, timebox: true })
+  const x = record(k, a, { min: 40, rest: null }), y = record(k, b, { min: 30, rest: null, same: true })
+  assert.deepEqual([x.finished!.actualMin, k.c(a).state, k.c(a).actualFrom, k.c(a).doneDay], [40, 'done', 'number', MON])
+  assert.deepEqual([y.finished!.actualMin, k.c(b).actualFrom], [30, 'said'])
+  assert.equal(dayState(k.v).loadMin, 70)
+  assert.equal(did(k.v, a, { min: 10, rest: null }, k.id), null, 'удруге закривати нема чого')
+})
+
+test('почате раніше: закрита справа бере лише сьогоднішнє, а вийшло разом', () => {
+  const k = new Kit(MON), id = k.card('Звіт', { estimateMin: 120, timebox: true })
+  record(k, id, { min: 60, rest: 60 }); k.open(TUE)
+  const x = record(k, id, { min: 45, rest: null })
+  assert.deepEqual([x.finished!.actualMin, spentOn(k.v, id, MON), spentOn(k.v, id, TUE), dayState(k.v).loadMin], [105, 60, 45, 45])
+})
+
+test('справа стоїть на іншому дні: решта лишається там і другого місця не займає', () => {
+  const k = new Kit(MON), id = k.card('Звіт', { estimateMin: 90, timebox: true })
+  put(k, id, WED)
+  record(k, id, { min: 60, rest: 30 })
+  assert.deepEqual([restDay(k.v, id), dayState(k.v).loadMin, dayState(k.v, WED).loadMin], [WED, 60, 30])
+  const r = place(k.v, id, { day: TUE, portionMin: 25 }); assert.ok(r.ok); k.do(r.changes)
+  record(k, id, { min: 10, rest: 20 })
+  assert.equal(k.world.placements[placementId(id, TUE)]!.portionMin, null, 'шматок не більший за решту')
+})
+
+test('повний аркуш зробленому не завада: межа стосується планів, а перебір рахується чесно', () => {
+  const k = new Kit(MON), full = k.card('Повний день', { estimateMin: capacityOf(new Kit(MON).v).min, timebox: true }), id = k.card('Ще одна', { estimateMin: 60, timebox: true })
+  put(k, full); k.do(finish(k.v, full, { said: 'about' })!.changes)
+  assert.equal(place(k.v, id).ok, false, 'покласти її на сьогодні не дають')
+  record(k, id, { min: 50, rest: 10 })
+  assert.equal(overOf(k.v, MON), 50)
+  k.do(closeDay(k.v).changes); k.open(TUE)
+  assert.equal(capacityOf(k.v).parts.at(-1)!.why, 'yesterday')
+  assert.ok(capacityOf(k.v).min < capacityOf(new Kit(TUE).v).min)
+})
+
+test('після півночі й уже на закритому дні: зроблене лягає в той день, що ще триває', () => {
+  const k = new Kit(MON, 9 * 60, { endsAt: 27 * 60 }), id = k.card('Звіт', { estimateMin: 60, timebox: true }), plan = k.card('План', { estimateMin: 30 })
+  put(k, plan); k.do(openDay(k.v)); k.wait(15.8 * 60) // 00:48
+  assert.deepEqual([k.v.day, clockOf(k.now.at, k.now.zone)], [MON, { day: TUE, min: 48 }])
+  k.do(closeDay(k.v).changes)
+  record(k, id, { min: 50, rest: 10 })
+  assert.deepEqual([spentOn(k.v, id, MON), dayRec(k.world, MON).closedAt !== null, on(k, plan, MON)], [50, true, false], 'день закритий, і незроблене на нього не вертається')
+  assert.ok(endOf(k.v, MON).doneIds.includes(id), 'вечір про неї знає')
+})
+
+test('справа, що чекала або робиться потроху; подію частково зробити не можна', () => {
+  const k = new Kit(MON), id = k.card('Договір', { estimateMin: 60 }); k.do(waitFor(k.v, id, WED))
+  assert.equal(k.c(id).state, 'waiting')
+  record(k, id, { min: 30, rest: 30 })
+  assert.deepEqual([k.c(id).state, spentOn(k.v, id, MON)], ['open', 30])
+  const exam = k.card('Тест', { estimateMin: 600, due: '2026-03-10' })
+  k.do(setPace(k.v, exam, { min: 60, days: null }))
+  assert.deepEqual(didGuess(k.v, k.c(exam)).part, 60)
+  record(k, exam, { min: 120, rest: 480 })
+  assert.equal(leftOf(k.v, k.c(exam)), 480)
+  const visit = k.card('Лікар', { at: { day: MON, min: 600 } as never })
+  assert.equal(did(k.v, visit, { min: 30, rest: 30 }, k.id), null)
+  assert.equal(record(k, visit, { min: 30, rest: null }).finished!.actualMin, 30)
+})
+
+test('навмання: зроблене записується завжди, числа ті, що сказано, а «Повернути» вертає все', () => {
+  for (let seed = 1; seed <= 400; seed++) {
+    const r = rng(seed), k = new Kit(MON), pick = <T,>(l: readonly T[]): T => l[Math.floor(r() * l.length)]!, where = `насіння ${seed}`
+    const ids = Array.from({ length: 1 + Math.floor(r() * 5) }, (_, i) => k.card(`Справа ${i}`, { estimateMin: pick([null, 15, 60, 120, 600]), energy: pick([null, 'heavy'] as const), due: pick([null, null, MON, addDays(MON, 7)]) }))
+    for (const id of ids) { const p = place(k.v, id, { day: pick([MON, MON, TUE, WED]) }); if (p.ok) k.do(p.changes) }
+    if (r() < 0.3) k.do(closeDay(k.v).changes)
+    const id = pick(ids), before = k.world, load = loadOf(k.v).loadMin, had = spentOn(k.v, id, MON), min = pick([5, 30, 90, 400]), rest = pick([null, 5, 20, 80, 700])
+    const x = did(k.v, id, { min, rest }, k.id)!
+    assert.ok(x, where); k.do(x.changes)
+    assert.equal(Math.round(spentOn(k.v, id, MON)), had + min, where)
+    assert.equal(k.c(id).state, rest === null ? 'done' : 'open', where)
+    if (rest !== null) assert.ok(Math.abs(leftOf(k.v, k.c(id)) - rest) <= 2, `${where}: лишилось ${leftOf(k.v, k.c(id))} із ${rest}`)
+    if (!on(k, id, MON)) assert.ok(loadOf(k.v).loadMin <= Math.max(load, load + min + 5), where)
+    assert.deepEqual(look(apply(k.world, undo(before, x.changes)), k.now).world.cards[id], look(before, k.now).world.cards[id], where)
+  }
 })

@@ -499,6 +499,8 @@ const PACE = object({
 });
 /** Оцінка проміжком. Середину рахує програма, Claude передає лише те, що сказала людина. */
 const RANGE = object({ from_min: int(1, 6000, "At least."), to_min: int(2, 6000, "At most, more than from_min.") }, ["from_min", "to_min"]);
+/** Нічний прогін на чотири години, який людина лише запускає, забрав би в неї весь день, якби його записали її часом. */
+const OWN_TIME = "Count only the time it takes the person: when a computer, somebody else or you do the work, that is just the minutes they spend starting and checking it.";
 const RANGE_IS = "The person's rough estimate for the whole task, instead of estimate_min, when they give a range: \"an hour or two\", \"1 to 3 hours\". Never widen a plain number into a range yourself.";
 const badRange = (args: Args, at = ""): string | null => {
   const range = args["estimate_range"];
@@ -600,7 +602,7 @@ export const TOOLS: readonly Tool[] = [
     input: object({
       tasks: list(object({
         title: text(300, "Short, starts with a verb, in the person's language."),
-        estimate_min: int(1, 6000, "The person's own estimate for the whole task. The app corrects it from their history. Leave out if unknown."),
+        estimate_min: int(1, 6000, `The person's own estimate for the whole task. ${OWN_TIME} The app corrects it from their history. Leave out if unknown.`),
         estimate_range: { ...RANGE, description: RANGE_IS },
         day: date("Day to work on it, YYYY-MM-DD, today or later."),
         due: date(DUE),
@@ -617,7 +619,7 @@ export const TOOLS: readonly Tool[] = [
         steps: list(text(200), 1, 20, "Checklist inside the task, for steps shorter than 15 minutes."),
         energy: ENERGY,
         done: { type: "boolean", description: "The person has already done it today." },
-        actual_min: int(1, 1440, "Only with done: how long it took."),
+        actual_min: int(1, 1440, `Only with done: how long it took. ${OWN_TIME}`),
       }, ["title"]), 1, 30, "Tasks in the order they should stand in a day."),
     }, ["tasks"]),
     run(view, { tasks }, newId) {
@@ -716,7 +718,7 @@ export const TOOLS: readonly Tool[] = [
     input: object({
       id: id("Task id."),
       title: text(300),
-      estimate_min: clearable(int(1, 6000, "The person's own estimate for the whole task. null: they don't know.")),
+      estimate_min: clearable(int(1, 6000, `The person's own estimate for the whole task. ${OWN_TIME} null: they don't know.`)),
       estimate_range: { ...RANGE, description: RANGE_IS },
       left_min: clearable(int(5, 6000, "How much is still left, when the person says so about a task already begun. It replaces the estimate for the rest. null: back to the estimate.")),
       due: clearable(date(DUE)),
@@ -842,7 +844,7 @@ export const TOOLS: readonly Tool[] = [
     input: object({
       id: id("Task id."),
       status: { type: "string", enum: ["done", "partly_done", "open", "waiting", "sleeping"] },
-      actual_min: int(1, 1440, "With done: how long all of it really took. With partly_done: how long they worked on it today. Only if the person said so."),
+      actual_min: int(1, 1440, `With done: how long all of it really took. With partly_done: how long they worked on it today. ${OWN_TIME} Only if the person said so.`),
       left: { type: "string", enum: ["almost_done", "about_half", "just_begun"], description: "Only with partly_done: how far the whole task has come, in the person's words. The app works out the minutes." },
       left_min: int(5, 6000, "Only with partly_done, instead of left: how many minutes the person thinks are still left."),
       until: date("With waiting or sleeping: the day it comes back, YYYY-MM-DD. Leave out if nobody knows: the app then asks about a waiting task now and then, and leaves a sleeping one alone."),

@@ -129,7 +129,7 @@ export const sections = (): Section[] => [
       {
         id: 'drop', q: t('Як видалити справу?', 'How do I delete a task?'),
         say: [
-          t('Вибери її й натисни «Відпустити». На аркуші ця кнопка під «Ще».', 'Select it and press “Let go”. On the sheet this button is under “More”.'),
+          t('Вибери її, натисни «Ще», далі «Відпустити».', 'Select it, press “More”, then “Let go”.'),
           t('Якщо помилково, одразу натисни «Повернути»: його видно десять секунд.', 'If that was a mistake, press “Undo” right away: it stays for ten seconds.'),
         ],
         go: { k: 'sea' },
@@ -167,6 +167,7 @@ export const sections = (): Section[] => [
         say: [
           t('У кожного дня є метр: стільки часу можна віддати справам. Що довше за вільне місце, лишається у воді, і нічого не губиться.', 'Every day has a ruler: that much time can go to tasks. Whatever is longer than the free space stays in the water, and nothing gets lost.'),
           t('Торкнись рядка, який про це каже, і побачиш виходи: інший день, обмін, «Розпиляти», «Потроху». «Не брати» теж відповідь.', 'Tap the line that says so, and you get the ways out: another day, a swap, “Cut up”, “Little by little”. “Leave it” is an answer too.'),
+          t('Метр рахує лише твій час. Якщо справу кілька годин робить компʼютер або хтось інший, постав у «Скільки» тільки ті хвилини, які забере в тебе.', 'The ruler counts only your time. If a computer or someone else works on a task for hours, put only your own minutes into “How long”.'),
         ],
         ch: 'over',
       },
@@ -202,7 +203,7 @@ export const sections = (): Section[] => [
         id: 'run', q: t('Як почати й закрити справу?', 'How do I start and finish a task?'),
         say: [
           t('Вибери її на аркуші. «Почати» вмикає час, «Зроблено» закриває.', 'Select it on the sheet. “Start” runs the clock, “Done” finishes it.'),
-          t('Без таймера теж можна: натисни кружок на картці. Справу з води закриває «Ще», далі «Уже зроблено».', 'You can skip the timer: press the circle on the card. A task in the water is finished with “More”, then “Already done”.'),
+          t('Без таймера теж можна: натисни кружок на картці. Справі, якої на аркуші немає, натисни «Уже зроблено».', 'You can skip the timer: press the circle on the card. For a task that is not on the sheet, press “Already done”.'),
         ],
         go: { k: 'day' }, ch: 'do',
       },
@@ -229,16 +230,25 @@ export const sections = (): Section[] => [
         say: [t('Нового нічого немає, просто забракло часу? Пропусти другий крок. Те й інше разом? Допиши кроки й віддай решту на інший день. Програма сама знайде найближчий, де є місце.', 'Nothing new, just not enough time? Skip the second step. Both at once? Add the steps and hand the rest to another day. The app finds the nearest one with room.')],
       },
       {
+        id: 'beyond', q: t('Зроблено більше, ніж було в плані. Як записати?', 'I did more than I planned. How do I save it?'),
+        steps: [
+          t('Натисни «Записати зроблене» внизу аркуша. Є сама справа перед очима? На ній те саме робить «Уже зроблено».', 'Press “Add what I did” at the bottom of the sheet. Is the task itself in front of you? Then “Already done” on it does the same.'),
+          t('Вибери справу зі списку. Її там немає? Напиши назву й натисни «Записати як нову».', `Pick the task from the list. It isn't there? Type its name and press “Add as a new task”.`),
+          t('Скажи, «Усе» чи «Частину», поправ час, якщо він інший, і натисни «Записати».', 'Say “All of it” or “Part of it”, fix the time if it was different, and press “Save”.'),
+        ],
+        say: [
+          t('Зроблене записується завжди: і в повний аркуш, і після «Досить на сьогодні», і після півночі. Решта справи лишається там, де була. Якщо вийшло понад метр, наступний робочий день буде коротший.', 'What is done can always be saved: on a full sheet, after “Enough for today”, and after midnight. The rest of the task stays where it was. If you went past the ruler, the next working day gets shorter.'),
+          t('Справа не влазить, бо її вже зроблено? Там, де програма про це каже, натисни «Це вже зроблено». А якщо сьогоднішній шматок закрито, на картці є «Зроблено більше».', `A task doesn't fit because it's already done? Right where the app says so, press “It's already done”. And once today's piece is finished, the card has “Did more”.`),
+        ],
+        go: { k: 'day' },
+      },
+      {
         id: 'call', q: t('Справа йде сама. Як не забути вернутись?', 'It runs by itself. How do I remember to come back?'),
         say: [t('Прання чи духовка не потребують тебе поруч. Під таймером натисни «Далі йде саме, поклич мене» й вибери, за скільки. Без таймера те саме робить «Ще», далі «Чекаю».', `Laundry or an oven doesn't need you around. Under the timer press “It runs by itself now, call me” and pick how soon. Without the timer, “More”, then “Waiting” does the same.`)],
       },
       {
         id: 'forgot', q: t('Таймер лишився ввімкненим. Що робити?', 'The timer was left running. What do I do?'),
         say: [t('Коли він іде надто довго, програма сама спитає «Скільки було насправді?». Вибери час і натисни «Записати» або «Записати й закрити справу».', 'When it has run too long, the app asks by itself: “How long was it really?”. Pick a time and press “Save” or “Save and finish the task”.')],
-      },
-      {
-        id: 'oops', q: t('Справу закрито випадково. Як повернути?', 'I finished a task by mistake. How do I get it back?'),
-        say: [t('Одразу натисни «Повернути». Пізніше вибери цю справу на аркуші й натисни «Ще не зроблено».', 'Press “Undo” right away. Later, select the task on the sheet and press “Not done yet”.')],
       },
       {
         id: 'low', q: t('Немає сил. Що робити?', `I have no energy. What do I do?`),
@@ -563,6 +573,10 @@ export const sections = (): Section[] => [
       {
         id: 'undo', q: t('Як скасувати останню дію?', 'How do I undo the last action?'),
         say: [t('Після кожної дії десять секунд видно «Повернути». З клавіатури далі назад веде Ctrl або ⌘ + Z, доки програму не закрито.', 'After every action you see “Undo” for ten seconds. On a keyboard, Ctrl or ⌘ + Z takes you further back until the app is closed.')],
+      },
+      {
+        id: 'oops', q: t('Справу закрито випадково. Як повернути?', 'I finished a task by mistake. How do I get it back?'),
+        say: [t('Одразу натисни «Повернути». Пізніше вибери цю справу на аркуші й натисни «Ще не зроблено».', 'Press “Undo” right away. Later, select the task on the sheet and press “Not done yet”.')],
       },
       {
         id: 'away', q: t('Що буде, якщо довго не заходити?', `What happens if I don't open the app for a while?`),

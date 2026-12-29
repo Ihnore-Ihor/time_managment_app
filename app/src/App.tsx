@@ -8,6 +8,7 @@ import { Coach } from './lesson/Coach.tsx'
 import { Guide } from './guide/Guide.tsx'
 import { Aboard, Forgot, GoalSheet, Nap } from './over/Cards.tsx'
 import { CardSheet, Sort } from './over/Task.tsx'
+import { Extra } from './over/Extra.tsx'
 import { Evening, Focus, Launch, Low, Stuck, Welcome } from './over/Full.tsx'
 import { Review } from './over/Review.tsx'
 import { Settings } from './over/Settings.tsx'
@@ -32,6 +33,7 @@ function Overlay({ over }: { over: Over }) {
     case 'low': return <Low over={over} />
     case 'stuck': return <Stuck id={over.id} />
     case 'evening': return <Evening />
+    case 'extra': return <Extra />
     case 'launch': return <Launch id={over.id} />
     case 'welcome': return <Welcome />
     case 'review': return <Review />

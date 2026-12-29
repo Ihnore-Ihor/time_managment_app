@@ -78,6 +78,8 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 /* Знак нової версії: маленька лампа, а не число. */
 .gear[data-news] { position: relative; } .gear[data-news]::after { content: ''; position: absolute; right: 3px; top: 3px; width: 13px; height: 13px; background: var(--lamp); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
 .scroll { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 4px 12px calc(max(0px, var(--tc-bar) - var(--wat)) + 32px) 8px; scrollbar-width: none; }
+/* Рядок «Повернути» лежить поверх кінця аркуша десять секунд: доки він там, кнопки під ним можна догорнути вище. */
+#app:not([data-mode=desk]):has(> .slip) .sheet .scroll { padding-bottom: calc(max(0px, var(--tc-bar) - var(--wat)) + 84px); }
 /* Скільки знизу займає смужка дій: каже сцена карток. */
 #app, .sheet, .sheet-in, .scroll, .slip { --tc-bar: inherit; }
 .nudge { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 2px 0 10px 8px; padding: 6px 6px 6px 12px; background: var(--sheet-2); font-size: 16px; line-height: 1.2; }
@@ -99,6 +101,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 .take { width: 100%; text-align: center; }
 .take-any { width: 100%; min-height: 120px; border: 2px dashed var(--line-strong); font-weight: 600; text-align: center; color: var(--on-sheet-2); }
 .evening { position: relative; display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding: 0 4px 0 36px; color: var(--on-sheet-2); }
+.evening > div { display: grid; justify-items: center; gap: 4px; }
 .eve-art { flex: 1; min-width: 0; height: 74px; max-width: 230px; }
 .eve-art .win { fill: var(--lamp); }
 .eve-art .pile rect { fill: var(--wood); stroke: var(--wood-lo); stroke-width: 1; }
@@ -225,6 +228,9 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 .amount output { flex: 1; min-width: 104px; max-width: 170px; text-align: center; color: var(--ink); } .amount b { display: inline-block; font: 700 24px/1.1 var(--head); }
 @media (max-width: 359px) { .amount { gap: 4px; } .amount button { width: 44px; } .amount output { min-width: 0; } .amount b { font-size: 19px; } }
 .off .txt { align-self: start; }
+.amounts { display: grid; gap: 10px; } .amounts .amount > span { min-width: 72px; }
+.already { align-self: start; }
+.extra input[type=text] { width: 100%; }
 .sug { display: grid; gap: 6px; }
 .sug button { display: grid; gap: 2px; min-height: 54px; padding: 8px 13px; background: color-mix(in srgb, var(--paper), #fff 45%); font-weight: 600; }
 .sug small { font-weight: 400; font-size: 15px; color: var(--ink-2); }
@@ -468,8 +474,8 @@ input[type=checkbox]:checked { background: linear-gradient(currentColor, current
 .paper-box .x { background: color-mix(in srgb, var(--paper), var(--ink) 10%); font-size: 16px; }
 .paper-box .x { min-width: 44px; text-align: center; }
 .paper-box .txt { min-height: 32px; }
-:is(.paper-box, .tc-bar :is(.heard, .up-to)) .chip { background: color-mix(in srgb, var(--paper), var(--ink) 10%); color: var(--ink); }
-:is(.paper-box, .tc-bar :is(.heard, .up-to)) .chip[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+:is(.paper-box, .tc-bar :is(.heard, .up-to, .choice)) .chip { background: color-mix(in srgb, var(--paper), var(--ink) 10%); color: var(--ink); }
+:is(.paper-box, .tc-bar :is(.heard, .up-to, .choice)) .chip[aria-pressed=true] { background: var(--ink); color: var(--paper); }
 .paper-box .hintchip { background: color-mix(in srgb, var(--paper), var(--brass) 45%); justify-self: start; }
 .paper-box h3 { font-size: 20px; }
 .paper-body > div { display: grid; gap: 16px; }
@@ -563,7 +569,7 @@ input[type=checkbox]:checked { background: linear-gradient(currentColor, current
 [data-theme=night] .slip { background: #0a161b; }
 .slip p { flex: 1; min-width: 0; padding: 8px 0; }
 .slip button { flex: none; min-height: 44px; padding: 0 12px; font-weight: 600; color: #f0b45c; }
-.slip.inside { position: static; flex: none; margin: 0 12px 10px; }
+.slip.inside { position: static; flex: none; margin: 0 12px 10px; } .eve .slip.inside { margin: 0; background: #17323b; }
 [data-place=yard] > .slip, [data-place=sea] > .slip { bottom: calc(max(var(--tc-bar), 0px) + 14px); }
 [data-place=yard]:not([data-mode=desk]) > .slip { bottom: calc(max(var(--tc-bar), var(--foot)) + 104px); }
 [data-mode=tablet] > .slip { left: 50%; right: auto; width: min(560px, 90%); margin-left: calc(min(560px, 90%) / -2); }

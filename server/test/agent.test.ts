@@ -537,7 +537,9 @@ describe("дії", () => {
     expect(at(swim.id).repeat).toMatchObject({ times: 3 });
     expect(at(rent.id).repeat).toMatchObject({ date: 31 });
     expect(at(birthday.id)).toMatchObject({ at: { day: inDays(20) }, repeat: { month: Number(inDays(20).slice(5, 7)) - 1 } });
-    expect((await claude.call("update_task", { id: swim.id, repeat: { weekdays: ["Monday", "Friday"] } })).task.repeat).toEqual({ weekdays: ["Monday", "Friday"] });
+    // Дні тижня беремо поза поїздкою, інакше тест падав би залежно від того, якого дня його пустили.
+    const swimDays = [weekday(inDays(1)), weekday(inDays(2))].sort().map((n) => names[n]);
+    expect((await claude.call("update_task", { id: swim.id, repeat: { weekdays: swimDays } })).task.repeat).toEqual({ weekdays: swimDays });
 
     const { added: [report] } = await claude.call("add_tasks", { tasks: [{ title: "Звіт", estimate_min: 60, day: inDays(4), due: inDays(5) }] });
     const { added: [trip], days } = await claude.call("add_tasks", { tasks: [{ title: "Карпати", event: { day: inDays(3), until: inDays(6) } }] });

@@ -1,7 +1,7 @@
 import { capacityOf, loadOf } from './capacity.ts'
 import { laterFor, place, placementId, takeOff } from './day.ts'
 import { isOpen, paceState } from './pace.ts'
-import { enough, logged } from './timer.ts'
+import { enough, finish, logged, type Finished } from './timer.ts'
 import { leftOf, look, running, spentOn, type View } from './view.ts'
 import { apply } from './world.ts'
 import type { Card, Change, Day, Id, Min, NewId } from './types.ts'
@@ -33,7 +33,7 @@ export function restGuess(view: View, card: Card): Min {
   return Math.max(5, r5(p.portionMin !== null && p.portionMin < left ? left - p.portionMin : left / 2))
 }
 
-/** go: роблю далі. later: на сьогодні досить, решту на інший день. note: лише записати, день тут ні до чого. */
+/** go: роблю далі. later: на сьогодні досить, решту на інший день. note: лише записати, скільки ще: день тут ні до чого. */
 export type OffThen = 'go' | 'later' | 'note'
 export interface OffPlan {
   changes: Change[]
@@ -49,25 +49,30 @@ export interface OffPlan {
   overMin: Min
 }
 
+/**
+ * Записати, скільки ще лишилось, разом зі змінами, після яких воно лишилось. worked: стільки в них дописано без таймера.
+ * Число, яке людина бачила й лишила, уже враховує звичну поправку: удруге її не додаємо. «Рівно стільки й стоп» тут скінчилось.
+ */
+function settled(view: View, card: Card, changes: Change[], min: Min, worked: Min, more: Partial<Card> | null = null): Change[] {
+  const told = (spent: Min): Change => ({
+    table: 'cards', id: card.id, set: {
+      touchedAt: view.now.at, touchedDay: view.day, ...more,
+      ...(!isOpen(card) && { left: { min, spent, by: 'share' as const }, ...(card.timebox && { timebox: false }) }),
+    },
+  })
+  // Чверть години, що затягнулась на дві, здавалась забутим таймером. Людина тут і каже, що ні: рахуємо справжнє.
+  const guess = told(Math.round(view.spent.get(card.id) ?? 0) + worked)
+  return [...changes, told(Math.round(look(apply(view.world, [...changes, guess]), view.now).spent.get(card.id) ?? 0))]
+}
+
 export function offPlan(view: View, cardId: Id, say: { steps: readonly NewStep[]; rest: Min }, then: OffThen, newId: NewId): OffPlan | null {
   const card = view.world.cards[cardId]
   if (!card || card.at || card.state === 'done' || card.state === 'released' || card.state === 'split') return null
   const steps = say.steps.filter(s => s.title.trim()), min = Math.max(5, Math.round(say.rest)), p = onToday(view, cardId), timed = timedToday(view, cardId)
   const worked = timed || !p || then === 'note' ? 0 : Math.max(0, r5(leftOf(view, card) + stepsMin(steps) - min))
   const checks = steps.length ? [...card.checks, ...steps.map(s => ({ id: newId(), title: s.title.trim(), done: false }))] : null
-  // Число, яке людина бачила й лишила, уже враховує звичну поправку: удруге її не додаємо. «Рівно стільки й стоп» тут скінчилось.
-  const told = (spent: Min): Change => ({
-    table: 'cards', id: cardId, set: {
-      touchedAt: view.now.at, touchedDay: view.day, ...(checks && { checks }),
-      ...(!isOpen(card) && { left: { min, spent, by: 'share' as const }, ...(card.timebox && { timebox: false }) }),
-    },
-  })
   const after = (changes: Change[]) => look(apply(view.world, changes), view.now)
-  /** Чверть години, що затягнулась на дві, здавалась забутим таймером. Людина тут і каже, що ні: рахуємо справжнє. */
-  const settle = (changes: Change[]): Change[] => {
-    const spent = Math.round(after([...changes, told(Math.round(view.spent.get(cardId) ?? 0) + worked)]).spent.get(cardId) ?? 0)
-    return [...changes, told(spent)]
-  }
+  const settle = (changes: Change[]) => settled(view, card, changes, min, worked, checks && { checks })
   const out: OffPlan = { changes: settle([]), worked, did: 0, rest: null, bite: null, overMin: 0 }
   if (then === 'note') return out
 
@@ -113,3 +118,38 @@ export const restDay = (view: View, cardId: Id): Day | null =>
 
 /** Перший незроблений крок: з нього справу найлегше продовжити. */
 export const nextStep = (card: Card): string | null => card.checks.find(c => !c.done)?.title ?? null
+
+/* ---------- зроблене, якого не було в плані ---------- */
+
+/** Довше за це одним присідом не роблять: тоді здогад про сьогодні коротший, а решту справи людина скаже сама. */
+const SITTING: Min = 240
+
+/** Що програма думає про вже зроблене. all: скільки пішло, якщо зроблено все. part і rest: якщо лише частину. */
+export function didGuess(view: View, card: Card): { all: Min; part: Min; rest: Min } {
+  const left = leftOf(view, card), day = card.pace?.min ?? SITTING / 2
+  const part = Math.max(5, Math.min(r5(left / 2), day))
+  return { all: Math.min(left, SITTING), part, rest: Math.max(5, left - part) }
+}
+
+/** min: скільки пішло сьогодні понад уже записане. rest: скільки лишилось, null: нічого, справу зроблено. same: числа ніхто не чіпав. */
+export interface DidSay { min: Min; rest: Min | null; same?: boolean }
+
+/**
+ * «Уже зроблено» про справу, якої на аркуші немає: з води, з іншого дня або щойно записану. Межа дня стосується планів,
+ * а не того, що вже сталося, тож дозволу тут не питаємо: день приймає зроблене завжди, а перебір рахує, як і будь-який.
+ */
+export function did(view: View, cardId: Id, say: DidSay, newId: NewId): { changes: Change[]; finished: Finished | null } | null {
+  const card = view.world.cards[cardId], min = Math.max(1, Math.round(say.min))
+  if (!card || card.state === 'done' || card.state === 'released' || card.state === 'split') return null
+  if (say.rest === null) {
+    const spent = Math.round(view.spent.get(cardId) ?? 0), sure = say.same && min === leftOf(view, card)
+    const finished = finish(view, cardId, sure ? { said: 'about' } : { min: spent + min })
+    return finished && { changes: finished.changes, finished }
+  }
+  if (card.at) return null
+  const rest = Math.max(5, Math.round(say.rest))
+  // Те, що стояло шматком на інший день, більшим за решту бути не може.
+  const slim = (view.byCard.get(cardId) ?? []).filter(p => p.offAt === null && p.day > view.day && p.portionMin !== null && p.portionMin >= rest)
+    .map((p): Change => ({ table: 'placements', id: p.id, set: { portionMin: null } }))
+  return { changes: [...settled(view, card, enough(view, cardId, newId, min), rest, min), ...slim], finished: null }
+}

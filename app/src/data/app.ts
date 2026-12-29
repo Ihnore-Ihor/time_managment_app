@@ -2,11 +2,11 @@
 import {
   accept, another, apply, backTo, borrow, capacityOf, closeDay, dayBroke, dayRec, dayState, endOf, finish, fixSession, forecastOf, forgotten, freeToday, goalOf, goBack, laterDay, leftOf, letGo,
   look, lowPower, newCard, newDirection, newGoal, openDay, opponent, mayBeUp, noteUp, place, placementId, powerBack, releaseGoal, reopen, aboard, launchGoal, restore, resumeTrips, running, said, sayMore, sleep, sleepGoal, start, staysAwake, stop, stuckBecause,
-  calendarDay, clockOf, eventDay, eventEnd, isAhead, isLive, later, morningItems, nextLess, payDayOf, setBell, setEvent, swap, timer, tomorrowBell, undo, waitFor, wayBack, weekOf, weekState, welcome, woken, cut, addDays, placeMany, noteDone, deadlines, liveCards, scoreOf, setOutside, setToday, setUpTo, startDay,
+  calendarDay, clockOf, eventDay, eventEnd, isAhead, isLive, later, morningItems, nextLess, payDayOf, setBell, setEvent, swap, timer, tomorrowBell, undo, waitFor, wayBack, weekOf, weekState, welcome, woken, cut, addDays, placeMany, deadlines, liveCards, scoreOf, setOutside, setToday, setUpTo, startDay,
   answered, around, askAbout, asks, estimated, hazeAsk, isNews, link, notYet, scout, soon, tell, waitOn,
   order, setBefore, setGap, untie,
-  askLeft, awayHits, comeBack, enough, firstPace, firstTurn, metToday, offPlan, restTo, setPace,
-  type Ask, type Card, type Change, type Clock, type Day, type Direction, type Finished, type Goal, type Happening, type Id, type Min, type Ms, type Move, type NewStep, type Now, type OffThen, type Option, type Outcome, type Pace, type Pick, type Repeat, type Rough, type Said, type Span, type StuckWhy, type View, type Way, type World,
+  askLeft, awayHits, comeBack, did, enough, firstPace, firstTurn, metToday, offPlan, restTo, setPace,
+  type Ask, type Card, type Change, type Clock, type Day, type Direction, type DidSay, type Finished, type Goal, type Happening, type Id, type Min, type Ms, type Move, type NewStep, type Now, type OffThen, type Option, type Outcome, type Pace, type Pick, type Repeat, type Rough, type Said, type Span, type StuckWhy, type View, type Way, type World,
 } from '@app/rules'
 import { newId } from '@app/sync'
 import { useSyncExternalStore } from 'react'
@@ -64,6 +64,8 @@ export type Bar =
   | { k: 'pace'; id: Id }
   /** «Не за планом». today: разом із відповіддю вирішуємо, що з рештою. back: прийшли від таймера. */
   | { k: 'left'; id: Id; today: boolean; back?: true }
+  /** «Уже зроблено» про справу, якої на аркуші немає. part: одразу про частину. */
+  | { k: 'did'; id: Id; part?: true }
   /** Сьогоднішній шматок зроблено, справа триває. */
   | { k: 'part'; id: Id }
   /** Нагадування: подія ось-ось або прийшла година, яку людина назвала сама. */
@@ -79,6 +81,8 @@ export type Over =
   | { k: 'low'; pick: Pick | null }
   | { k: 'stuck'; id: Id }
   | { k: 'evening' }
+  /** «Записати зроблене»: вибрати справу, якої сьогодні в плані не було, або назвати нову. */
+  | { k: 'extra' }
   | { k: 'launch'; id: Id }
   | { k: 'welcome' }
   | { k: 'review' }
@@ -718,12 +722,6 @@ export class App {
   /** «Лишити, як є». */
   leaveIt(id: Id): void { this.act(answered(this.view, id)); this.set({ bar: null, sel: null }) }
 
-  /** Записати вже зроблене: «зробив щойно». */
-  noteDone(title: string, min: Min | null, directionId: Id | null = null): void {
-    this.act(noteDone(this.view, title, min, newId, { directionId }), t('Записано на верф', 'Logged at the shipyard'))
-    sound.play('nail', { step: 1 })
-  }
-
   /* ---------- на аркуш ---------- */
 
   putOn(id: Id, o: { at?: number | null; day?: Day; portionMin?: Min | null; push?: boolean; sure?: boolean } = {}): void {
@@ -986,15 +984,41 @@ export class App {
     this.bar(null)
   }
 
+  /** «Уже зроблено»: подія триває стільки, скільки триває, про решту питаємо, усе чи частину. */
+  already(id: Id, part?: true): void { if (this.card(id)?.at) this.finishCard(id); else this.bar({ k: 'did', id, ...(part && { part }) }) }
+  /** Справа, якої ще ніхто не записав: якою вона стане. У сховище вона потрапить разом із відповіддю, скільки зроблено. */
+  draft(title: string): { id: Id; changes: Change[]; view: View } {
+    const view = this.view, id = newId(), changes = [newCard(view.world, view.now, id, title)]
+    return { id, changes, view: look(apply(view.world, changes), view.now) }
+  }
+  /** Записати зроблене поза планом. first: сама справа, якщо її досі не було. Одне «Повернути» забирає все разом. */
+  did(id: Id, say: DidSay, first: Change[] = []): void {
+    const view = first.length ? look(apply(this.view.world, first), this.view.now) : this.view, r = did(view, id, say, newId)
+    if (!r) { this.shutExtra(); return }
+    if (r.finished) this.nailed(id, r.finished, view, first)
+    else {
+      this.act([...first, ...r.changes], t(`Записано ${dur(say.min)}, лишилось ${dur(say.rest!)}`, `Saved ${dur(say.min)}, ${dur(say.rest!)} left`))
+      this.set({ over: null, small: false })
+      sound.play('nail', { step: 1 })
+      this.bar({ k: 'part', id }); this.set({ sel: null })
+    }
+    this.dusk()
+  }
+  shutExtra(): void { this.set({ bar: null, sel: null, over: null }); this.dusk() }
+  /** День уже закрито: після слова про зроблене знову вечір, а не порожній аркуш. */
+  private dusk(): void { if (dayRec(this.view.world, this.view.day).closedAt !== null) this.set({ over: { k: 'evening' }, bar: null, sel: null }) }
+
   finishCard(id: Id, how: { said?: Said; min?: Min } = {}): void {
     const view = this.view, r = finish(view, id, how)
-    if (!r) return
+    if (r) this.nailed(id, r, view)
+  }
+  private nailed(id: Id, r: Finished, view: View, first: Change[] = []): void {
     const before = view.world, title = view.world.cards[id]!.title
     const goal = goalOf(view.world, view.world.cards[id]!)
     // Дошка летить у свій човен, тож він має бути на стапелі раніше за неї.
     if (goal?.kind === 'goal' && goal.state === 'active') this.set({ boat: goal.id })
     this.ring({ t: 'nailed', id, goal: goal !== null })
-    this.act(r.changes, t('Зроблено', 'Done'))
+    this.act([...first, ...r.changes], t('Зроблено', 'Done'))
     this.set({ over: null, small: false })
     this.bar({ k: 'done', id, result: r, before, at: view.now.at, asked: r.actualMin !== null })
     this.set({ sel: null })

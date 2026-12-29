@@ -162,7 +162,8 @@ export function forecast(card: Card, h: History): Forecast {
     const { min, spent, by } = card.left, usual = min <= h.limits.smallMin ? h.small : (card.type && h.byType[card.type]) ?? h.all
     const rest = min * (by === 'min' ? Math.exp(clamp(usual, Math.log(h.limits.kMin), Math.log(h.limits.kMax))) : 1)
     const near = Math.min(s, h.spread) // хто вже почав, знає про справу більше, ніж той, хто не бравсь
-    return { min: roundMin(spent + rest), low: roundMin(spent + rest * Math.exp(-0.674 * near)), high: roundMin(spent + rest * Math.exp(0.674 * near)), basis: 'left', unsure }
+    const sum = (x: Min) => Math.round((spent + x) / 5) * 5 // сказані двадцять хвилин після двох годин роботи так і лишаються двадцятьма
+    return { min: sum(by === 'min' ? roundMin(rest) : rest), low: sum(roundMin(rest * Math.exp(-0.674 * near))), high: sum(roundMin(rest * Math.exp(0.674 * near))), basis: 'left', unsure }
   }
   const blind = !card.estimateMin
   const base = card.estimateMin || h.blind

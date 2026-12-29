@@ -223,7 +223,7 @@ test("п'ятничне понад метр повертає понеділок,
     await bar(p).getByText(w.mon).waitFor();
     await press(p, new RegExp(w.take), '.tc-bar[data-open]')
     await bar(p).getByText(w.bar).waitFor();
-    await data(p, a => { a.bar(null); a.noteDone('x', 280); a.endDay() }); await p.getByText(w.eve).waitFor();
+    await data(p, a => { a.bar(null); { const d = a.draft('x'); a.did(d.id, { min: 280, rest: null }, d.changes) } a.bar(null); a.endDay() }); await p.getByText(w.eve).waitFor();
     await saved(p); await p.evaluate(() => jump(72 * 3600_000)); await p.reload(); await p.waitForSelector('#app'); await data(p, a => { a.over(null); a.go('day'); a.bar({ k: 'why' }) })
     await bar(p).getByText(w.why).waitFor();
     assert.deepEqual(p.errors, [])
